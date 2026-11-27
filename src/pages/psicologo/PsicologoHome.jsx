@@ -1,86 +1,53 @@
+/**
+ * ELORA — HOME PROFISSIONAL
+ * Autor: Nicolas Stringari da Silva
+ * BETA 0.1
+ */
 
-import { useEffect, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+
 import { Link, useNavigate } from "react-router-dom";
-import { onAuthStateChanged, signOut } from "firebase/auth";
+import { createPortal } from "react-dom";
+
+import {
+  onAuthStateChanged,
+  signOut,
+} from "firebase/auth";
+
 import { doc, getDoc } from "firebase/firestore";
 
+import {
+  escutarAgendamentosPsicologo,
+  aceitarSolicitacao,
+  recusarSolicitacao,
+  mensagemErroAgendamento,
+} from "../../services/agendamentosFirebase";
+
 import { auth, db } from "../../firebase";
+
+import FeedbackElora from "../../components/FeedbackElora";
+import AvaliacaoAtendimento from "../../components/AvaliacaoAtendimento";
+import PlantaoPsicologico from "../../components/PlantaoPsicologico";
+
+import useAvaliacoesAtendimentos from "../../hooks/useAvaliacoesAtendimentos";
+import useAvaliacaoMedia from "../../hooks/useAvaliacaoMedia";
+
 import AgendaPsicologo from "./AgendaPsicologo";
+import DisponibilidadePsicologo from "./DisponibilidadePsicologo";
 import PacientesPsicologo from "./PacientesPsicologo";
 import RelatoriosPsicologo from "./RelatoriosPsicologo";
+
 import "./PsicologoHome.css";
 
-// Dados exclusivos da conta de demonstração.
-// Não são gravados no Firestore.
-const ATENDIMENTOS_EXEMPLO = [
-  {
-    id: "s1",
-    dia: 0,
-    hora: "14:00",
-    paciente: "João P.",
-    formato: "Online",
-  },
-  {
-    id: "s2",
-    dia: 0,
-    hora: "15:00",
-    paciente: "Mariana S.",
-    formato: "Presencial",
-  },
-  {
-    id: "s3",
-    dia: 0,
-    hora: "16:30",
-    paciente: "Lucas R.",
-    formato: "Online",
-  },
-  {
-    id: "s4",
-    dia: 1,
-    hora: "10:00",
-    paciente: "Ana C.",
-    formato: "Online",
-  },
-  {
-    id: "s5",
-    dia: 1,
-    hora: "11:30",
-    paciente: "Rafael M.",
-    formato: "Presencial",
-  },
-];
+// =====================================================
+// CONFIGURAÇÕES
+// =====================================================
 
-const SOLICITACOES_EXEMPLO = [
-  {
-    id: "r1",
-    nome: "Gabriel T.",
-    detalhe: "Solicitou seu primeiro atendimento online.",
-    quando: "Há 2 horas",
-  },
-  {
-    id: "r2",
-    nome: "Fernanda A.",
-    detalhe: "Gostaria de agendar uma sessão nesta semana.",
-    quando: "Há 4 horas",
-  },
-  {
-    id: "r3",
-    nome: "Matheus L.",
-    detalhe: "Solicitou disponibilidade para atendimento presencial.",
-    quando: "Há 6 horas",
-  },
-];
-
-const HORARIOS_EXEMPLO = [
-  "08:00",
-  "09:00",
-  "10:00",
-  "11:30",
-  "14:00",
-  "15:00",
-  "16:30",
-  "18:00",
-];
+const FUSO = "America/Sao_Paulo";
 
 const MENU = [
   { id: "painel", titulo: "Painel", icone: "home" },
@@ -89,46 +56,55 @@ const MENU = [
   { id: "solicitacoes", titulo: "Solicitações", icone: "message" },
   { id: "prontuarios", titulo: "Prontuários", icone: "file" },
   { id: "relatorios", titulo: "Relatórios", icone: "chart" },
+  { id: "registros", titulo: "Pós-atendimento", icone: "check" },
   { id: "perfil", titulo: "Meu Perfil", icone: "user" },
   { id: "configuracoes", titulo: "Configurações", icone: "settings" },
 ];
 
-// ==========================================
-// ÍCONES DO PAINEL
-// ==========================================
+// =====================================================
+// ÍCONES
+// =====================================================
 
 function Icone({ nome, tamanho = 21, className = "" }) {
-  const formas = {
+  const desenhos = {
     home: (
       <>
         <path d="m3 10 9-7 9 7" />
         <path d="M5 9v12h14V9M9 21v-7h6v7" />
       </>
     ),
+
     calendar: (
       <>
         <rect x="3" y="5" width="18" height="16" rx="2" />
-        <path d="M8 3v4M16 3v4M3 10h18" />
+        <path d="M16 3v4M8 3v4M3 10h18" />
       </>
     ),
+
     users: (
       <>
         <circle cx="9" cy="8" r="4" />
-        <path d="M2 21v-2a7 7 0 0 1 14 0v2M17 4a4 4 0 0 1 0 8M18 15a6 6 0 0 1 4 6" />
+        <path d="M2 21v-2a7 7 0 0 1 14 0v2" />
+        <path d="M17 4a4 4 0 0 1 0 8" />
+        <path d="M18 15a6 6 0 0 1 4 6" />
       </>
     ),
+
     user: (
       <>
         <circle cx="12" cy="8" r="4" />
         <path d="M4 21a8 8 0 0 1 16 0" />
       </>
     ),
+
     userPlus: (
       <>
         <circle cx="9" cy="8" r="4" />
-        <path d="M2 21v-2a7 7 0 0 1 14 0v2M19 8v8M15 12h8" />
+        <path d="M2 21v-2a7 7 0 0 1 14 0v2" />
+        <path d="M19 8v8M15 12h8" />
       </>
     ),
+
     chart: (
       <>
         <rect x="3" y="14" width="4" height="7" />
@@ -136,59 +112,101 @@ function Icone({ nome, tamanho = 21, className = "" }) {
         <rect x="17" y="4" width="4" height="17" />
       </>
     ),
+
     bell: (
       <>
         <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
         <path d="M10 21h4" />
       </>
     ),
-    message: <path d="M4 4h16v13H8l-4 4z" />,
+
+    message: (
+      <path d="M4 4h16v13H8l-4 4z" />
+    ),
+
     file: (
       <>
         <path d="M6 2h9l5 5v15H6zM15 2v5h5" />
         <path d="M9 12h8M9 16h8" />
       </>
     ),
+
     settings: (
       <>
         <circle cx="12" cy="12" r="3" />
-        <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1" />
+        <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+        <path d="M4.9 4.9 7 7M17 17l2.1 2.1" />
+        <path d="M19.1 4.9 17 7M7 17l-2.1 2.1" />
       </>
     ),
+
     star: (
       <path d="m12 2 3.1 6.4 7.1 1-5.1 5 .9 7-6-3.3-6 3.3.9-7-5.1-5 7.1-1z" />
     ),
-    arrow: <path d="M4 12h16m-6-6 6 6-6 6" />,
-    right: <path d="m9 18 6-6-6-6" />,
-    check: <path d="m4 12 5 5L20 6" />,
-    x: <path d="M5 5l14 14M19 5 5 19" />,
-    chevron: <path d="m6 9 6 6 6-6" />,
-    edit: <path d="m4 20 4-.8L20 7a2 2 0 0 0-3-3L5 16z" />,
+
+    clock: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7v5l4 3" />
+      </>
+    ),
+
+    arrow: (
+      <path d="M4 12h16m-6-6 6 6-6 6" />
+    ),
+
+    right: (
+      <path d="m9 18 6-6-6-6" />
+    ),
+
+    check: (
+      <path d="m4 12 5 5L20 6" />
+    ),
+
+    x: (
+      <path d="M5 5l14 14M19 5 5 19" />
+    ),
+
+    chevron: (
+      <path d="m6 9 6 6 6-6" />
+    ),
+
+    edit: (
+      <path d="m4 20 4-.8L20 7a2 2 0 0 0-3-3L5 16z" />
+    ),
+
     shield: (
       <>
-        <path d="m12 2 9 4v6c0 6-4.5 9-9 10-4.5-1-9-4-9-9-10V6z" />
+        <path d="m12 2 9 4v6c0 6-4.5 9-9 10-4.5-1-9-4-9-10V6z" />
         <path d="m8 12 3 3 5-6" />
       </>
     ),
+
     info: (
       <>
         <circle cx="12" cy="12" r="9" />
         <path d="M12 11v6M12 7h.01" />
       </>
     ),
-    bolt: <path d="m13 2-9 12h7l-1 8 10-13h-7z" />,
+
+    bolt: (
+      <path d="m13 2-9 12h7l-1 8 10-13h-7z" />
+    ),
+
     pin: (
       <>
-        <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0z" />
+        <path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0z" />
         <circle cx="12" cy="10" r="2.5" />
       </>
     ),
+
     logout: (
       <>
         <path d="M10 17l5-5-5-5M15 12H3" />
         <path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7" />
       </>
     ),
+
     headset: (
       <>
         <path d="M4 13V9a8 8 0 0 1 16 0v4" />
@@ -212,129 +230,217 @@ function Icone({ nome, tamanho = 21, className = "" }) {
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      {formas[nome] || formas.info}
+      {desenhos[nome] || desenhos.info}
     </svg>
   );
 }
 
+// =====================================================
+// UTILITÁRIOS
+// =====================================================
+
 function iniciais(nome = "") {
+  const partes = String(nome)
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+
   return (
-    String(nome)
-      .trim()
-      .split(/\s+/)
-      .filter(Boolean)
+    partes
       .slice(0, 2)
       .map((parte) => parte[0])
       .join("") || "EL"
   ).toUpperCase();
 }
 
-function rotuloDia(deslocamento) {
-  const data = new Date();
-  data.setDate(data.getDate() + deslocamento);
+function hojeSaoPaulo() {
+  const partes = new Intl.DateTimeFormat("en-US", {
+    timeZone: FUSO,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
 
-  const semana = new Intl.DateTimeFormat("pt-BR", {
-    weekday: "short",
-  })
+  const dados = Object.fromEntries(
+    partes.map((parte) => [
+      parte.type,
+      parte.value,
+    ])
+  );
+
+  return `${dados.year}-${dados.month}-${dados.day}`;
+}
+
+function formatarData(dataISO) {
+  if (!dataISO) return "Data não informada";
+
+  const [ano, mes, dia] =
+    dataISO.split("-").map(Number);
+
+  return new Intl.DateTimeFormat("pt-BR", {
+    dateStyle: "short",
+  }).format(
+    new Date(ano, mes - 1, dia, 12)
+  );
+}
+
+function diferencaDias(dataISO, hojeISO) {
+  const data = new Date(`${dataISO}T12:00:00Z`);
+  const hoje = new Date(`${hojeISO}T12:00:00Z`);
+
+  return Math.round(
+    (data.getTime() - hoje.getTime()) /
+      86400000
+  );
+}
+
+function rotuloDia(dataISO) {
+  const [ano, mes, dia] =
+    dataISO.split("-").map(Number);
+
+  const data = new Date(
+    ano,
+    mes - 1,
+    dia,
+    12
+  );
+
+  const semana = new Intl.DateTimeFormat(
+    "pt-BR",
+    { weekday: "short" }
+  )
     .format(data)
     .replace(".", "");
 
   return {
-    semana: semana.charAt(0).toUpperCase() + semana.slice(1),
+    semana:
+      semana.charAt(0).toUpperCase() +
+      semana.slice(1),
+
     numero: data.getDate(),
   };
 }
 
-// ==========================================
-// COMPONENTES DO DASHBOARD
-// ==========================================
+// =====================================================
+// COMPONENTES AUXILIARES
+// =====================================================
 
-function CardMetrica({ icone, valor, titulo, detalhe }) {
+function CardMetrica({
+  icone,
+  valor,
+  titulo,
+  detalhe,
+}) {
   return (
     <article className="ps-card-metrica">
-      <span className="ps-metrica-icone">
-        <Icone nome={icone} tamanho={32} />
-      </span>
+      <div className="ps-metrica-icone">
+        <Icone nome={icone} tamanho={35} />
+      </div>
 
       <div className="ps-metrica-texto">
         <strong>{valor}</strong>
+
         <span>{titulo}</span>
-        {detalhe && <small>{detalhe}</small>}
+
+        {detalhe && (
+          <small>{detalhe}</small>
+        )}
       </div>
     </article>
   );
 }
 
-function CartaoVazio({ titulo, texto }) {
+function CartaoVazio({
+  titulo,
+  texto,
+}) {
   return (
     <div className="ps-vazio">
-      <Icone nome="calendar" tamanho={29} />
+      <Icone nome="calendar" tamanho={30} />
+
       <strong>{titulo}</strong>
+
       <p>{texto}</p>
     </div>
   );
 }
 
+// =====================================================
+// RESUMO DA AGENDA
+// =====================================================
+
 function ResumoAgenda({ atendimentos }) {
-  if (!atendimentos.length) {
+  const datas = [
+    ...new Set(
+      atendimentos.map((item) => item.data)
+    ),
+  ].sort();
+
+  if (atendimentos.length === 0) {
     return (
       <CartaoVazio
         titulo="Nenhum atendimento próximo"
-        texto="Os agendamentos reais serão integrados posteriormente."
+        texto="Atendimentos confirmados para os próximos sete dias aparecerão aqui."
       />
     );
   }
 
-  const dias = [
-    ...new Set(atendimentos.map((item) => item.dia)),
-  ];
-
   return (
     <div className="ps-agenda-corpo">
-      {dias.map((deslocamento) => {
-        const dia = rotuloDia(deslocamento);
+      {datas.map((dataISO) => {
+        const dia = rotuloDia(dataISO);
+
+        const itens = atendimentos.filter(
+          (item) => item.data === dataISO
+        );
 
         return (
-          <div className="ps-dia-grupo" key={deslocamento}>
+          <div
+            className="ps-dia-grupo"
+            key={dataISO}
+          >
             <div className="ps-dia-caixa">
               <span>{dia.semana}</span>
+
               <strong>{dia.numero}</strong>
             </div>
 
             <div className="ps-dia-itens">
-              {atendimentos
-                .filter((item) => item.dia === deslocamento)
-                .map((item) => (
-                  <div
-                    className="ps-agenda-item"
-                    key={item.id}
+              {itens.map((item) => (
+                <div
+                  className="ps-agenda-item"
+                  key={item.id}
+                >
+                  <strong className="ps-hora">
+                    {item.hora}
+                  </strong>
+
+                  <span className="ps-agenda-paciente">
+                    <Icone nome="user" tamanho={18} />
+
+                    {item.paciente}
+                  </span>
+
+                  <span
+                    className={`ps-modalidade ${
+                      item.formato === "Online"
+                        ? "online"
+                        : ""
+                    }`}
                   >
-                    <strong className="ps-hora">
-                      {item.hora}
-                    </strong>
+                    <Icone
+                      nome={
+                        item.formato === "Online"
+                          ? "check"
+                          : "pin"
+                      }
+                      tamanho={14}
+                    />
 
-                    <span className="ps-agenda-paciente">
-                      <Icone nome="user" tamanho={17} />
-                      Atendimento — {item.paciente}
-                    </span>
-
-                    <span
-                      className={`ps-modalidade ${
-                        item.formato === "Online" ? "online" : ""
-                      }`}
-                    >
-                      <Icone
-                        nome={
-                          item.formato === "Online"
-                            ? "check"
-                            : "pin"
-                        }
-                        tamanho={14}
-                      />
-                      {item.formato}
-                    </span>
-                  </div>
-                ))}
+                    {item.formato}
+                  </span>
+                </div>
+              ))}
             </div>
           </div>
         );
@@ -343,9 +449,13 @@ function ResumoAgenda({ atendimentos }) {
   );
 }
 
+// =====================================================
+// SOLICITAÇÕES DE ATENDIMENTO
+// =====================================================
+
 function ResumoSolicitacoes({
   solicitacoes,
-  contaTeste,
+  emAcao,
   onDecisao,
 }) {
   if (!solicitacoes.length) {
@@ -353,7 +463,7 @@ function ResumoSolicitacoes({
       <div className="ps-solicitacoes-lista">
         <CartaoVazio
           titulo="Nenhuma solicitação pendente"
-          texto="Novos pedidos aparecerão aqui após a integração."
+          texto="Quando um paciente enviar uma solicitação, ela aparecerá aqui automaticamente."
         />
       </div>
     );
@@ -362,37 +472,59 @@ function ResumoSolicitacoes({
   return (
     <div className="ps-solicitacoes-lista">
       {solicitacoes.map((item) => (
-        <article className="ps-solicitacao" key={item.id}>
+        <article
+          className="ps-solicitacao"
+          key={item.id}
+        >
           <span className="ps-solicitacao-avatar">
             {iniciais(item.nome)}
           </span>
 
           <div className="ps-solicitacao-info">
             <strong>{item.nome}</strong>
-            <span>{item.detalhe}</span>
+
+            <span>
+              {formatarData(item.data)}
+              {" · "}
+              {item.hora}
+              {" · "}
+              {item.duracao} min
+              {" · "}
+              {item.modalidade === "online"
+                ? "Online"
+                : "Presencial"}
+            </span>
           </div>
 
-          <small>{item.quando}</small>
+          <small>Aguardando resposta</small>
 
           <div className="ps-solicitacao-acoes">
             <button
               type="button"
               className="ps-aceitar"
-              disabled={!contaTeste}
-              onClick={() => onDecisao(item.id, "aceita")}
+              disabled={Boolean(emAcao)}
+              onClick={() =>
+                onDecisao(item.id, "aceita")
+              }
             >
-              <Icone nome="check" tamanho={15} />
-              Aceitar
+              <Icone nome="check" tamanho={16} />
+
+              {emAcao === item.id
+                ? "Processando..."
+                : "Aceitar"}
             </button>
 
             <button
               type="button"
               className="ps-recusar"
-              disabled={!contaTeste}
+              disabled={Boolean(emAcao)}
+              title="Recusar solicitação"
               aria-label={`Recusar solicitação de ${item.nome}`}
-              onClick={() => onDecisao(item.id, "recusada")}
+              onClick={() =>
+                onDecisao(item.id, "recusada")
+              }
             >
-              <Icone nome="x" tamanho={16} />
+              <Icone nome="x" tamanho={17} />
             </button>
           </div>
         </article>
@@ -401,43 +533,95 @@ function ResumoSolicitacoes({
   );
 }
 
-// ==========================================
-// HOME PRINCIPAL DO PSICÓLOGO
-// ==========================================
+// =====================================================
+// COMPONENTE PRINCIPAL
+// =====================================================
 
 export default function PsicologoHome() {
   const navigate = useNavigate();
 
-  const [carregando, setCarregando] = useState(true);
-  const [erro, setErro] = useState("");
+  // ===================================================
+  // ESTADOS
+  // ===================================================
 
-  const [usuario, setUsuario] = useState(null);
-  const [profissional, setProfissional] = useState(null);
+  const [carregando, setCarregando] =
+    useState(true);
 
-  const [secao, setSecao] = useState("painel");
-  const [menuContaAberto, setMenuContaAberto] = useState(false);
+  const [erro, setErro] =
+    useState("");
+
+  const [usuario, setUsuario] =
+    useState(null);
+
+  const [profissional, setProfissional] =
+    useState(null);
+
+  const [secao, setSecao] =
+    useState("painel");
+
+  const [abaAgenda, setAbaAgenda] =
+    useState("atendimentos");
+
+  const [menuContaAberto, setMenuContaAberto] =
+    useState(false);
+
   const [notificacoesAbertas, setNotificacoesAbertas] =
     useState(false);
 
-  const [solicitacoesDemo, setSolicitacoesDemo] =
-    useState(SOLICITACOES_EXEMPLO);
+  const [agendamentosReais, setAgendamentosReais] =
+    useState([]);
 
-  const [mensagemDemo, setMensagemDemo] = useState("");
+  const [nomesPacientes, setNomesPacientes] =
+    useState({});
 
-  const [horariosDisponiveis, setHorariosDisponiveis] =
-    useState(["09:00", "11:30", "15:00"]);
+  const [carregandoAgenda, setCarregandoAgenda] =
+    useState(true);
 
-  // Mantém as leituras originais do Firebase.
+  const [erroAgenda, setErroAgenda] =
+    useState("");
+
+  const [acaoId, setAcaoId] =
+    useState(null);
+
+  const [mensagemAcao, setMensagemAcao] =
+    useState("");
+
+  const [avaliacaoId, setAvaliacaoId] =
+    useState(null);
+
+  // ===================================================
+  // AUTENTICAÇÃO E PERFIL PROFISSIONAL
+  // ===================================================
+
   useEffect(() => {
     let ativo = true;
+    let versao = 0;
 
     const cancelar = onAuthStateChanged(
       auth,
+
       async (conta) => {
+        const atual = ++versao;
+
+        if (!ativo) return;
+
+        setUsuario(null);
+        setProfissional(null);
+        setAgendamentosReais([]);
+        setNomesPacientes({});
+        setAvaliacaoId(null);
+        setAbaAgenda("atendimentos");
+        setCarregandoAgenda(true);
+
         if (!conta) {
-          navigate("/login/psicologo", {
-            replace: true,
-          });
+          if (ativo) {
+            setCarregando(false);
+
+            navigate("/login/psicologo", {
+              replace: true,
+            });
+          }
+
           return;
         }
 
@@ -445,35 +629,46 @@ export default function PsicologoHome() {
         setErro("");
 
         try {
-          const [cadastro, perfil] = await Promise.all([
-            getDoc(doc(db, "usuarios", conta.uid)),
-            getDoc(doc(db, "psicologos", conta.uid)),
-          ]);
+          const [cadastro, perfil] =
+            await Promise.all([
+              getDoc(doc(db, "usuarios", conta.uid)),
 
-          if (!ativo) return;
+              getDoc(doc(db, "psicologos", conta.uid)),
+            ]);
 
-          if (!cadastro.exists()) {
-            setErro(
-              "Seu cadastro não foi encontrado na coleção usuarios."
-            );
+          if (
+            !ativo ||
+            atual !== versao ||
+            auth.currentUser?.uid !== conta.uid
+          ) {
             return;
           }
 
+          if (!cadastro.exists()) {
+            throw new Error(
+              "Seu cadastro não foi encontrado na coleção usuarios."
+            );
+          }
+
           if (cadastro.data().tipo !== "psicologo") {
-            navigate("/cliente", { replace: true });
+            navigate("/cliente", {
+              replace: true,
+            });
+
             return;
           }
 
           if (!perfil.exists()) {
-            setErro(
-              "Seu perfil profissional não foi encontrado na coleção psicologos."
+            throw new Error(
+              "Seu perfil não foi encontrado na coleção psicologos."
             );
-            return;
           }
 
           setUsuario({
             ...cadastro.data(),
+
             uid: conta.uid,
+
             email:
               cadastro.data().email ||
               conta.email ||
@@ -481,35 +676,28 @@ export default function PsicologoHome() {
           });
 
           setProfissional(perfil.data());
-        } catch (falha) {
-          console.error(
-            "Erro ao abrir portal profissional:",
-            falha
-          );
 
-          if (ativo) {
+        } catch (falha) {
+          if (ativo && atual === versao) {
             setErro(
-              falha.code === "permission-denied"
-                ? "O Firestore não autorizou a leitura do seu perfil. Confira as regras de usuarios e psicologos."
-                : "Não foi possível carregar seu perfil. Verifique sua conexão."
+              falha?.message ||
+              "Não foi possível carregar seu perfil."
             );
           }
+
         } finally {
-          if (ativo) {
+          if (ativo && atual === versao) {
             setCarregando(false);
           }
         }
       },
-      (falha) => {
-        console.error(
-          "Falha de autenticação:",
-          falha
-        );
 
+      () => {
         if (ativo) {
           setErro(
             "Não foi possível confirmar sua sessão."
           );
+
           setCarregando(false);
         }
       }
@@ -517,11 +705,165 @@ export default function PsicologoHome() {
 
     return () => {
       ativo = false;
+
       cancelar();
     };
   }, [navigate]);
 
-  const contaTeste = profissional?.contaTeste === true;
+  // ===================================================
+  // AGENDAMENTOS EM TEMPO REAL
+  // ===================================================
+
+  useEffect(() => {
+    if (!usuario?.uid) return;
+
+    let ativo = true;
+
+    const uid = usuario.uid;
+
+    setCarregandoAgenda(true);
+    setErroAgenda("");
+
+    let cancelarEscuta;
+
+    try {
+      cancelarEscuta =
+        escutarAgendamentosPsicologo(
+
+          (lista) => {
+            if (
+              !ativo ||
+              auth.currentUser?.uid !== uid
+            ) {
+              return;
+            }
+
+            setAgendamentosReais(lista);
+            setCarregandoAgenda(false);
+            setErroAgenda("");
+          },
+
+          (falha) => {
+            if (
+              !ativo ||
+              auth.currentUser?.uid !== uid
+            ) {
+              return;
+            }
+
+            setCarregandoAgenda(false);
+
+            setErroAgenda(
+              mensagemErroAgendamento(falha)
+            );
+          }
+        );
+
+    } catch (falha) {
+      setCarregandoAgenda(false);
+
+      setErroAgenda(
+        mensagemErroAgendamento(falha)
+      );
+    }
+
+    return () => {
+      ativo = false;
+
+      cancelarEscuta?.();
+    };
+  }, [usuario?.uid]);
+
+  // ===================================================
+  // IDENTIFICAR CONTA DE TESTE
+  // ===================================================
+
+  const contaTeste =
+    profissional?.contaTeste === true;
+
+  // ===================================================
+  // IDENTIFICAR PACIENTES
+  // ===================================================
+
+  const uidsPacientes = useMemo(() => {
+    return [
+      ...new Set(
+        agendamentosReais
+          .map((item) => item.pacienteUid)
+          .filter(Boolean)
+      ),
+    ];
+  }, [agendamentosReais]);
+
+  useEffect(() => {
+    if (!usuario?.uid || !contaTeste) {
+      return;
+    }
+
+    let ativo = true;
+
+    const pendentes = uidsPacientes.filter(
+      (uid) =>
+        !Object.prototype.hasOwnProperty.call(
+          nomesPacientes,
+          uid
+        )
+    );
+
+    if (!pendentes.length) return;
+
+    async function carregarNomes() {
+      const resultados =
+        await Promise.allSettled(
+          pendentes.map(async (uid) => {
+            const registro = await getDoc(
+              doc(db, "pacientesBusca", uid)
+            );
+
+            return {
+              uid,
+
+              nome: registro.exists()
+                ? registro.data().nome
+                : "Paciente da Elora",
+            };
+          })
+        );
+
+      if (!ativo) return;
+
+      setNomesPacientes((atual) => {
+        const proximo = { ...atual };
+
+        resultados.forEach((resultado, indice) => {
+          const uid = pendentes[indice];
+
+          proximo[uid] =
+            resultado.status === "fulfilled"
+              ? resultado.value.nome ||
+                "Paciente da Elora"
+              : "Paciente da Elora";
+        });
+
+        return proximo;
+      });
+    }
+
+    carregarNomes();
+
+    return () => {
+      ativo = false;
+    };
+  }, [
+    usuario?.uid,
+    contaTeste,
+    uidsPacientes,
+  ]);
+
+  // ===================================================
+  // DADOS PROFISSIONAIS
+  // ===================================================
+
   const nomeCompleto =
     usuario?.nome || "Profissional Elora";
 
@@ -529,94 +871,345 @@ export default function PsicologoHome() {
     nomeCompleto.trim().split(/\s+/)[0];
 
   const verificacao =
-    profissional?.statusVerificacao || "pendente";
+    profissional?.statusVerificacao ||
+    "pendente";
 
   const crp =
-    profissional?.crp || "Não informado";
+    profissional?.crp ||
+    "Não informado";
 
-  const solicitacoes =
-    contaTeste ? solicitacoesDemo : [];
+  // ===================================================
+  // SOLICITAÇÕES PENDENTES
+  // ===================================================
 
-  const atendimentosResumo =
-    contaTeste ? ATENDIMENTOS_EXEMPLO : [];
+  const solicitacoes = useMemo(() => {
+    return agendamentosReais
+      .filter(
+        (item) => item.status === "solicitado"
+      )
+      .sort((a, b) =>
+        `${a.data}T${a.hora}`.localeCompare(
+          `${b.data}T${b.hora}`
+        )
+      )
+      .map((item) => ({
+        ...item,
 
-  // Progresso do perfil: preserva os campos originais.
+        nome:
+          nomesPacientes[item.pacienteUid] ||
+          "Paciente da Elora",
+      }));
+  }, [
+    agendamentosReais,
+    nomesPacientes,
+  ]);
+
+  // ===================================================
+  // ATENDIMENTOS DA SEMANA
+  // ===================================================
+
+  const atendimentosResumo = useMemo(() => {
+    const hoje = hojeSaoPaulo();
+
+    return agendamentosReais
+      .filter(
+        (item) => item.status === "confirmado"
+      )
+      .filter((item) => {
+        const diferenca = diferencaDias(
+          item.data,
+          hoje
+        );
+
+        return diferenca >= 0 &&
+          diferenca < 7;
+      })
+      .map((item) => ({
+        ...item,
+
+        paciente:
+          nomesPacientes[item.pacienteUid] ||
+          "Paciente da Elora",
+
+        formato:
+          item.modalidade === "online"
+            ? "Online"
+            : "Presencial",
+      }))
+      .sort((a, b) =>
+        `${a.data}T${a.hora}`.localeCompare(
+          `${b.data}T${b.hora}`
+        )
+      );
+  }, [
+    agendamentosReais,
+    nomesPacientes,
+  ]);
+
+  // ===================================================
+  // AUTORIZAÇÃO DAS FUNCIONALIDADES DA BETA
+  // ===================================================
+
+  const podeRegistrar = Boolean(
+    contaTeste &&
+    profissional?.ativo !== false &&
+    usuario?.uid &&
+    auth.currentUser?.uid === usuario.uid &&
+    auth.currentUser.emailVerified
+  );
+
+  // ===================================================
+  // NOVO — AVALIAÇÃO MÉDIA REAL
+  // ===================================================
+
+  const avaliacaoMedia = useAvaliacaoMedia(
+    podeRegistrar ? usuario.uid : null,
+    secao === "painel"
+  );
+
+  const notaProfissional =
+    avaliacaoMedia?.media != null
+
+      ? `${avaliacaoMedia.media.toLocaleString(
+          "pt-BR",
+          {
+            minimumFractionDigits: 1,
+            maximumFractionDigits: 1,
+          }
+        )}/5`
+
+      : "—";
+
+  const detalheAvaliacao =
+    !podeRegistrar
+
+      ? "Indisponível"
+
+      : avaliacaoMedia?.erro
+
+        ? "Não foi possível consultar as avaliações"
+
+        : !avaliacaoMedia
+
+          ? "Consultando avaliações..."
+
+          : avaliacaoMedia.quantidade === 0
+
+            ? "Nenhuma avaliação recebida"
+
+            : avaliacaoMedia.quantidade === 1
+
+              ? "1 avaliação recebida"
+
+              : `${avaliacaoMedia.quantidade} avaliações recebidas`;
+
+  // ===================================================
+  // REGISTROS PÓS-ATENDIMENTO
+  // ===================================================
+
+  const concluidos = useMemo(() => {
+    return agendamentosReais
+      .filter(
+        (item) =>
+          item.status === "concluido" &&
+          item.psicologoUid === usuario?.uid
+      )
+      .sort((a, b) =>
+        `${b.data}T${b.hora}`.localeCompare(
+          `${a.data}T${a.hora}`
+        )
+      );
+  }, [
+    agendamentosReais,
+    usuario?.uid,
+  ]);
+
+  const avaliacoes = useAvaliacoesAtendimentos(
+    podeRegistrar ? usuario?.uid : null,
+    "psicologo",
+    concluidos
+  );
+
+  const atendimentoAvaliacao = podeRegistrar
+    ? concluidos.find(
+        (item) => item.id === avaliacaoId
+      )
+    : null;
+
+  // ===================================================
+  // INDICADORES PROFISSIONAIS
+  // ===================================================
+
+  const registrosEnviados = concluidos
+    .map(
+      (item) => avaliacoes.porId[item.id]
+    )
+    .filter(
+      (item) => item?.estado === "enviado"
+    );
+
+  const comparecimentos =
+    registrosEnviados.filter(
+      (item) =>
+        [
+          "presente",
+          "atraso",
+          "ausente",
+        ].includes(item.comparecimento)
+    );
+
+  const taxaComparecimento =
+    comparecimentos.length
+
+      ? Math.round(
+          (
+            comparecimentos.filter(
+              (item) =>
+                item.comparecimento !== "ausente"
+            ).length /
+            comparecimentos.length
+          ) * 100
+        )
+
+      : null;
+
+  const realizados = registrosEnviados.filter(
+    (item) =>
+      ["normal", "parcial"].includes(
+        item.resultadoSessao
+      )
+  ).length;
+
+  // ===================================================
+  // PROGRESSO DO PERFIL
+  // ===================================================
+
   const perfilCampos = [
     Boolean(usuario?.nome),
+
     Boolean(usuario?.email),
+
     Boolean(
       profissional?.crp &&
       profissional.crp !== "TESTE"
     ),
+
     Boolean(profissional?.biografia),
+
     Array.isArray(profissional?.especialidades) &&
       profissional.especialidades.length > 0,
+
     Array.isArray(profissional?.abordagens) &&
       profissional.abordagens.length > 0,
+
     Array.isArray(profissional?.modalidades) &&
       profissional.modalidades.length > 0,
+
     Boolean(profissional?.fotoURL),
   ];
 
   const progressoPerfil = Math.round(
-    (perfilCampos.filter(Boolean).length /
-      perfilCampos.length) * 100
+    (
+      perfilCampos.filter(Boolean).length /
+      perfilCampos.length
+    ) * 100
   );
 
-  function irPara(destino) {
+  // ===================================================
+  // NAVEGAÇÃO
+  // ===================================================
+
+  function irPara(
+    destino,
+    aba = "atendimentos"
+  ) {
+    if (destino === "agenda") {
+      setAbaAgenda(aba);
+    }
+
     setSecao(destino);
     setMenuContaAberto(false);
     setNotificacoesAbertas(false);
-    setMensagemDemo("");
+    setMensagemAcao("");
   }
 
-  function tratarSolicitacao(id, decisao) {
-    if (!contaTeste) return;
+  // ===================================================
+  // ACEITAR OU RECUSAR SOLICITAÇÃO AGENDADA
+  // ===================================================
 
-    const item = solicitacoesDemo.find(
-      (solicitacao) => solicitacao.id === id
-    );
+  async function tratarSolicitacao(id, decisao) {
+    if (!usuario?.uid || acaoId) return;
 
-    setSolicitacoesDemo((atual) =>
-      atual.filter(
-        (solicitacao) => solicitacao.id !== id
+    if (
+      decisao === "recusada" &&
+      !window.confirm(
+        "Recusar esta solicitação de atendimento?"
       )
-    );
+    ) {
+      return;
+    }
 
-    setMensagemDemo(
-      `${item?.nome || "Solicitação"}: ${
-        decisao === "aceita" ? "aceita" : "recusada"
-      } apenas nesta demonstração. Nenhuma alteração foi gravada no Firebase.`
-    );
+    setAcaoId(id);
+    setErroAgenda("");
+    setMensagemAcao("");
+
+    try {
+      if (decisao === "aceita") {
+        await aceitarSolicitacao(id);
+
+        setMensagemAcao(
+          "Solicitação confirmada! O horário foi reservado e o paciente será atualizado automaticamente."
+        );
+
+      } else {
+        await recusarSolicitacao(id);
+
+        setMensagemAcao(
+          "Solicitação recusada. O paciente verá a alteração em Meus Atendimentos."
+        );
+      }
+
+    } catch (falha) {
+      setErroAgenda(
+        mensagemErroAgendamento(falha)
+      );
+
+    } finally {
+      setAcaoId(null);
+    }
   }
 
-  function alternarHorario(horario) {
-    setHorariosDisponiveis((atual) =>
-      atual.includes(horario)
-        ? atual.filter((item) => item !== horario)
-        : [...atual, horario]
-    );
-  }
+  // ===================================================
+  // ENCERRAR SESSÃO
+  // ===================================================
 
   async function sair() {
     try {
       await signOut(auth);
+
       navigate("/login/psicologo", {
         replace: true,
       });
-    } catch (falha) {
-      console.error("Erro ao sair:", falha);
-      setMensagemDemo(
+
+    } catch {
+      setMensagemAcao(
         "Não foi possível encerrar sua sessão."
       );
     }
   }
 
+  // ===================================================
+  // CARREGAMENTO
+  // ===================================================
+
   if (carregando) {
     return (
       <main className="ps-root ps-estado">
         <div className="ps-carregando" />
-        <p>Carregando sua área profissional...</p>
+
+        <p>
+          Carregando sua área profissional...
+        </p>
       </main>
     );
   }
@@ -630,7 +1223,9 @@ export default function PsicologoHome() {
           width="72"
         />
 
-        <h1>Não foi possível abrir seu painel.</h1>
+        <h1>
+          Não foi possível abrir seu painel.
+        </h1>
 
         <p>
           {erro ||
@@ -648,10 +1243,17 @@ export default function PsicologoHome() {
     );
   }
 
+  // ===================================================
+  // INTERFACE PRINCIPAL
+  // ===================================================
+
   return (
     <div className="ps-root">
-      {/* CABEÇALHO SUPERIOR */}
+
+      {/* BARRA SUPERIOR */}
+
       <header className="ps-topbar">
+
         <Link
           to="/psicologo"
           className="ps-marca"
@@ -661,8 +1263,11 @@ export default function PsicologoHome() {
             src="/images/logo-elora.png"
             alt=""
           />
+
           <span>elora</span>
         </Link>
+
+        {/* NAVEGAÇÃO SUPERIOR */}
 
         <nav
           className="ps-nav-superior"
@@ -677,17 +1282,24 @@ export default function PsicologoHome() {
             <button
               key={id}
               type="button"
-              className={secao === id ? "ativo" : ""}
+              className={
+                secao === id ? "ativo" : ""
+              }
               onClick={() => irPara(id)}
             >
-              <Icone nome={icone} tamanho={20} />
+              <Icone nome={icone} tamanho={22} />
+
               {titulo}
             </button>
           ))}
         </nav>
 
+        {/* AÇÕES SUPERIORES */}
+
         <div className="ps-topbar-acoes">
-          {/* Notificações */}
+
+          {/* NOTIFICAÇÕES */}
+
           <div className="ps-menu-ancora">
             <button
               type="button"
@@ -698,10 +1310,12 @@ export default function PsicologoHome() {
                 setNotificacoesAbertas(
                   (valor) => !valor
                 );
+
                 setMenuContaAberto(false);
               }}
             >
-              <Icone nome="bell" tamanho={22} />
+              <Icone nome="bell" tamanho={23} />
+
               {solicitacoes.length > 0 && (
                 <span className="ps-bolinha" />
               )}
@@ -710,16 +1324,29 @@ export default function PsicologoHome() {
             {notificacoesAbertas && (
               <div className="ps-popover">
                 <strong>Notificações</strong>
+
                 <p>
-                  {solicitacoes.length
-                    ? `${solicitacoes.length} solicitação(ões) de exemplo para revisar.`
+                  {solicitacoes.length > 0
+                    ? `${solicitacoes.length} solicitação(ões) aguardando resposta.`
                     : "Nenhuma nova notificação."}
                 </p>
+
+                {solicitacoes.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      irPara("solicitacoes")
+                    }
+                  >
+                    Ver solicitações
+                  </button>
+                )}
               </div>
             )}
           </div>
 
-          {/* Conta profissional */}
+          {/* MENU DA CONTA */}
+
           <div className="ps-menu-ancora">
             <button
               type="button"
@@ -730,12 +1357,14 @@ export default function PsicologoHome() {
                 setMenuContaAberto(
                   (valor) => !valor
                 );
+
                 setNotificacoesAbertas(false);
               }}
             >
               <span className="ps-mini-avatar">
                 {iniciais(nomeCompleto)}
               </span>
+
               <Icone
                 nome="chevron"
                 tamanho={16}
@@ -745,6 +1374,7 @@ export default function PsicologoHome() {
             {menuContaAberto && (
               <div className="ps-popover ps-popover-conta">
                 <strong>{nomeCompleto}</strong>
+
                 <p>{usuario.email}</p>
 
                 <button
@@ -752,6 +1382,7 @@ export default function PsicologoHome() {
                   onClick={() => irPara("perfil")}
                 >
                   <Icone nome="user" tamanho={17} />
+
                   Meu perfil
                 </button>
 
@@ -760,17 +1391,26 @@ export default function PsicologoHome() {
                   onClick={sair}
                 >
                   <Icone nome="logout" tamanho={17} />
+
                   Sair
                 </button>
               </div>
             )}
           </div>
+
         </div>
       </header>
 
+      {/* LAYOUT PRINCIPAL */}
+
       <div className="ps-layout">
-        {/* BARRA LATERAL: CONTAINER ÚNICO */}
+
+        {/* MENU LATERAL */}
+
         <aside className="ps-sidebar">
+
+          {/* IDENTIDADE PROFISSIONAL */}
+
           <div className="ps-identidade">
             <div className="ps-foto-wrapper">
               {profissional.fotoURL ? (
@@ -788,8 +1428,7 @@ export default function PsicologoHome() {
               <button
                 type="button"
                 className="ps-editar-foto"
-                aria-label="Ver perfil profissional"
-                title="Ver perfil profissional"
+                aria-label="Ver perfil"
                 onClick={() => irPara("perfil")}
               >
                 <Icone nome="edit" tamanho={15} />
@@ -809,28 +1448,42 @@ export default function PsicologoHome() {
                 src="/images/logo-elora.png"
                 alt=""
               />
+
               <span>│ Ψ</span>
             </div>
 
             <span
               className={`ps-selo ${
-                verificacao === "aprovado" && !contaTeste
+                ["aprovado", "verificado"].includes(
+                  verificacao
+                ) &&
+                !contaTeste
+
                   ? "aprovado"
+
                   : ""
               }`}
             >
               <Icone
                 nome={contaTeste ? "info" : "shield"}
-                tamanho={16}
+                tamanho={17}
               />
 
               {contaTeste
+
                 ? "Conta de teste"
-                : verificacao === "aprovado"
+
+                : ["aprovado", "verificado"].includes(
+                    verificacao
+                  )
+
                   ? "Profissional verificado"
+
                   : "Verificação pendente"}
             </span>
           </div>
+
+          {/* ITENS DO MENU */}
 
           <nav
             className="ps-menu-lateral"
@@ -838,16 +1491,18 @@ export default function PsicologoHome() {
           >
             {MENU.map((item) => (
               <button
-                type="button"
                 key={item.id}
+                type="button"
                 className={
                   secao === item.id ? "ativo" : ""
                 }
-                onClick={() => irPara(item.id)}
+                onClick={() =>
+                  irPara(item.id)
+                }
               >
                 <Icone
                   nome={item.icone}
-                  tamanho={21}
+                  tamanho={23}
                 />
 
                 <span>{item.titulo}</span>
@@ -862,15 +1517,14 @@ export default function PsicologoHome() {
             ))}
           </nav>
 
-          {/* Suporte dentro do mesmo card */}
+          {/* SUPORTE */}
+
           <div className="ps-ajuda">
-            <Icone
-              nome="headset"
-              tamanho={26}
-            />
+            <Icone nome="headset" tamanho={29} />
 
             <div>
               <strong>Precisa de ajuda?</strong>
+
               <p>Suporte profissional Elora</p>
             </div>
 
@@ -883,9 +1537,21 @@ export default function PsicologoHome() {
           </div>
         </aside>
 
+        {/* CONTEÚDO PRINCIPAL */}
+
         <main className="ps-main">
-          {/* TÍTULO DA SEÇÃO */}
-          <section className="ps-bem-vindo">
+
+          {/* ===========================================
+              CABEÇALHO E PRONTO SOCORRO PSICOLÓGICO
+          =========================================== */}
+
+          <section
+            className={`ps-bem-vindo ${
+              secao === "painel"
+                ? "ps-com-plantao"
+                : ""
+            }`}
+          >
             <span
               className="ps-traco"
               aria-hidden="true"
@@ -896,6 +1562,7 @@ export default function PsicologoHome() {
                 {secao === "painel" ? (
                   <>
                     Bem-vindo(a),{" "}
+
                     <em>{primeiroNome}!</em>
                   </>
                 ) : (
@@ -905,80 +1572,204 @@ export default function PsicologoHome() {
                 )}
               </h1>
 
-              <p>
-                {secao === "painel"
-                  ? "Aqui está um resumo da sua atuação na Elora."
-                  : secao === "agenda"
-                    ? "Gerencie seus atendimentos e acompanhe sua rotina profissional."
+              {/* SUBABAS DA AGENDA */}
+
+              {secao === "agenda" ? (
+                <div
+                  className="ps-subabas-agenda"
+                  role="group"
+                  aria-label="Seções da minha agenda"
+                >
+                  <button
+                    type="button"
+                    className={`ps-subaba ${
+                      abaAgenda === "atendimentos"
+                        ? "ativa"
+                        : ""
+                    }`}
+                    aria-pressed={
+                      abaAgenda === "atendimentos"
+                    }
+                    aria-controls="ps-agenda-atendimentos"
+                    onClick={() =>
+                      setAbaAgenda("atendimentos")
+                    }
+                  >
+                    <Icone
+                      nome="calendar"
+                      tamanho={22}
+                    />
+
+                    Atendimentos
+                  </button>
+
+                  <button
+                    type="button"
+                    className={`ps-subaba ${
+                      abaAgenda === "horarios"
+                        ? "ativa"
+                        : ""
+                    }`}
+                    aria-pressed={
+                      abaAgenda === "horarios"
+                    }
+                    aria-controls="ps-agenda-horarios"
+                    onClick={() =>
+                      setAbaAgenda("horarios")
+                    }
+                  >
+                    <Icone
+                      nome="clock"
+                      tamanho={22}
+                    />
+
+                    Meus horários
+                  </button>
+                </div>
+
+              ) : (
+                <p>
+                  {secao === "painel"
+                    ? "Aqui está um resumo da sua atuação na Elora."
                     : "Seu espaço profissional, organizado em um só lugar."}
-              </p>
+                </p>
+              )}
             </div>
+
+            {/* NOVO — SELETOR DO PLANTÃO */}
+
+            {podeRegistrar && (
+              <PlantaoPsicologico
+                key={usuario.uid}
+                uid={usuario.uid}
+                visivel={secao === "painel"}
+              />
+            )}
+
           </section>
 
-          {/* AVISO DE TESTES */}
+          {/* AVISO DA BETA */}
+
           {contaTeste && (
             <div
               className="ps-aviso-teste"
               role="status"
             >
               <Icone nome="info" tamanho={18} />
+
               <span>
                 <strong>Modo de teste:</strong>{" "}
-                agenda, pacientes, indicadores e
-                solicitações do dashboard são exemplos.
-                As ações demonstrativas não são salvas
-                no Firebase.
+
+                solicitações e agenda utilizam
+                agendamentos do Firebase.
+                Não utilize dados clínicos reais
+                nesta fase.
               </span>
             </div>
           )}
 
-          {/* VERIFICAÇÃO DO CRP */}
-          {verificacao !== "aprovado" && (
-            <div className="ps-aviso-pendente">
-              <Icone nome="shield" tamanho={17} />
-              <span>
-                CRP com verificação pendente. O acesso ao
-                painel não significa aprovação ou
-                publicação do perfil.
-              </span>
-            </div>
+          {/* AVISO DE VERIFICAÇÃO */}
+
+          {!contaTeste &&
+            !["aprovado", "verificado"].includes(
+              verificacao
+            ) && (
+              <div className="ps-aviso-pendente">
+                <Icone nome="shield" tamanho={17} />
+
+                <span>
+                  CRP com verificação pendente.
+                  O acesso ao painel não representa
+                  aprovação profissional.
+                </span>
+              </div>
+            )}
+
+          {erroAgenda && (
+            <p className="ps-feedback" role="alert">
+              {erroAgenda}
+            </p>
           )}
 
-          {/* FEEDBACK DE AÇÕES DE TESTE */}
-          {mensagemDemo && (
+          {mensagemAcao && (
             <div
               className="ps-feedback"
               role="status"
             >
               <Icone nome="check" tamanho={18} />
-              {mensagemDemo}
+
+              {mensagemAcao}
             </div>
           )}
 
+          {/* ===========================================
+              PAINEL PRINCIPAL
+          =========================================== */}
+
           {secao === "painel" ? (
             <>
-              {/* DOIS INDICADORES */}
+
+              {/* INDICADORES */}
+
               <div className="ps-metricas">
                 <CardMetrica
                   icone="calendar"
-                  valor={contaTeste ? "12" : "0"}
+                  valor={String(
+                    atendimentosResumo.length
+                  )}
                   titulo="Atendimentos na semana"
                 />
 
+                {/* NOVO — NOTA REAL DO PROFISSIONAL */}
+
                 <CardMetrica
                   icone="star"
-                  valor={contaTeste ? "4,9" : "—"}
+                  valor={notaProfissional}
                   titulo="Avaliação média"
-                  detalhe={
-                    contaTeste
-                      ? "(36 avaliações simuladas)"
-                      : "Sem avaliações"
-                  }
+                  detalhe={detalheAvaliacao}
                 />
+
+                {podeRegistrar && (
+                  <>
+                    <CardMetrica
+                      icone="file"
+                      valor={
+                        carregandoAgenda || erroAgenda
+
+                          ? "—"
+
+                          : String(avaliacoes.pendentes)
+                      }
+                      titulo="Registros pendentes"
+                      detalhe={
+                        avaliacoes.naoVerificados
+
+                          ? `${avaliacoes.naoVerificados} ainda não verificados`
+
+                          : "Histórico carregado"
+                      }
+                    />
+
+                    <CardMetrica
+                      icone="check"
+                      valor={
+                        taxaComparecimento === null
+
+                          ? "—"
+
+                          : `${taxaComparecimento}%`
+                      }
+                      titulo="Taxa de comparecimento"
+                      detalhe={`Base: ${comparecimentos.length} registros confirmados`}
+                    />
+                  </>
+                )}
               </div>
 
               {/* AGENDA E SOLICITAÇÕES */}
+
               <div className="ps-dois-paineis">
+
                 <section
                   className="ps-card ps-card-agenda"
                   id="ps-agenda"
@@ -987,19 +1778,23 @@ export default function PsicologoHome() {
                     <h2>
                       <Icone
                         nome="calendar"
-                        tamanho={25}
+                        tamanho={28}
                       />
+
                       Agenda da Semana
                     </h2>
 
                     <button
                       type="button"
-                      onClick={() => irPara("agenda")}
+                      onClick={() =>
+                        irPara("agenda")
+                      }
                     >
                       Ver agenda completa
+
                       <Icone
                         nome="arrow"
-                        tamanho={16}
+                        tamanho={17}
                       />
                     </button>
                   </div>
@@ -1017,51 +1812,57 @@ export default function PsicologoHome() {
                     <h2>
                       <Icone
                         nome="userPlus"
-                        tamanho={25}
+                        tamanho={28}
                       />
+
                       Solicitações Recentes
                     </h2>
 
                     <button
                       type="button"
-                      onClick={() => irPara("solicitacoes")}
+                      onClick={() =>
+                        irPara("solicitacoes")
+                      }
                     >
                       Ver todas
+
                       <Icone
                         nome="arrow"
-                        tamanho={16}
+                        tamanho={17}
                       />
                     </button>
                   </div>
 
                   <ResumoSolicitacoes
-                    solicitacoes={solicitacoes}
-                    contaTeste={contaTeste}
+                    solicitacoes={solicitacoes.slice(0, 5)}
+                    emAcao={acaoId}
                     onDecisao={tratarSolicitacao}
                   />
                 </section>
+
               </div>
 
-              {/* PERFIL HORIZONTAL */}
+              {/* PROGRESSO DO PERFIL */}
+
               <section className="ps-card ps-perfil-wide">
                 <div className="ps-card-titulo">
                   <h2>
-                    <Icone
-                      nome="user"
-                      tamanho={25}
-                    />
+                    <Icone nome="user" tamanho={27} />
+
                     Perfil Profissional
                   </h2>
                 </div>
 
-                <div className="ps-perfil-progresso">
+                <div
+                  className="ps-perfil-progresso"
+                  aria-label={`Perfil profissional ${progressoPerfil}% preenchido`}
+                >
                   <div
                     className="ps-barra"
                     role="progressbar"
                     aria-valuenow={progressoPerfil}
                     aria-valuemin={0}
                     aria-valuemax={100}
-                    aria-label="Preenchimento do perfil"
                   >
                     <span
                       style={{
@@ -1080,20 +1881,22 @@ export default function PsicologoHome() {
                   className="ps-texto-acao"
                   onClick={() => irPara("perfil")}
                 >
-                  Complete seu perfil para aumentar sua
-                  visibilidade.
-                  <Icone nome="right" tamanho={17} />
+                  Visualizar meu perfil profissional
+
+                  <Icone
+                    nome="right"
+                    tamanho={17}
+                  />
                 </button>
               </section>
 
-              {/* QUATRO AÇÕES RÁPIDAS */}
+              {/* AÇÕES RÁPIDAS */}
+
               <section className="ps-card ps-acoes-rapidas">
                 <div className="ps-card-titulo">
                   <h2>
-                    <Icone
-                      nome="bolt"
-                      tamanho={25}
-                    />
+                    <Icone nome="bolt" tamanho={27} />
+
                     Ações Rápidas
                   </h2>
                 </div>
@@ -1102,12 +1905,12 @@ export default function PsicologoHome() {
                   {[
                     [
                       "agenda",
-                      "Agendar atendimento",
+                      "Visualizar agenda",
                       "calendar",
                     ],
                     [
                       "pacientes",
-                      "Cadastrar paciente",
+                      "Buscar paciente",
                       "userPlus",
                     ],
                     [
@@ -1117,7 +1920,7 @@ export default function PsicologoHome() {
                     ],
                     [
                       "perfil",
-                      "Editar perfil profissional",
+                      "Ver perfil profissional",
                       "user",
                     ],
                   ].map(([id, titulo, icone]) => (
@@ -1139,38 +1942,300 @@ export default function PsicologoHome() {
 
                       <Icone
                         nome="right"
-                        tamanho={16}
+                        tamanho={17}
                         className="ps-acao-seta"
                       />
                     </button>
                   ))}
                 </div>
               </section>
+
             </>
+
           ) : secao === "agenda" ? (
-            <AgendaPsicologo />
+
+            /* =========================================
+               MINHA AGENDA — DUAS SUBABAS
+            ========================================= */
+
+            <>
+
+              {/* ATENDIMENTOS */}
+
+              <div
+                id="ps-agenda-atendimentos"
+                className="ps-subaba-conteudo"
+                hidden={
+                  abaAgenda !== "atendimentos"
+                }
+              >
+                <AgendaPsicologo
+                  atendimentos={agendamentosReais}
+                  nomesPacientes={nomesPacientes}
+                  aoAceitar={(id) =>
+                    tratarSolicitacao(id, "aceita")
+                  }
+                  aoRecusar={(id) =>
+                    tratarSolicitacao(id, "recusada")
+                  }
+                  emAcao={acaoId}
+                  carregando={carregandoAgenda}
+                />
+              </div>
+
+              {/* MEUS HORÁRIOS */}
+
+              <div
+                id="ps-agenda-horarios"
+                className="ps-subaba-conteudo"
+                hidden={abaAgenda !== "horarios"}
+              >
+                {podeRegistrar ? (
+                  <DisponibilidadePsicologo
+                    psicologoUid={usuario.uid}
+                  />
+                ) : (
+                  <div
+                    className="ps-aviso-pendente"
+                    role="status"
+                  >
+                    <Icone
+                      nome="info"
+                      tamanho={17}
+                    />
+
+                    <span>
+                      A configuração de horários exige
+                      uma conta de teste ativa com
+                      e-mail confirmado.
+                    </span>
+                  </div>
+                )}
+              </div>
+
+            </>
+
           ) : secao === "solicitacoes" ? (
+
+            /* =========================================
+               SOLICITAÇÕES
+            ========================================= */
+
             <section className="ps-card ps-pagina-interna">
               <div className="ps-card-titulo">
                 <h2>
                   <Icone nome="userPlus" />
+
                   Solicitações de atendimento
                 </h2>
               </div>
 
+              {carregandoAgenda && (
+                <p className="ps-nota-interna">
+                  Consultando solicitações...
+                </p>
+              )}
+
               <ResumoSolicitacoes
                 solicitacoes={solicitacoes}
-                contaTeste={contaTeste}
+                emAcao={acaoId}
                 onDecisao={tratarSolicitacao}
               />
             </section>
+
+          ) : secao === "registros" ? (
+
+            /* =========================================
+               PÓS-ATENDIMENTO
+            ========================================= */
+
+            <section className="ps-card ps-pagina-interna">
+              <div className="ps-card-titulo">
+                <h2>
+                  <Icone nome="file" />
+
+                  Registros pós-atendimento
+                </h2>
+              </div>
+
+              <p className="ps-nota-interna">
+                Registro de comparecimento, resultado
+                e continuidade, sem avaliação por estrelas.
+                Utilize somente dados fictícios.
+              </p>
+
+              {!podeRegistrar ? (
+                <CartaoVazio
+                  titulo="Registro indisponível"
+                  texto="Disponível para profissionais autorizados da BETA, com e-mail confirmado."
+                />
+
+              ) : carregandoAgenda ? (
+                <p role="status">
+                  Carregando atendimentos...
+                </p>
+
+              ) : erroAgenda ? (
+                <p role="alert">
+                  Não foi possível confirmar o
+                  histórico de atendimentos.
+                </p>
+
+              ) : !concluidos.length ? (
+                <CartaoVazio
+                  titulo="Nenhum atendimento concluído"
+                  texto="Os registros serão disponibilizados após a conclusão definitiva."
+                />
+
+              ) : (
+                <>
+
+                  <p
+                    className="ps-nota-interna"
+                    role="status"
+                  >
+                    {avaliacoes.enviados} registrados
+                    {" · "}
+                    {avaliacoes.pendentes} pendentes
+                    {" · "}
+                    {avaliacoes.naoVerificados} não verificados.
+                    {" "}
+                    {realizados} realizados normalmente
+                    ou parcialmente, entre os registros
+                    confirmados.
+                  </p>
+
+                  {/* HISTÓRICO */}
+
+                  <div className="ps-solicitacoes-lista">
+                    {concluidos.map((item) => {
+                      const registro =
+                        avaliacoes.porId[item.id];
+
+                      const nome =
+                        nomesPacientes[item.pacienteUid] ||
+                        "Paciente da Elora";
+
+                      const enviado =
+                        registro?.estado === "enviado";
+
+                      const presenca = {
+                        presente:
+                          "Compareceu no horário",
+
+                        atraso:
+                          "Compareceu com atraso",
+
+                        ausente:
+                          "Não compareceu",
+                      }[registro?.comparecimento];
+
+                      const resultado = {
+                        normal:
+                          "Realizado normalmente",
+
+                        parcial:
+                          "Realizado parcialmente",
+
+                        problema_tecnico:
+                          "Problema técnico",
+
+                        nao_realizado_ausencia:
+                          "Não realizado por ausência",
+
+                        outro:
+                          "Não realizado por outro motivo",
+                      }[registro?.resultadoSessao];
+
+                      return (
+                        <article
+                          className="ps-solicitacao"
+                          key={item.id}
+                          style={{
+                            flexWrap: "wrap",
+                          }}
+                        >
+                          <span className="ps-solicitacao-avatar">
+                            {iniciais(nome)}
+                          </span>
+
+                          <div className="ps-solicitacao-info">
+                            <strong>{nome}</strong>
+
+                            <span>
+                              {formatarData(item.data)}
+                              {" · "}
+                              {item.hora}
+                              {" · "}
+                              {item.modalidade === "online"
+                                ? "Online"
+                                : "Presencial"}
+                            </span>
+
+                            {enviado && (
+                              <span>
+                                {[presenca, resultado]
+                                  .filter(Boolean)
+                                  .join(" · ")}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="ps-solicitacao-acoes">
+                            {enviado ? (
+                              <span>
+                                Registro concluído
+                              </span>
+
+                            ) : (
+                              <button
+                                type="button"
+                                className="ps-aceitar"
+                                onClick={() =>
+                                  setAvaliacaoId(item.id)
+                                }
+                              >
+                                <Icone
+                                  nome="file"
+                                  tamanho={16}
+                                />
+
+                                {registro?.estado === "pendente"
+
+                                  ? "Preencher registro"
+
+                                  : "Consultar registro"}
+                              </button>
+                            )}
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+
+                </>
+              )}
+            </section>
+
           ) : secao === "pacientes" ? (
+
+            /* =========================================
+               MEUS PACIENTES
+            ========================================= */
+
             <PacientesPsicologo />
+
           ) : secao === "perfil" ? (
+
+            /* =========================================
+               PERFIL PROFISSIONAL
+            ========================================= */
+
             <section className="ps-card ps-pagina-interna">
               <div className="ps-card-titulo">
                 <h2>
                   <Icone nome="user" />
+
                   Perfil Profissional
                 </h2>
               </div>
@@ -1178,26 +2243,31 @@ export default function PsicologoHome() {
               <div className="ps-dados-perfil">
                 <div>
                   <span>Nome</span>
+
                   <strong>{nomeCompleto}</strong>
                 </div>
 
                 <div>
                   <span>E-mail</span>
+
                   <strong>{usuario.email}</strong>
                 </div>
 
                 <div>
                   <span>CRP</span>
+
                   <strong>{crp}</strong>
                 </div>
 
                 <div>
                   <span>Verificação</span>
+
                   <strong>{verificacao}</strong>
                 </div>
 
                 <div>
                   <span>Conta de teste</span>
+
                   <strong>
                     {contaTeste ? "Sim" : "Não"}
                   </strong>
@@ -1205,57 +2275,80 @@ export default function PsicologoHome() {
 
                 <div>
                   <span>Perfil preenchido</span>
-                  <strong>{progressoPerfil}%</strong>
+
+                  <strong>
+                    {progressoPerfil}%
+                  </strong>
                 </div>
               </div>
 
               <p className="ps-nota-interna">
-                Estes dados são lidos do Firestore.
-                A edição do perfil será implementada
-                separadamente. O status de verificação
-                não poderá ser alterado pelo próprio
-                psicólogo.
+                Os dados são consultados no Firestore.
+                A edição do perfil e a validação
+                administrativa do CRP serão tratadas
+                separadamente.
               </p>
             </section>
+
           ) : secao === "configuracoes" ? (
+
+            /* =========================================
+               CONFIGURAÇÕES
+            ========================================= */
+
             <section className="ps-card ps-pagina-interna">
               <div className="ps-card-titulo">
                 <h2>
                   <Icone nome="settings" />
+
                   Configurações e Disponibilidade
                 </h2>
               </div>
 
               <p className="ps-nota-interna">
-                Selecione horários para testar a interface.
-                Esta seleção fica apenas na memória
-                da página e ainda não grava no Firebase.
+                {podeRegistrar
+
+                  ? "Configure os dias, horários, duração e intervalos na aba Minha Agenda."
+
+                  : "A configuração de disponibilidade exige uma conta de teste ativa com e-mail confirmado."}
               </p>
 
-              <div className="ps-horarios">
-                {HORARIOS_EXEMPLO.map((horario) => (
-                  <label key={horario}>
-                    <input
-                      type="checkbox"
-                      checked={
-                        horariosDisponiveis.includes(horario)
-                      }
-                      onChange={() =>
-                        alternarHorario(horario)
-                      }
-                    />
-                    {horario}
-                  </label>
-                ))}
-              </div>
+              {podeRegistrar && (
+                <button
+                  type="button"
+                  className="ps-texto-acao"
+                  onClick={() =>
+                    irPara("agenda", "horarios")
+                  }
+                >
+                  Gerenciar disponibilidade
+
+                  <Icone
+                    nome="right"
+                    tamanho={17}
+                  />
+                </button>
+              )}
             </section>
+
           ) : secao === "relatorios" ? (
+
+            /* =========================================
+               RELATÓRIOS
+            ========================================= */
+
             <RelatoriosPsicologo
               psicologoUid={usuario.uid}
               nomeProfissional={nomeCompleto}
               crp={crp}
             />
+
           ) : (
+
+            /* =========================================
+               PRONTUÁRIOS E SUPORTE
+            ========================================= */
+
             <section className="ps-card ps-pagina-interna ps-em-breve">
               <Icone
                 nome={
@@ -1274,18 +2367,54 @@ export default function PsicologoHome() {
 
               <p>
                 {secao === "prontuarios"
+
                   ? "Área reservada para a futura gestão segura de prontuários. Nenhum dado clínico é criado ou armazenado nesta demonstração."
+
                   : "O canal de suporte será configurado futuramente."}
               </p>
             </section>
+
           )}
 
+          {/* RODAPÉ */}
+
           <footer className="ps-rodape">
-            Elora · Área Profissional
-            {contaTeste && " · Ambiente de testes"}
+            <span className="ps-rodape-identidade">
+              Elora · Área Profissional
+
+              {contaTeste &&
+                " · Ambiente de testes"}
+            </span>
+
+            <FeedbackElora />
           </footer>
+
         </main>
       </div>
+
+      {/* MODAL DE REGISTRO PÓS-ATENDIMENTO */}
+
+      {atendimentoAvaliacao &&
+        createPortal(
+          <AvaliacaoAtendimento
+            perfil="psicologo"
+            atendimento={{
+              ...atendimentoAvaliacao,
+
+              pacienteNome:
+                nomesPacientes[
+                  atendimentoAvaliacao.pacienteUid
+                ] ||
+                "Paciente da Elora",
+            }}
+            onFechar={() =>
+              setAvaliacaoId(null)
+            }
+          />,
+
+          document.body
+        )}
+
     </div>
   );
 }

@@ -1,13 +1,16 @@
-
 import FormularioCadastroElora from "./FormularioCadastroElora";
+
 import {
-  cadastrarNoFirebase,
+  cadastrarPsicologoNoFirebase,
+} from "../services/cadastroProfissionalFirebase";
+
+import {
   mensagemErroCadastro,
 } from "../services/cadastroFirebase";
 
 export default function CadastroPsicologo() {
   async function cadastrarPsicologo(dados) {
-    await cadastrarNoFirebase(dados, "psicologo");
+    return await cadastrarPsicologoNoFirebase(dados);
   }
 
   return (
@@ -15,7 +18,7 @@ export default function CadastroPsicologo() {
       profissional
       onCadastrar={cadastrarPsicologo}
       mensagemErro={mensagemErroCadastro}
-      mensagemSucesso="Seu cadastro profissional foi recebido. A verificação do CRP está pendente."
+      mensagemSucesso="Seu cadastro profissional foi recebido com sucesso. A verificação do CRP está pendente."
     />
   );
 }

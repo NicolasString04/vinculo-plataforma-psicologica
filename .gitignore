@@ -1,10 +1,13 @@
-
 # ==========================================
 # ELORA - GITIGNORE
+# BETA 0.1
 # ==========================================
 
-# Logs
-logs
+# ==========================================
+# LOGS
+# ==========================================
+
+logs/
 *.log
 npm-debug.log*
 yarn-debug.log*
@@ -12,18 +15,28 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-# Dependências e builds
+# ==========================================
+# DEPENDENCIAS E BUILDS
+# ==========================================
+
 node_modules/
+backend/node_modules/
 dist/
 dist-ssr/
 coverage/
+.cache/
+.vite/
 *.local
 
-# Editor e arquivos do sistema
+# ==========================================
+# EDITORES E ARQUIVOS DO SISTEMA
+# ==========================================
+
 .vscode/*
 !.vscode/extensions.json
 .idea/
 .DS_Store
+Thumbs.db
 *.suo
 *.ntvs*
 *.njsproj
@@ -31,32 +44,66 @@ coverage/
 *.sw?
 
 # ==========================================
-# VARIÁVEIS DE AMBIENTE
+# VARIAVEIS DE AMBIENTE
 # ==========================================
 
 .env
 .env.*
 !.env.example
 
+.envrc
+
 # Backend
 backend/.env
 backend/.env.*
+!backend/.env.example
 
 # ==========================================
 # CREDENCIAIS E CHAVES PRIVADAS
 # ==========================================
 
-# Firebase Admin SDK / contas de serviço
+# Firebase Admin SDK / Contas de servico
+
+firebase-admin.json
+serviceAccountKey.json
 *serviceAccount*.json
 *service-account*.json
 *firebase-adminsdk*.json
 credentials.json
 
+# Google Cloud
+
+application_default_credentials.json
+gcloud-credentials.json
+
 # Certificados e chaves privadas
+
 *.pem
 *.p12
 *.pfx
 *.key
+*.jks
+
+# Pastas de credenciais privadas
+
+EloraSecrets/
+secrets/
+credentials/
+
+# ==========================================
+# FIREBASE HOSTING E EMULADORES
+# ==========================================
+
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+database-debug.log*
+ui-debug.log*
+
+firebase-emulator-data/
+emulator-data/
+firebase-export/
+firestore-export/
 
 # ==========================================
 # ARQUIVOS LOCAIS E BACKUPS
@@ -64,5 +111,17 @@ credentials.json
 
 *.sqlite
 *.sqlite3
+*.db
 *.bak
 *.backup
+
+backups/
+dumps/
+
+# ==========================================
+# ARQUIVOS TEMPORARIOS
+# ==========================================
+
+tmp/
+temp/
+*.tmp

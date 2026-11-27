@@ -1,0 +1,20 @@
+/* Modal compartilhado pela Home e Meus Atendimentos. */
+.epp-dialogo { width: min(460px, calc(100% - 28px)); max-height: 90dvh; padding: 0; border: 1px solid #e2cbe9; border-radius: 22px; background: #fffcff; color: #43234f; box-shadow: 0 24px 70px #32153f40; font: inherit; }
+.epp-dialogo::backdrop { background: #25132b80; }
+.epp-conteudo { position: relative; padding: 30px; display: grid; gap: 14px; }
+.epp-conteudo h2 { margin: 0; padding-right: 24px; font: 700 27px Georgia, serif; }
+.epp-conteudo p { margin: 0; line-height: 1.5; }
+.epp-conteudo form { display: grid; gap: 12px; }
+.epp-sobretitulo { color: #89399e; font-size: 11px; font-weight: 800; letter-spacing: 1.7px; }
+.epp-fechar { position: absolute; top: 12px; right: 14px; border: 0; background: transparent; color: #68347a; font-size: 27px; cursor: pointer; }
+.epp-aviso { padding: 10px 12px; background: #f7edf9; border-radius: 10px; font-size: 13px; }
+.epp-conteudo textarea { box-sizing: border-box; width: 100%; padding: 12px; border: 1px solid #dbc6e6; border-radius: 12px; resize: vertical; font: inherit; }
+.epp-confirmacao { display: flex; gap: 9px; align-items: flex-start; font-size: 13px; line-height: 1.5; }
+.epp-confirmacao input { accent-color: #85349c; }
+.epp-principal, .epp-secundario { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 14px; border: 1px solid #85349c; border-radius: 12px; font: inherit; font-weight: 700; cursor: pointer; text-decoration: none; }
+.epp-principal { background: #85349c; color: white; }
+.epp-secundario { background: #fff; color: #78378d; }
+.epp-conteudo :disabled { cursor: not-allowed; opacity: .55; }
+.epp-tempo { font-size: 32px; font-weight: 800; color: #85349c; font-variant-numeric: tabular-nums; text-align: center; }
+.epp-erro { padding: 10px; border-radius: 8px; background: #fff0f0; color: #94353c; font-size: 13px; }
+.epp-conteudo :focus-visible { outline: 3px solid #b46cd1; outline-offset: 3px; }

@@ -1,5 +1,8 @@
 /* =====================================================
    ELORA — RELATÓRIOS DO PSICÓLOGO
+   Autor: Nicolas Stringari da Silva
+   BETA 0.1
+
    Estilos exclusivos: prefixo rp-
 ===================================================== */
 
@@ -21,6 +24,12 @@
   font: inherit;
 }
 
+.rp-pagina button:focus-visible,
+.rp-detalhe-texto:focus-visible {
+  outline: 2px solid #a05bbd;
+  outline-offset: 3px;
+}
+
 /* =====================================================
    CABEÇALHO DA PÁGINA
 ===================================================== */
@@ -29,6 +38,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+
   gap: 18px;
   color: #fff;
 }
@@ -37,14 +47,21 @@
   font-size: 0.93rem;
 }
 
+/* =====================================================
+   BOTÕES
+===================================================== */
+
 .rp-primario,
 .rp-rascunho,
 .rp-secundario {
   border-radius: 13px;
   border: 1px solid transparent;
+
   padding: 13px 22px;
+
   font-weight: 750;
   white-space: nowrap;
+
   cursor: pointer;
 }
 
@@ -54,7 +71,9 @@
     #9130af,
     #611378
   );
+
   color: white;
+
   box-shadow: 0 5px 15px #43105232;
 }
 
@@ -86,8 +105,10 @@
 
 .rp-barra-pesquisa {
   background: #fff5ffeb;
+
   border: 1px solid #ffffffb0;
   border-radius: 20px;
+
   padding: 16px;
 }
 
@@ -98,27 +119,36 @@
 
 .rp-label {
   display: block;
+
   margin-bottom: 7px;
+
   font-size: 0.82rem;
   font-weight: 800;
+
   color: #30123e;
 }
 
 .rp-campo-busca,
 .rp-paciente-selecionado {
   min-height: 53px;
+
   display: flex;
   align-items: center;
+
   gap: 11px;
+
   border: 1px solid #d4b2e3;
   border-radius: 12px;
+
   background: #fff8ff;
+
   padding: 5px 12px;
 }
 
 .rp-campo-busca > span {
   font-size: 1.8rem;
   line-height: 1;
+
   color: #803ba2;
 }
 
@@ -126,8 +156,10 @@
   flex: 1;
   width: 100%;
   min-width: 0;
+
   border: 0;
   outline: 0;
+
   background: transparent;
   color: #321540;
 }
@@ -135,24 +167,36 @@
 .rp-campo-busca button,
 .rp-paciente-selecionado button {
   margin-left: auto;
+
   border: 0;
   background: transparent;
+
   font-size: 1.55rem;
   line-height: 1;
+
   color: #6d3384;
+
   cursor: pointer;
 }
 
 .rp-paciente-selecionado strong {
   font-size: 0.95rem;
+
   overflow-wrap: anywhere;
 }
 
+/* =====================================================
+   FOTOS DOS PACIENTES
+===================================================== */
+
 .rp-foto {
   flex: none;
+
   display: inline-grid;
   place-items: center;
+
   object-fit: cover;
+
   border-radius: 50%;
   border: 2px solid #fff;
 }
@@ -163,7 +207,9 @@
     #a662c2,
     #69208b
   );
+
   color: #fff;
+
   font-size: 0.7rem;
   font-weight: 800;
 }
@@ -174,9 +220,12 @@
 
 .rp-sugestoes {
   position: absolute;
+
   left: 0;
   right: 0;
+
   top: calc(100% + 4px);
+
   z-index: 80;
 
   max-height: 260px;
@@ -184,30 +233,39 @@
 
   border: 1px solid #d4b3e0;
   border-radius: 13px;
+
   padding: 6px;
 
   background: #fffaff;
+
   box-shadow: 0 14px 32px #32153c30;
 }
 
 .rp-sugestoes > p {
   padding: 11px;
+
   font-size: 0.81rem;
+
   color: #665373;
 }
 
 .rp-sugestoes button {
   width: 100%;
-  text-align: left;
 
   display: flex;
   align-items: center;
+
+  text-align: left;
+
   gap: 9px;
 
   padding: 7px 9px;
+
   background: transparent;
+
   border: 0;
   border-radius: 8px;
+
   color: #341542;
 
   cursor: pointer;
@@ -219,8 +277,11 @@
 
 .rp-sugestoes .rp-fechar-busca {
   justify-content: center;
+
   color: #6f288b;
+
   font-size: 0.77rem;
+
   border-top: 1px solid #f0e1f7;
   border-radius: 0;
 }
@@ -231,51 +292,78 @@
 
 .rp-painel {
   background: rgba(255, 249, 255, 0.94);
+
   border-radius: 21px;
   padding: 22px;
+
   border: 1px solid #fff;
+
   box-shadow: 0 12px 28px #2d133c25;
 }
 
 .rp-painel h2 {
   color: #2d1239;
+
   font-size: clamp(1.4rem, 2vw, 1.85rem);
   font-family: Georgia, serif;
 }
 
 .rp-subtitulo {
   color: #6c5477;
+
   font-size: 0.86rem;
+
   margin: 7px 0 18px !important;
+}
+
+.rp-filtros {
+  display: flex;
+  flex-wrap: wrap;
+
+  gap: 8px;
+
+  margin: 14px 0;
 }
 
 .rp-estado {
   padding: 36px 12px;
+
   text-align: center;
+
   color: #70577e;
 }
+
+/* =====================================================
+   AVISOS E ERROS
+===================================================== */
 
 .rp-aviso,
 .rp-erro {
   padding: 11px 13px;
+
   margin: 10px 0;
+
   border-radius: 11px;
+
   font-size: 0.84rem;
 }
 
 .rp-aviso {
   color: #28683c;
+
   background: #e5f5ea;
 }
 
 .rp-erro {
   color: #922e40;
+
   background: #fff0f2;
+
   border: 1px solid #eabfc8;
 }
 
 /* =====================================================
-   TABELA
+   TABELA DE RELATÓRIOS
 ===================================================== */
 
 .rp-tabela-scroll {
@@ -284,16 +372,22 @@
 
 .rp-tabela {
   width: 100%;
+
   min-width: 650px;
+
   border-collapse: collapse;
+
   font-size: 0.86rem;
 }
 
 .rp-tabela th {
   padding: 13px 11px;
+
   text-align: left;
+
   color: #64387b;
   background: #eedcf5;
+
   white-space: nowrap;
 }
 
@@ -307,21 +401,37 @@
 
 .rp-tabela td {
   padding: 10px;
+
   border-bottom: 1px solid #ead8ee;
 }
 
 .rp-celula-pessoa {
   display: flex;
   align-items: center;
+
   gap: 8px;
+
   font-weight: 700;
 }
 
+/* =====================================================
+   STATUS DOS RELATÓRIOS
+===================================================== */
+
 .rp-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  gap: 5px;
+
   padding: 6px 11px;
+
   border-radius: 50px;
+
   font-size: 0.75rem;
   font-weight: 800;
+
   white-space: nowrap;
 }
 
@@ -337,38 +447,48 @@
 
 .rp-abrir {
   color: #6a228c;
+
   padding: 6px 12px;
+
   border: 1px solid #cba5dc;
+
   background: #fcf5ff;
+
   border-radius: 10px;
+
   cursor: pointer;
 }
 
 /* =====================================================
-   FUNDO ESCURO DO POP-UP
+   FUNDO DOS POP-UPS
 ===================================================== */
 
 .rp-overlay {
   position: fixed;
   inset: 0;
+
   z-index: 1000;
 
   display: grid;
   place-items: center;
 
   padding: 24px;
+
   background: rgba(28, 8, 39, 0.76);
+
   backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
 }
 
 /* =====================================================
-   MODAL PRINCIPAL
+   MODAL DE CRIAÇÃO E EDIÇÃO
 ===================================================== */
 
-.rp-modal,
-.rp-detalhe-modal {
+.rp-modal {
   width: min(1260px, 100%);
+
   max-height: calc(100dvh - 40px);
+
   overflow: hidden;
 
   display: flex;
@@ -384,6 +504,7 @@
   );
 
   box-shadow: 0 22px 70px #1c082d70;
+
   color: #2a123b;
 }
 
@@ -393,6 +514,7 @@
   justify-content: space-between;
 
   padding: 23px 29px 19px;
+
   gap: 15px;
 
   border-bottom: 1px solid #e2c9e9;
@@ -406,44 +528,58 @@
 
 .rp-modal-topo h2 {
   font-size: clamp(1.4rem, 2.2vw, 2rem);
+
   font-family: Georgia, serif;
 }
 
 .rp-modal-topo p {
   color: #684775;
+
   font-size: 0.85rem;
+
   margin-top: 5px;
 }
 
 .rp-modal-topo > button {
   width: 38px;
   height: 38px;
+
   flex: none;
 
   border: 0;
   background: #e7c8f5;
+
   border-radius: 50%;
 
   font-size: 1.65rem;
+
   color: #4d1a61;
+
   cursor: pointer;
 }
 
 .rp-modal-scroll {
   flex: 1;
+
   min-height: 0;
+
   overflow: auto;
+
   padding: 22px 28px 12px;
 }
 
 /* =====================================================
-   LINHA COM PACIENTE / PROFISSIONAL / DATA
+   DADOS DO PACIENTE E DO PROFISSIONAL
 ===================================================== */
 
 .rp-dados {
   display: grid;
-  grid-template-columns: 1.05fr 1fr 1fr;
+
+  grid-template-columns:
+    1.05fr 1fr 1fr;
+
   gap: 18px;
+
   align-items: start;
 
   margin-bottom: 20px;
@@ -459,6 +595,7 @@
   padding: 8px 13px;
 
   background: #f0e2f8;
+
   border: 1px solid #e1cbea;
   border-radius: 12px;
 
@@ -468,34 +605,44 @@
 
 .rp-campo-fixo small {
   color: #745786;
+
   font-size: 0.72rem;
   font-weight: 500;
+
   margin-top: 2px;
 }
 
 .rp-select-agenda {
   margin-top: 7px;
+
   width: 100%;
+
   padding: 7px;
 
   border: 1px solid #cda6de;
+
   background: #fffaff;
+
   border-radius: 8px;
 }
 
 .rp-auxiliar {
   display: block;
+
   color: #765b82;
+
   margin-top: 5px;
+
   font-size: 0.74rem;
 }
 
 /* =====================================================
-   ANOTAÇÕES À ESQUERDA / TRIAGEM À DIREITA
+   ANOTAÇÕES E TRIAGEM
 ===================================================== */
 
 .rp-corpo-duas-colunas {
   display: grid;
+
   grid-template-columns:
     minmax(0, 1.7fr)
     minmax(280px, 1fr);
@@ -512,6 +659,7 @@
 
   border: 1px solid #dec0ec;
   border-radius: 16px;
+
   padding: 15px;
 
   background: #fcf7ff;
@@ -520,23 +668,30 @@
 .rp-box-anotacoes h3,
 .rp-box-triagem h3 {
   font-size: 1.13rem;
+
   font-family: Georgia, serif;
+
   margin: 0 0 12px;
 }
 
 .rp-box-anotacoes textarea {
   flex: 1;
+
   width: 100%;
+
   min-height: 330px;
 
   padding: 14px;
+
   resize: vertical;
 
   border: 1px solid #dbbce8;
   border-radius: 12px;
+
   outline: none;
 
   background: #fffaff;
+
   color: #2d153b;
 
   line-height: 1.6;
@@ -544,13 +699,17 @@
 
 .rp-box-anotacoes textarea:focus {
   border-color: #9343b2;
+
   box-shadow: 0 0 0 3px #b97bd027;
 }
 
 .rp-box-anotacoes > small {
   align-self: flex-end;
+
   color: #7a6685;
+
   font-size: 0.73rem;
+
   padding-top: 7px;
 }
 
@@ -567,11 +726,15 @@
   place-items: center;
 
   text-align: center;
+
   color: #6d517d;
+
   line-height: 1.55;
+
   font-size: 0.88rem;
 
   border-radius: 12px;
+
   background: #ecd9f6;
 }
 
@@ -581,8 +744,10 @@
 
 .rp-historico {
   margin-top: 18px;
+
   border-radius: 14px;
   border: 1px solid #e1c2ed;
+
   overflow: hidden;
 }
 
@@ -591,35 +756,47 @@
 
   display: flex;
   justify-content: space-between;
+
   gap: 12px;
 
   padding: 17px 21px;
+
   border: 0;
 
   color: #4f1c65;
+
   font-weight: 800;
+
   background: #f0def9;
+
   text-align: left;
+
   cursor: pointer;
 }
 
 .rp-historico-conteudo {
   padding: 12px 16px;
+
   background: #fcf7ff;
 }
 
 .rp-historico-conteudo > button {
   width: 100%;
+
   display: flex;
   justify-content: space-between;
+
   gap: 9px;
 
   padding: 12px;
 
   color: #45215a;
+
   border: 0;
   border-bottom: 1px solid #ebd9f3;
+
   background: transparent;
+
   cursor: pointer;
 }
 
@@ -629,11 +806,12 @@
 
 .rp-historico-conteudo > p {
   color: #735b81;
+
   font-size: 0.83rem;
 }
 
 /* =====================================================
-   RODAPÉ DO MODAL
+   RODAPÉ DO MODAL DE EDIÇÃO
 ===================================================== */
 
 .rp-rodape-modal {
@@ -642,31 +820,603 @@
   flex-wrap: wrap;
 
   gap: 11px;
+
   padding: 15px 28px 21px;
 
   border-top: 1px solid #e1c7eb;
 }
 
 /* =====================================================
-   VISUALIZAÇÃO DO RELATÓRIO
+   NOVO — VISUALIZAÇÃO DO RELATÓRIO
 ===================================================== */
 
-.rp-detalhe-modal {
-  max-width: 680px;
+.rp-overlay-detalhe {
+  z-index: 1010;
+
+  background: rgba(31, 13, 43, 0.64);
+
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
 }
 
-.rp-detalhe-texto {
-  min-height: 160px;
+.rp-detalhe-modal {
+  --rp-detalhe-roxo: #713895;
+  --rp-detalhe-escuro: #382044;
+  --rp-detalhe-suave: #826d8d;
+  --rp-detalhe-borda: #e7d9ed;
 
-  white-space: pre-wrap;
-  line-height: 1.65;
+  position: relative;
 
-  padding: 25px;
-  overflow: auto;
+  width: min(790px, 100%);
+
+  max-height: min(900px, 92dvh);
+
+  display: flex;
+  flex-direction: column;
+
+  overflow: hidden;
+
+  border: 1px solid #e9d9f1;
+  border-radius: 25px;
+
+  background: #fdfaff;
+
+  color: var(--rp-detalhe-escuro);
+
+  box-shadow:
+    0 28px 90px rgba(26, 9, 38, 0.30),
+    0 4px 18px rgba(26, 9, 38, 0.08);
+
+  animation: rp-detalhe-entrada 0.23s ease-out;
+}
+
+@keyframes rp-detalhe-entrada {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 /* =====================================================
-   RESPONSIVIDADE
+   CABEÇALHO DO RELATÓRIO
+===================================================== */
+
+.rp-detalhe-cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  flex-shrink: 0;
+
+  gap: 15px;
+
+  padding: 23px 29px;
+
+  border-bottom: 1px solid var(--rp-detalhe-borda);
+
+  background: linear-gradient(
+    115deg,
+    #fdfaff 0%,
+    #f5eafa 58%,
+    #eee0f6 100%
+  );
+}
+
+.rp-detalhe-marca {
+  display: flex;
+  align-items: center;
+
+  min-width: 0;
+
+  gap: 15px;
+}
+
+.rp-detalhe-icone {
+  display: grid;
+  place-items: center;
+
+  flex-shrink: 0;
+
+  width: 54px;
+  height: 54px;
+
+  border-radius: 15px;
+
+  background: #edddf6;
+
+  border: 1px solid #e3cdef;
+
+  color: var(--rp-detalhe-roxo);
+}
+
+.rp-detalhe-sobretitulo {
+  display: block;
+
+  margin-bottom: 5px;
+
+  color: #9366aa;
+
+  font-size: 0.62rem;
+  font-weight: 800;
+
+  letter-spacing: 1.3px;
+}
+
+.rp-detalhe-cabecalho h2 {
+  margin: 0;
+
+  font-family: Georgia, serif;
+
+  font-size: clamp(
+    1.8rem,
+    3vw,
+    2.2rem
+  );
+
+  font-weight: 700;
+
+  color: #3d1d50;
+
+  line-height: 1.15;
+
+  letter-spacing: -0.5px;
+}
+
+.rp-detalhe-fechar {
+  display: grid;
+  place-items: center;
+
+  flex-shrink: 0;
+
+  width: 39px;
+  height: 39px;
+
+  border: 1px solid #dfc9ec;
+  border-radius: 50%;
+
+  color: #6d4587;
+
+  background: #f1e5f8;
+
+  cursor: pointer;
+
+  transition:
+    background 0.2s ease,
+    transform 0.2s ease;
+}
+
+.rp-detalhe-fechar:hover {
+  background: #e5d2f0;
+}
+
+/* =====================================================
+   CORPO DO RELATÓRIO
+===================================================== */
+
+.rp-detalhe-corpo {
+  display: flex;
+  flex-direction: column;
+
+  flex: 1 1 auto;
+
+  min-height: 0;
+
+  gap: 23px;
+
+  padding: 26px 29px;
+
+  overflow-y: auto;
+
+  overscroll-behavior: contain;
+
+  scrollbar-width: thin;
+  scrollbar-color: #cfb5df transparent;
+}
+
+/* =====================================================
+   IDENTIFICAÇÃO DO PACIENTE
+===================================================== */
+
+.rp-detalhe-paciente {
+  display: flex;
+  align-items: center;
+
+  flex-shrink: 0;
+
+  gap: 16px;
+
+  padding: 18px;
+
+  border: 1px solid #e8d9ef;
+  border-radius: 17px;
+
+  background: linear-gradient(
+    120deg,
+    #f6edf9,
+    #fbf7fd
+  );
+}
+
+.rp-detalhe-avatar {
+  display: grid;
+  place-items: center;
+
+  flex-shrink: 0;
+
+  width: 84px;
+  height: 84px;
+
+  padding: 3px;
+
+  border-radius: 50%;
+
+  border: 1px solid #d7bae7;
+
+  background: #fff;
+}
+
+.rp-detalhe-avatar .rp-foto {
+  border: 0;
+
+  width: 76px;
+  height: 76px;
+
+  object-fit: cover;
+}
+
+.rp-detalhe-avatar .rp-foto-vazia {
+  background: linear-gradient(
+    145deg,
+    #d4b4e8,
+    #a879c5
+  );
+
+  color: #fff;
+
+  font-size: 1.55rem;
+  font-weight: 700;
+
+  letter-spacing: 0.3px;
+}
+
+.rp-detalhe-identificacao {
+  flex: 1;
+
+  min-width: 0;
+}
+
+.rp-detalhe-rotulo {
+  display: block;
+
+  color: #8a6c9b;
+
+  font-size: 0.76rem;
+  font-weight: 500;
+
+  line-height: 1.5;
+}
+
+.rp-detalhe-identificacao h3 {
+  margin: 4px 0 10px;
+
+  color: #3b214b;
+
+  font-family: Georgia, serif;
+
+  font-size: clamp(
+    1.15rem,
+    2.4vw,
+    1.5rem
+  );
+
+  font-weight: 700;
+
+  line-height: 1.3;
+
+  overflow-wrap: anywhere;
+}
+
+.rp-detalhe-metadados {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+
+  gap: 7px 15px;
+
+  color: #7a658a;
+
+  font-size: 0.79rem;
+}
+
+.rp-detalhe-metadados > span {
+  display: inline-flex;
+  align-items: center;
+
+  gap: 6px;
+}
+
+.rp-detalhe-metadados svg {
+  flex-shrink: 0;
+
+  color: #9768ae;
+}
+
+/* Status no cartão do paciente */
+
+.rp-detalhe-paciente > .rp-status {
+  align-self: flex-start;
+
+  flex-shrink: 0;
+
+  margin-top: 2px;
+
+  padding: 7px 11px;
+
+  font-size: 0.71rem;
+
+  border: 1px solid transparent;
+}
+
+.rp-detalhe-paciente > .rp-status.finalizado {
+  background: #e8f4eb;
+
+  border-color: #cfe5d4;
+
+  color: #37724a;
+}
+
+.rp-detalhe-paciente > .rp-status.rascunho {
+  background: #fff4db;
+
+  border-color: #eddfba;
+
+  color: #97682e;
+}
+
+/* =====================================================
+   ANOTAÇÕES DO RELATÓRIO
+===================================================== */
+
+.rp-detalhe-anotacoes {
+  min-width: 0;
+}
+
+.rp-detalhe-secao-titulo {
+  display: flex;
+  align-items: center;
+
+  gap: 9px;
+
+  margin-bottom: 12px;
+
+  color: var(--rp-detalhe-roxo);
+}
+
+.rp-detalhe-secao-titulo h3 {
+  margin: 0;
+
+  font-family: Georgia, serif;
+
+  color: #4b295f;
+
+  font-size: 1.22rem;
+
+  font-weight: 700;
+}
+
+.rp-detalhe-texto {
+  width: 100%;
+
+  min-height: 190px;
+
+  padding: 21px 23px;
+
+  background: #fff;
+
+  border: 1px solid #e5d7ed;
+  border-radius: 14px;
+
+  color: #4d3a58;
+
+  font-size: 0.91rem;
+
+  line-height: 1.85;
+
+  white-space: pre-wrap;
+
+  overflow-wrap: anywhere;
+
+  user-select: text;
+}
+
+/* =====================================================
+   PROFISSIONAL RESPONSÁVEL
+===================================================== */
+
+.rp-detalhe-profissional {
+  display: flex;
+  align-items: center;
+
+  flex-shrink: 0;
+
+  gap: 13px;
+
+  padding: 17px 18px;
+
+  border: 1px solid #e8dbee;
+  border-radius: 14px;
+
+  background: #f7effb;
+}
+
+.rp-detalhe-profissional-icone {
+  display: grid;
+  place-items: center;
+
+  flex-shrink: 0;
+
+  width: 43px;
+  height: 43px;
+
+  border-radius: 12px;
+
+  background: #eadcf3;
+
+  color: #8553a2;
+}
+
+.rp-detalhe-profissional > div {
+  min-width: 0;
+}
+
+.rp-detalhe-profissional strong {
+  display: block;
+
+  margin-top: 4px;
+
+  color: #523269;
+
+  font-size: 0.94rem;
+  font-weight: 700;
+
+  line-height: 1.4;
+
+  overflow-wrap: anywhere;
+}
+
+/* =====================================================
+   RODAPÉ DO RELATÓRIO
+===================================================== */
+
+.rp-detalhe-rodape {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  flex-shrink: 0;
+
+  gap: 15px;
+
+  padding: 19px 29px;
+
+  border-top: 1px solid #e8dbee;
+
+  background: #f8f2fc;
+}
+
+.rp-detalhe-situacao {
+  display: flex;
+  align-items: center;
+
+  min-width: 0;
+
+  gap: 10px;
+}
+
+.rp-detalhe-situacao > svg {
+  flex-shrink: 0;
+
+  color: #9379a4;
+}
+
+.rp-detalhe-situacao strong {
+  display: block;
+
+  color: #745a86;
+
+  font-size: 0.79rem;
+  font-weight: 700;
+
+  line-height: 1.4;
+}
+
+.rp-detalhe-situacao small {
+  display: block;
+
+  margin-top: 3px;
+
+  color: #8b7997;
+
+  font-size: 0.73rem;
+
+  line-height: 1.4;
+}
+
+.rp-detalhe-finalizado > svg {
+  color: #69866f;
+}
+
+.rp-detalhe-finalizado strong {
+  color: #5d7964;
+}
+
+.rp-detalhe-rascunho > svg {
+  color: #a67a40;
+}
+
+/* =====================================================
+   AÇÕES DO RELATÓRIO
+===================================================== */
+
+.rp-detalhe-acoes {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+
+  gap: 9px;
+}
+
+.rp-detalhe-acoes .rp-primario {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  gap: 7px;
+
+  font-size: 0.83rem;
+}
+
+.rp-detalhe-botao-fechar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  min-width: 112px;
+  min-height: 44px;
+
+  padding: 12px 24px;
+
+  border: 1px solid #b992cf;
+  border-radius: 11px;
+
+  background: #fff;
+
+  color: #734591;
+
+  font-size: 0.85rem;
+  font-weight: 700;
+
+  cursor: pointer;
+
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.rp-detalhe-botao-fechar:hover {
+  background: #efe2f7;
+
+  border-color: #a678c0;
+}
+
+/* =====================================================
+   RESPONSIVIDADE — NOTEBOOKS E TABLETS
 ===================================================== */
 
 @media (max-width: 900px) {
@@ -689,7 +1439,15 @@
   .rp-triagem-vazia {
     min-height: 140px;
   }
+
+  .rp-detalhe-modal {
+    max-width: 730px;
+  }
 }
+
+/* =====================================================
+   RESPONSIVIDADE — CELULARES
+===================================================== */
 
 @media (max-width: 600px) {
   .rp-overlay {
@@ -698,6 +1456,7 @@
 
   .rp-modal {
     max-height: calc(100dvh - 16px);
+
     border-radius: 17px;
   }
 
@@ -711,12 +1470,15 @@
 
   .rp-rodape-modal {
     padding: 12px;
+
     gap: 6px;
   }
 
   .rp-rodape-modal button {
     padding: 10px;
+
     flex: 1;
+
     font-size: 0.78rem;
   }
 
@@ -738,5 +1500,205 @@
 
   .rp-painel {
     padding: 15px;
+  }
+
+  .rp-filtros {
+    gap: 5px;
+  }
+
+  .rp-filtros button {
+    padding: 9px 12px;
+
+    font-size: 0.75rem;
+  }
+
+  /* Novo modal de visualização */
+
+  .rp-detalhe-modal {
+    max-height: calc(100dvh - 16px);
+
+    border-radius: 19px;
+  }
+
+  .rp-detalhe-cabecalho {
+    padding: 16px 17px;
+  }
+
+  .rp-detalhe-marca {
+    gap: 11px;
+  }
+
+  .rp-detalhe-icone {
+    width: 45px;
+    height: 45px;
+
+    border-radius: 12px;
+  }
+
+  .rp-detalhe-icone svg {
+    width: 23px;
+    height: 23px;
+  }
+
+  .rp-detalhe-sobretitulo {
+    font-size: 0.51rem;
+
+    letter-spacing: 0.8px;
+  }
+
+  .rp-detalhe-cabecalho h2 {
+    font-size: 1.7rem;
+  }
+
+  .rp-detalhe-fechar {
+    width: 34px;
+    height: 34px;
+  }
+
+  .rp-detalhe-corpo {
+    padding: 17px;
+
+    gap: 17px;
+  }
+
+  .rp-detalhe-paciente {
+    flex-wrap: wrap;
+
+    padding: 13px;
+
+    gap: 12px;
+  }
+
+  .rp-detalhe-avatar {
+    width: 64px;
+    height: 64px;
+  }
+
+  .rp-detalhe-avatar .rp-foto {
+    width: 56px !important;
+    height: 56px !important;
+  }
+
+  .rp-detalhe-avatar .rp-foto-vazia {
+    font-size: 1.1rem;
+  }
+
+  .rp-detalhe-identificacao h3 {
+    font-size: 1.13rem;
+  }
+
+  .rp-detalhe-metadados {
+    gap: 6px 11px;
+
+    font-size: 0.73rem;
+  }
+
+  .rp-detalhe-paciente > .rp-status {
+    margin-left: auto;
+
+    align-self: center;
+  }
+
+  .rp-detalhe-secao-titulo h3 {
+    font-size: 1.12rem;
+  }
+
+  .rp-detalhe-texto {
+    min-height: 160px;
+
+    padding: 15px;
+
+    font-size: 0.86rem;
+  }
+
+  .rp-detalhe-profissional {
+    padding: 12px;
+
+    gap: 10px;
+  }
+
+  .rp-detalhe-profissional-icone {
+    width: 37px;
+    height: 37px;
+  }
+
+  .rp-detalhe-profissional strong {
+    font-size: 0.85rem;
+  }
+
+  .rp-detalhe-rotulo {
+    font-size: 0.71rem;
+  }
+
+  .rp-detalhe-rodape {
+    padding: 15px 17px;
+
+    flex-wrap: wrap;
+
+    gap: 12px;
+  }
+
+  .rp-detalhe-acoes {
+    width: 100%;
+  }
+
+  .rp-detalhe-acoes > button {
+    flex: 1;
+
+    font-size: 0.8rem;
+  }
+
+  .rp-detalhe-situacao strong {
+    font-size: 0.75rem;
+  }
+
+  .rp-detalhe-situacao small {
+    font-size: 0.7rem;
+  }
+}
+
+/* =====================================================
+   RESPONSIVIDADE — TELAS COM POUCA ALTURA
+===================================================== */
+
+@media (max-height: 700px) and (min-width: 601px) {
+  .rp-detalhe-cabecalho {
+    padding: 16px 25px;
+  }
+
+  .rp-detalhe-corpo {
+    padding: 17px 25px;
+
+    gap: 16px;
+  }
+
+  .rp-detalhe-paciente {
+    padding: 13px 16px;
+  }
+
+  .rp-detalhe-texto {
+    min-height: 145px;
+
+    padding: 15px 18px;
+  }
+
+  .rp-detalhe-profissional {
+    padding: 12px 16px;
+  }
+
+  .rp-detalhe-rodape {
+    padding: 14px 25px;
+  }
+}
+
+/* =====================================================
+   ACESSIBILIDADE — MOVIMENTO REDUZIDO
+===================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  .rp-detalhe-modal,
+  .rp-detalhe-modal * {
+    animation: none !important;
+    transition: none !important;
   }
 }

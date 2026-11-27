@@ -1,9 +1,11 @@
-
 import http from "node:http";
 import { readFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
+
+import { processarFeedback } from "./feedback.mjs";
+import { processarProfissional } from "./profissional.mjs";
 
 import {
   buscarConhecimento,
@@ -15,6 +17,8 @@ import {
 } from "./biblioteca/conhecimentos.mjs";
 
 import {
+  perguntasRespondidas,
+  MAX_RESPOSTAS,
   gerarPergunta,
   gerarResumo,
 } from "./ia.mjs";
@@ -26,9 +30,11 @@ import {
   sinalDeRisco,
 } from "./seguranca.mjs";
 
-const RAIZ = dirname(
-  fileURLToPath(import.meta.url)
-);
+// =====================================================
+// CONFIGURAÇÕES DO AMBIENTE
+// =====================================================
+
+const RAIZ = dirname(fileURLToPath(import.meta.url));
 
 function carregarEnv() {
   const caminho = join(RAIZ, ".env");
@@ -36,10 +42,7 @@ function carregarEnv() {
   if (!existsSync(caminho)) return;
 
   for (
-    const linha of readFileSync(
-      caminho,
-      "utf8"
-    ).split(/\r?\n/)
+    const linha of readFileSync(caminho, "utf8").split(/\r?\n/)
   ) {
     const par = linha.match(
       /^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*?)\s*$/
@@ -62,21 +65,17 @@ function carregarEnv() {
 
 carregarEnv();
 
-const PORTA = Number(
-  process.env.ELORA_PORT ?? 8787
-);
+const PORTA = Number(process.env.ELORA_PORT ?? 8787);
 
 const MODO = (
   process.env.ELORA_MODO ?? "demo"
 ).toLowerCase();
 
 const MODELO =
-  process.env.OLLAMA_MODEL ??
-  "qwen2.5:1.5b";
+  process.env.OLLAMA_MODEL ?? "qwen2.5:1.5b";
 
 const OLLAMA_URL =
-  process.env.OLLAMA_URL ??
-  "http://127.0.0.1:11434";
+  process.env.OLLAMA_URL ?? "http://127.0.0.1:11434";
 
 if (!["demo", "ollama"].includes(MODO)) {
   throw new Error(
@@ -85,7 +84,6 @@ if (!["demo", "ollama"].includes(MODO)) {
 }
 
 const TEMPO_SESSAO = 30 * 60 * 1000;
-const MAX_RESPOSTAS = 5;
 
 const ABERTURA_TRIAGEM =
   "Olá, tudo bem? Seja bem-vindo(a) à Elora. " +
@@ -96,10 +94,13 @@ const ABERTURA_TRIAGEM =
 const sessoes = new Map();
 const limites = new Map();
 
+// =====================================================
+// RESPOSTAS JSON
+// =====================================================
+
 function enviarJson(res, codigo, dados) {
   res.writeHead(codigo, {
-    "Content-Type":
-      "application/json; charset=utf-8",
+    "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
@@ -107,6 +108,10 @@ function enviarJson(res, codigo, dados) {
 
   res.end(JSON.stringify(dados));
 }
+
+// =====================================================
+// LEITURA DAS REQUISIÇÕES
+// =====================================================
 
 async function lerJson(req) {
   let texto = "";
@@ -124,6 +129,7 @@ async function lerJson(req) {
 
   try {
     return JSON.parse(texto || "{}");
+
   } catch {
     throw Object.assign(
       new Error("JSON inválido."),
@@ -132,14 +138,15 @@ async function lerJson(req) {
   }
 }
 
+// =====================================================
+// LIMPEZA DE SESSÕES EXPIRADAS
+// =====================================================
+
 function limparExpirados() {
   const agora = Date.now();
 
   for (const [id, sessao] of sessoes) {
-    if (
-      agora - sessao.atualizadaEm >
-      TEMPO_SESSAO
-    ) {
+    if (agora - sessao.atualizadaEm > TEMPO_SESSAO) {
       sessoes.delete(id);
     }
   }
@@ -151,17 +158,17 @@ function limparExpirados() {
   }
 }
 
-function excedeuLimite(req) {
-  const ip =
-    req.socket.remoteAddress ?? "local";
+// =====================================================
+// LIMITE DE REQUISIÇÕES
+// =====================================================
 
+function excedeuLimite(req) {
+  const ip = req.socket.remoteAddress ?? "local";
   const agora = Date.now();
+
   let registro = limites.get(ip);
 
-  if (
-    !registro ||
-    agora - registro.inicio > 60000
-  ) {
+  if (!registro || agora - registro.inicio > 60000) {
     registro = {
       inicio: agora,
       total: 0,
@@ -169,10 +176,15 @@ function excedeuLimite(req) {
   }
 
   registro.total += 1;
+
   limites.set(ip, registro);
 
   return registro.total > 35;
 }
+
+// =====================================================
+// OBTER SESSÃO DA TRIAGEM
+// =====================================================
 
 function obterSessao(id) {
   const sessao =
@@ -194,12 +206,19 @@ function obterSessao(id) {
   return sessao;
 }
 
+// =====================================================
+// CONHECIMENTOS UTILIZADOS
+// =====================================================
+
 function conhecimentosUsados(sessao) {
   return CONHECIMENTOS.filter(
-    (item) =>
-      sessao.idsConhecimento.has(item.id)
+    (item) => sessao.idsConhecimento.has(item.id)
   );
 }
+
+// =====================================================
+// VERIFICAR OLLAMA
+// =====================================================
 
 async function conferirOllama() {
   if (MODO === "demo") return;
@@ -220,9 +239,7 @@ async function conferirOllama() {
 
     const dados = await resposta.json();
 
-    const instalado = (
-      dados.models ?? []
-    ).some(
+    const instalado = (dados.models ?? []).some(
       (item) =>
         item.name === MODELO ||
         item.model === MODELO
@@ -234,12 +251,9 @@ async function conferirOllama() {
         `Execute: ollama pull ${MODELO}`
       );
     }
+
   } catch (erro) {
-    if (
-      erro.message?.includes(
-        "não está instalado"
-      )
-    ) {
+    if (erro.message?.includes("não está instalado")) {
       throw erro;
     }
 
@@ -250,418 +264,388 @@ async function conferirOllama() {
   }
 }
 
+// =====================================================
+// SERVIDOR PRINCIPAL
+// =====================================================
+
 export function criarServidor() {
-  return http.createServer(
-    async (req, res) => {
-      limparExpirados();
+  return http.createServer(async (req, res) => {
+    limparExpirados();
 
-      if (excedeuLimite(req)) {
-        return enviarJson(res, 429, {
-          erro:
-            "Muitas solicitações. Aguarde um minuto.",
+    if (excedeuLimite(req)) {
+      return enviarJson(res, 429, {
+        erro: "Muitas solicitações. Aguarde um minuto.",
+      });
+    }
+
+    const origem = req.headers.origin;
+
+    if (
+      origem &&
+      !/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origem)
+    ) {
+      return enviarJson(res, 403, {
+        erro: "Origem não autorizada.",
+      });
+    }
+
+    // =================================================
+    // SAÚDE DO SERVIDOR
+    // =================================================
+
+    if (
+      req.method === "GET" &&
+      req.url === "/api/triagem/saude"
+    ) {
+      return enviarJson(res, 200, {
+        ok: true,
+
+        modo: MODO,
+
+        modelo:
+          MODO === "ollama"
+            ? MODELO
+            : null,
+
+        aviso: AVISO_TESTE,
+      });
+    }
+
+    // =================================================
+    // CENTRAL DE FEEDBACK
+    // =================================================
+
+    if (req.url === "/api/feedback") {
+      return await processarFeedback(req, res);
+    }
+
+    // =================================================
+    // NOVO — API PROFISSIONAL
+    // Avaliações e Pronto Socorro Psicológico.
+    // =================================================
+
+    if (req.url?.startsWith("/api/profissional/")) {
+      return await processarProfissional(req, res);
+    }
+
+    // =================================================
+    // ROTAS DA TRIAGEM
+    // =================================================
+
+    if (!req.url?.startsWith("/api/triagem/")) {
+      return enviarJson(res, 404, {
+        erro: "Rota não encontrada.",
+      });
+    }
+
+    if (req.method !== "POST") {
+      return enviarJson(res, 405, {
+        erro: "Método não permitido.",
+      });
+    }
+
+    try {
+      const dados = await lerJson(req);
+
+      // ===============================================
+      // INICIAR TRIAGEM
+      // ===============================================
+
+      if (req.url === "/api/triagem/iniciar") {
+        await conferirOllama();
+
+        const id = randomUUID();
+
+        sessoes.set(id, {
+          historico: [
+            {
+              papel: "elora",
+              texto: ABERTURA_TRIAGEM,
+            },
+          ],
+
+          idsConhecimento: new Set(),
+
+          atualizadaEm: Date.now(),
+
+          risco: false,
+
+          ocupado: false,
         });
-      }
 
-      const origem = req.headers.origin;
-
-      if (
-        origem &&
-        !/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(
-          origem
-        )
-      ) {
-        return enviarJson(res, 403, {
-          erro: "Origem não autorizada.",
-        });
-      }
-
-      if (
-        req.method === "GET" &&
-        req.url === "/api/triagem/saude"
-      ) {
         return enviarJson(res, 200, {
-          ok: true,
-          modo: MODO,
+          sessaoId: id,
 
-          modelo:
-            MODO === "ollama"
-              ? MODELO
-              : null,
+          mensagem: ABERTURA_TRIAGEM,
+
+          numeroRespostas: 0,
+
+          limite: MAX_RESPOSTAS,
+
+          modo: MODO,
 
           aviso: AVISO_TESTE,
         });
       }
 
-      if (
-        !req.url?.startsWith(
-          "/api/triagem/"
-        )
-      ) {
-        return enviarJson(res, 404, {
-          erro: "Rota não encontrada.",
+      // ===============================================
+      // ENCERRAR TRIAGEM
+      // ===============================================
+
+      if (req.url === "/api/triagem/encerrar") {
+        obterSessao(dados.sessaoId);
+
+        sessoes.delete(dados.sessaoId);
+
+        return enviarJson(res, 200, {
+          encerrada: true,
         });
       }
 
-      if (req.method !== "POST") {
-        return enviarJson(res, 405, {
-          erro: "Método não permitido.",
-        });
-      }
+      // ===============================================
+      // CONVERSAR COM A IA
+      // ===============================================
 
-      try {
-        const dados = await lerJson(req);
+      if (req.url === "/api/triagem/mensagem") {
+        const sessao = obterSessao(dados.sessaoId);
 
-        // INICIAR TRIAGEM
-
-        if (
-          req.url ===
-          "/api/triagem/iniciar"
-        ) {
-          await conferirOllama();
-
-          const id = randomUUID();
-
-          sessoes.set(id, {
-            // A abertura também entra no histórico para que a IA
-            // saiba o que já perguntou desde o início da conversa.
-            historico: [
-              {
-                papel: "elora",
-                texto: ABERTURA_TRIAGEM,
-              },
-            ],
-            idsConhecimento: new Set(),
-            atualizadaEm: Date.now(),
-            risco: false,
-            ocupado: false,
-          });
-
-          return enviarJson(res, 200, {
-            sessaoId: id,
-            mensagem: ABERTURA_TRIAGEM,
-            numeroRespostas: 0,
-            limite: MAX_RESPOSTAS,
-            modo: MODO,
-            aviso: AVISO_TESTE,
+        if (sessao.ocupado) {
+          return enviarJson(res, 409, {
+            erro: "Aguarde a resposta anterior.",
           });
         }
 
-        // ENCERRAR E APAGAR SESSÃO
-
-        if (
-          req.url ===
-          "/api/triagem/encerrar"
-        ) {
-          obterSessao(dados.sessaoId);
-
-          sessoes.delete(
-            dados.sessaoId
-          );
-
+        if (sessao.risco) {
           return enviarJson(res, 200, {
-            encerrada: true,
+            tipo: "risco",
+            mensagem: ORIENTACAO_CRITICA,
           });
         }
 
-        // CONVERSAR
+        const texto = dados.texto;
 
         if (
-          req.url ===
-          "/api/triagem/mensagem"
+          typeof texto !== "string" ||
+          texto.trim().length < 2 ||
+          texto.length > 1800
         ) {
-          const sessao = obterSessao(
-            dados.sessaoId
-          );
+          return enviarJson(res, 400, {
+            erro:
+              "Escreva uma mensagem entre 2 e 1800 caracteres.",
+          });
+        }
 
-          if (sessao.ocupado) {
-            return enviarJson(res, 409, {
-              erro:
-                "Aguarde a resposta anterior.",
-            });
-          }
+        const total = perguntasRespondidas(
+          sessao.historico
+        );
 
-          if (sessao.risco) {
+        if (total >= MAX_RESPOSTAS) {
+          return enviarJson(res, 400, {
+            erro:
+              "Limite de mensagens atingido. Finalize o resumo.",
+          });
+        }
+
+        sessao.ocupado = true;
+
+        try {
+          if (sinalDeRisco(texto)) {
+            sessao.risco = true;
+
             return enviarJson(res, 200, {
               tipo: "risco",
-              mensagem:
-                ORIENTACAO_CRITICA,
+              mensagem: ORIENTACAO_CRITICA,
             });
           }
 
-          const texto = dados.texto;
+          const historico = [
+            ...sessao.historico,
 
-          if (
-            typeof texto !== "string" ||
-            texto.trim().length < 2 ||
-            texto.length > 1800
-          ) {
-            return enviarJson(res, 400, {
-              erro:
-                "Escreva uma mensagem entre 2 e 1800 caracteres.",
+            {
+              papel: "paciente",
+              texto: texto.trim(),
+            },
+          ];
+
+          const busca = historico
+            .filter((m) => m.papel === "paciente")
+            .slice(-3)
+            .map((m) => m.texto)
+            .join(" ");
+
+          const conhecimentos = buscarConhecimento(busca);
+
+          const resposta = await gerarPergunta({
+            historico,
+
+            conhecimentos,
+
+            model: MODELO,
+
+            ollamaUrl: OLLAMA_URL,
+
+            demo: MODO === "demo",
+          });
+
+          if (resposta.risco === "possivel") {
+            sessao.risco = true;
+
+            return enviarJson(res, 200, {
+              tipo: "risco",
+
+              mensagem: ORIENTACAO_CRITICA,
             });
           }
 
-          const total =
-            sessao.historico.filter(
-              (m) =>
-                m.papel === "paciente"
-            ).length;
+          sessao.historico = [
+            ...historico,
 
-          if (
-            total >= MAX_RESPOSTAS
-          ) {
-            return enviarJson(res, 400, {
-              erro:
-                "Limite de mensagens atingido. Finalize o resumo.",
-            });
+            {
+              papel: "elora",
+
+              texto: resposta.mensagem.slice(0, 1500),
+            },
+          ];
+
+          for (const item of conhecimentos) {
+            sessao.idsConhecimento.add(item.id);
           }
 
-          sessao.ocupado = true;
+          return enviarJson(res, 200, {
+            tipo: "pergunta",
 
-          try {
-            if (sinalDeRisco(texto)) {
-              sessao.risco = true;
+            mensagem: resposta.mensagem.slice(0, 1500),
 
-              return enviarJson(
-                res,
-                200,
-                {
-                  tipo: "risco",
-                  mensagem:
-                    ORIENTACAO_CRITICA,
-                }
-              );
-            }
+            numeroRespostas:
+              perguntasRespondidas(historico),
 
-            const historico = [
-              ...sessao.historico,
-              {
-                papel: "paciente",
-                texto: texto.trim(),
-              },
-            ];
+            limite: MAX_RESPOSTAS,
+          });
 
-            const busca = historico
-              .filter(
-                (m) =>
-                  m.papel === "paciente"
-              )
-              .slice(-3)
-              .map((m) => m.texto)
-              .join(" ");
+        } finally {
+          sessao.ocupado = false;
+        }
+      }
 
-            const conhecimentos =
-              buscarConhecimento(busca);
+      // ===============================================
+      // GERAR RESUMO DA TRIAGEM
+      // ===============================================
 
-            const resposta =
-              await gerarPergunta({
-                historico,
-                conhecimentos,
-                model: MODELO,
-                ollamaUrl: OLLAMA_URL,
-                demo:
-                  MODO === "demo",
-              });
+      if (req.url === "/api/triagem/finalizar") {
+        const sessao = obterSessao(dados.sessaoId);
 
-            if (
-              resposta.risco ===
-              "possivel"
-            ) {
-              sessao.risco = true;
-
-              return enviarJson(
-                res,
-                200,
-                {
-                  tipo: "risco",
-                  mensagem:
-                    ORIENTACAO_CRITICA,
-                }
-              );
-            }
-
-            sessao.historico = [
-              ...historico,
-              {
-                papel: "elora",
-                texto:
-                  resposta.mensagem.slice(
-                    0,
-                    1500
-                  ),
-              },
-            ];
-
-            for (
-              const item of conhecimentos
-            ) {
-              sessao.idsConhecimento.add(
-                item.id
-              );
-            }
-
-            return enviarJson(
-              res,
-              200,
-              {
-                tipo: "pergunta",
-
-                mensagem:
-                  resposta.mensagem.slice(
-                    0,
-                    1500
-                  ),
-
-                numeroRespostas:
-                  total + 1,
-
-                limite: MAX_RESPOSTAS,
-              }
-            );
-          } finally {
-            sessao.ocupado = false;
-          }
+        if (sessao.ocupado) {
+          return enviarJson(res, 409, {
+            erro: "Aguarde a resposta anterior.",
+          });
         }
 
-        // GERAR RELATÓRIO
+        if (sessao.risco) {
+          return enviarJson(res, 403, {
+            erro:
+              "Em situação de risco, o resumo automático está indisponível.",
+          });
+        }
 
         if (
-          req.url ===
-          "/api/triagem/finalizar"
+          !sessao.historico.some(
+            (m) => m.papel === "paciente"
+          )
         ) {
-          const sessao = obterSessao(
-            dados.sessaoId
-          );
-
-          if (sessao.ocupado) {
-            return enviarJson(res, 409, {
-              erro:
-                "Aguarde a resposta anterior.",
-            });
-          }
-
-          if (sessao.risco) {
-            return enviarJson(res, 403, {
-              erro:
-                "Em situação de risco, o resumo automático está indisponível.",
-            });
-          }
-
-          if (
-            !sessao.historico.some(
-              (m) =>
-                m.papel === "paciente"
-            )
-          ) {
-            return enviarJson(res, 400, {
-              erro:
-                "Compartilhe ao menos um relato fictício antes de finalizar.",
-            });
-          }
-
-          sessao.ocupado = true;
-
-          try {
-            const conhecimentos =
-              conhecimentosUsados(
-                sessao
-              );
-
-            const resumo =
-              await gerarResumo({
-                historico:
-                  sessao.historico,
-
-                conhecimentos,
-
-                model: MODELO,
-
-                ollamaUrl: OLLAMA_URL,
-
-                demo:
-                  MODO === "demo",
-              });
-
-            const resultado = {
-              ...resumo,
-
-              aviso: AVISO,
-              avisoTeste: AVISO_TESTE,
-
-              fontes:
-                fontesDisponibilizadas(
-                  conhecimentos
-                ).map((fonte) => ({
-                  ...fonte,
-
-                  observacao:
-                    "Referência catalogada; não significa que o texto integral tenha sido consultado.",
-                })),
-
-              status:
-                "prototipo_sem_validacao_clinica",
-
-              modo: MODO,
-            };
-
-            sessoes.delete(
-              dados.sessaoId
-            );
-
-            return enviarJson(
-              res,
-              200,
-              resultado
-            );
-          } finally {
-            sessao.ocupado = false;
-          }
+          return enviarJson(res, 400, {
+            erro:
+              "Compartilhe ao menos um relato fictício antes de finalizar.",
+          });
         }
 
-        return enviarJson(res, 404, {
-          erro: "Rota não encontrada.",
-        });
-      } catch (erro) {
-        // Não registrar relatos nem dados
-        // pessoais no terminal.
+        sessao.ocupado = true;
 
-        const codigo =
-          Number.isInteger(erro.status)
-            ? erro.status
-            : 502;
+        try {
+          const conhecimentos = conhecimentosUsados(
+            sessao
+          );
 
-        return enviarJson(res, codigo, {
-          erro:
-            erro.message ||
-            "Falha ao processar a solicitação.",
-        });
+          const resumo = await gerarResumo({
+            historico: sessao.historico,
+
+            conhecimentos,
+
+            model: MODELO,
+
+            ollamaUrl: OLLAMA_URL,
+
+            demo: MODO === "demo",
+          });
+
+          const resultado = {
+            ...resumo,
+
+            aviso: AVISO,
+
+            avisoTeste: AVISO_TESTE,
+
+            fontes: fontesDisponibilizadas(
+              conhecimentos
+            ).map((fonte) => ({
+              ...fonte,
+
+              observacao:
+                "Referência catalogada; não significa que o texto integral tenha sido consultado.",
+            })),
+
+            status: "prototipo_sem_validacao_clinica",
+
+            modo: MODO,
+          };
+
+          sessoes.delete(dados.sessaoId);
+
+          return enviarJson(res, 200, resultado);
+
+        } finally {
+          sessao.ocupado = false;
+        }
       }
+
+      return enviarJson(res, 404, {
+        erro: "Rota não encontrada.",
+      });
+
+    } catch (erro) {
+      // Não registrar relatos nem dados pessoais no terminal.
+
+      const codigo = Number.isInteger(erro.status)
+        ? erro.status
+        : 502;
+
+      return enviarJson(res, codigo, {
+        erro:
+          erro.message ||
+          "Falha ao processar a solicitação.",
+      });
     }
-  );
+  });
 }
+
+// =====================================================
+// INICIAR SERVIDOR LOCAL
+// =====================================================
 
 if (
   process.argv[1] &&
-  fileURLToPath(import.meta.url) ===
-    process.argv[1]
+  fileURLToPath(import.meta.url) === process.argv[1]
 ) {
-  criarServidor().listen(
-    PORTA,
-    "127.0.0.1",
-    () => {
-      console.log(
-        `Elora backend local: http://127.0.0.1:${PORTA} | modo ${MODO.toUpperCase()}`
-      );
+  criarServidor().listen(PORTA, "127.0.0.1", () => {
+    console.log(
+      `Elora backend local: http://127.0.0.1:${PORTA} | modo ${MODO.toUpperCase()}`
+    );
 
-      if (MODO === "ollama") {
-        console.log(
-          `Modelo local: ${MODELO}`
-        );
-      }
-
-      console.log(
-        "Use somente relatos fictícios. Encerre com Ctrl+C."
-      );
+    if (MODO === "ollama") {
+      console.log(`Modelo local: ${MODELO}`);
     }
-  );
+
+    console.log(
+      "Use somente relatos fictícios. Encerre com Ctrl+C."
+    );
+  });
 }

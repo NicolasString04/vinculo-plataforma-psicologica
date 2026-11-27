@@ -1,0 +1,1742 @@
+/* =====================================================
+   ELORA BETA 0.1 — CENTRAL DE FEEDBACK
+   ===================================================== */
+
+/* =====================================================
+   VARIÁVEIS
+   ===================================================== */
+
+.elora-feedback-modal,
+.elora-feedback-botao {
+  --ef-roxo: #8055b3;
+  --ef-roxo-escuro: #60408d;
+  --ef-roxo-hover: #70459f;
+  --ef-lilas: #eee5f8;
+  --ef-lilas-claro: #f8f4fc;
+
+  --ef-branco: #ffffff;
+  --ef-texto: #35303e;
+  --ef-secundario: #82798d;
+  --ef-borda: #e5deed;
+
+  --ef-bug: #b65365;
+  --ef-bug-fundo: #fff1f3;
+
+  --ef-sucesso: #438768;
+  --ef-erro: #b94c56;
+
+  font-family: inherit;
+}
+
+.elora-feedback-modal *,
+.elora-feedback-modal *::before,
+.elora-feedback-modal *::after,
+.elora-feedback-botao {
+  box-sizing: border-box;
+}
+
+.elora-feedback-modal button,
+.elora-feedback-modal input,
+.elora-feedback-modal textarea {
+  font: inherit;
+}
+
+.elora-feedback-modal button {
+  cursor: pointer;
+}
+
+.elora-feedback-modal button:disabled,
+.elora-feedback-modal input:disabled,
+.elora-feedback-modal textarea:disabled {
+  cursor: not-allowed;
+}
+
+.elora-feedback-modal button:focus-visible,
+.elora-feedback-botao:focus-visible,
+.elora-feedback-upload:focus-within {
+  outline: 3px solid #bba1dd;
+  outline-offset: 3px;
+}
+
+/* =====================================================
+   BOTÃO PRINCIPAL DO FEEDBACK
+   ===================================================== */
+
+.elora-feedback-botao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+
+  min-height: 42px;
+  padding: 11px 20px;
+
+  background: var(--ef-roxo);
+  color: var(--ef-branco);
+
+  border: 1px solid transparent;
+  border-radius: 10px;
+
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+
+  cursor: pointer;
+
+  transition:
+    background 0.2s ease,
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.elora-feedback-botao:hover {
+  background: var(--ef-roxo-hover);
+
+  transform: translateY(-2px);
+
+  box-shadow: 0 5px 16px rgba(96, 64, 141, 0.18);
+}
+
+.elora-feedback-botao:active {
+  transform: translateY(0);
+}
+
+.elora-feedback-botao svg {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+}
+
+/* =====================================================
+   POSICIONAMENTO NO RODAPÉ DO PACIENTE
+   ===================================================== */
+
+.eh-footer .elora-feedback-botao {
+  margin-left: clamp(20px, 7vw, 140px);
+  margin-right: auto;
+}
+
+/* =====================================================
+   MODAL PRINCIPAL
+   ===================================================== */
+
+.elora-feedback-modal {
+  position: fixed;
+  inset: 0;
+
+  width: min(720px, calc(100% - 32px));
+  max-width: 720px;
+
+  max-height: 90vh;
+  max-height: 90dvh;
+
+  margin: auto;
+  padding: 0;
+
+  background: var(--ef-branco);
+  color: var(--ef-texto);
+
+  border: 1px solid var(--ef-borda);
+  border-radius: 22px;
+
+  overflow: hidden;
+
+  box-shadow:
+    0 24px 80px rgba(44, 27, 65, 0.22),
+    0 4px 18px rgba(44, 27, 65, 0.08);
+}
+
+.elora-feedback-modal[open] {
+  display: flex;
+  flex-direction: column;
+
+  animation: elora-feedback-entrada 0.22s ease;
+}
+
+.elora-feedback-modal::backdrop {
+  background: rgba(31, 23, 43, 0.48);
+
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+@keyframes elora-feedback-entrada {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+body:has(.elora-feedback-modal[open]) {
+  overflow: hidden;
+}
+
+/* =====================================================
+   CABEÇALHO
+   ===================================================== */
+
+.elora-feedback-cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  flex-shrink: 0;
+
+  min-height: 76px;
+  padding: 18px 28px;
+
+  background: linear-gradient(
+    110deg,
+    #f4edf9,
+    #eae0f5
+  );
+
+  border-bottom: 1px solid var(--ef-borda);
+}
+
+.elora-feedback-identidade {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.elora-feedback-logo {
+  display: block;
+
+  width: 100px;
+  max-width: 100%;
+
+  height: auto;
+  object-fit: contain;
+}
+
+.elora-feedback-marca {
+  color: var(--ef-roxo);
+
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -1.5px;
+}
+
+.elora-feedback-versao {
+  padding: 6px 11px;
+
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--ef-roxo-escuro);
+
+  border: 1px solid rgba(128, 85, 179, 0.13);
+  border-radius: 20px;
+
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  white-space: nowrap;
+}
+
+.elora-feedback-fechar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  flex-shrink: 0;
+
+  width: 36px;
+  height: 36px;
+  padding: 0;
+
+  background: transparent;
+  color: var(--ef-roxo-escuro);
+
+  border: none;
+  border-radius: 50%;
+
+  font-size: 27px;
+  line-height: 1;
+
+  transition: background 0.2s ease;
+}
+
+.elora-feedback-fechar:hover:not(:disabled) {
+  background: rgba(128, 85, 179, 0.12);
+}
+
+.elora-feedback-fechar:disabled {
+  opacity: 0.4;
+}
+
+/* =====================================================
+   ESTRUTURA DO FORMULÁRIO
+   ===================================================== */
+
+.elora-feedback-modal form {
+  display: flex;
+  flex-direction: column;
+
+  flex: 1;
+  min-height: 0;
+
+  margin: 0;
+  overflow: hidden;
+}
+
+.elora-feedback-conteudo {
+  flex: 1;
+  min-height: 0;
+
+  padding: 26px 28px;
+
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  scrollbar-width: thin;
+  scrollbar-color: #cbb7e3 transparent;
+}
+
+.elora-feedback-conteudo::-webkit-scrollbar {
+  width: 6px;
+}
+
+.elora-feedback-conteudo::-webkit-scrollbar-thumb {
+  background: #cbb7e3;
+  border-radius: 10px;
+}
+
+.elora-feedback-conteudo h2 {
+  margin: 0 0 8px;
+
+  color: var(--ef-roxo-escuro);
+
+  font-size: 25px;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.5px;
+}
+
+.elora-feedback-introducao {
+  margin: 0 0 22px;
+
+  color: var(--ef-secundario);
+
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+/* =====================================================
+   PRIVACIDADE E SEGURANÇA
+   ===================================================== */
+
+.elora-feedback-privacidade {
+  padding: 15px 17px;
+  margin-bottom: 23px;
+
+  background: var(--ef-lilas-claro);
+
+  border: 1px solid #e6d9f2;
+  border-left: 3px solid #a98acb;
+  border-radius: 10px;
+
+  color: var(--ef-secundario);
+
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.elora-feedback-privacidade-titulo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  margin-bottom: 8px;
+
+  color: var(--ef-roxo-escuro);
+}
+
+.elora-feedback-privacidade-titulo strong {
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.elora-feedback-privacidade p {
+  margin: 7px 0 0;
+}
+
+.elora-feedback-privacidade p:last-child {
+  color: #79618c;
+}
+
+/* =====================================================
+   CONTADORES DE RELATOS
+   ===================================================== */
+
+.elora-feedback-resumo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 12px;
+
+  margin: 0 0 15px;
+
+  color: var(--ef-secundario);
+
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* =====================================================
+   CARD INDIVIDUAL DO RELATO
+   ===================================================== */
+
+.elora-feedback-relato {
+  position: relative;
+
+  min-width: 0;
+
+  margin: 0 0 22px;
+  padding: 18px;
+
+  background: var(--ef-branco);
+
+  border: 1px solid var(--ef-borda);
+  border-radius: 14px;
+}
+
+.elora-feedback-relato legend {
+  padding: 0 9px;
+
+  color: var(--ef-roxo-escuro);
+
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.elora-feedback-relato:disabled {
+  opacity: 0.65;
+}
+
+.elora-feedback-remover {
+  display: block;
+
+  margin: 0 0 12px auto;
+  padding: 5px 8px;
+
+  background: transparent;
+  color: var(--ef-erro);
+
+  border: none;
+  border-radius: 5px;
+
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.elora-feedback-remover:hover {
+  background: var(--ef-bug-fundo);
+}
+
+/* =====================================================
+   ESCOLHA ENTRE BUG E FEEDBACK
+   ===================================================== */
+
+.elora-feedback-tipos {
+  display: grid;
+
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  gap: 12px;
+}
+
+.elora-feedback-tipo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  gap: 10px;
+
+  min-height: 135px;
+  padding: 18px 12px;
+
+  background: var(--ef-branco);
+
+  border: 1px solid var(--ef-borda);
+  border-radius: 12px;
+
+  text-align: center;
+
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease,
+    transform 0.2s ease;
+}
+
+.elora-feedback-tipo strong {
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.elora-feedback-tipo small {
+  color: var(--ef-secundario);
+
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.elora-feedback-tipo:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+.elora-feedback-tipo.tipo-bug {
+  color: var(--ef-bug);
+}
+
+.elora-feedback-tipo.tipo-sugestao {
+  color: var(--ef-roxo);
+}
+
+.elora-feedback-tipo.tipo-bug:hover,
+.elora-feedback-tipo.tipo-bug.selecionado {
+  background: var(--ef-bug-fundo);
+  border-color: #cf8694;
+}
+
+.elora-feedback-tipo.tipo-sugestao:hover,
+.elora-feedback-tipo.tipo-sugestao.selecionado {
+  background: var(--ef-lilas-claro);
+  border-color: #a98acb;
+}
+
+.elora-feedback-tipo.selecionado {
+  box-shadow: 0 0 0 1px currentColor;
+}
+
+/* =====================================================
+   CAMPOS DO FORMULÁRIO
+   ===================================================== */
+
+.elora-feedback-campos {
+  display: flex;
+  flex-direction: column;
+
+  gap: 15px;
+
+  margin-top: 22px;
+
+  animation: elora-feedback-campos-entrada 0.18s ease;
+}
+
+@keyframes elora-feedback-campos-entrada {
+  from {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.elora-feedback-campos > label {
+  display: flex;
+  flex-direction: column;
+
+  gap: 8px;
+
+  margin: 0;
+
+  color: var(--ef-texto);
+
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.elora-feedback-campos input[type="text"],
+.elora-feedback-campos textarea {
+  display: block;
+
+  width: 100%;
+  min-width: 0;
+
+  margin: 0;
+  padding: 12px 14px;
+
+  background: #fdfcfe;
+  color: var(--ef-texto);
+
+  border: 1px solid var(--ef-borda);
+  border-radius: 9px;
+
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.6;
+
+  outline: none;
+
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.elora-feedback-campos input[type="text"] {
+  min-height: 44px;
+}
+
+.elora-feedback-campos textarea {
+  min-height: 115px;
+  max-height: 350px;
+
+  resize: vertical;
+}
+
+.elora-feedback-campos input:focus,
+.elora-feedback-campos textarea:focus {
+  border-color: #ac8bce;
+
+  box-shadow: 0 0 0 3px rgba(128, 85, 179, 0.08);
+}
+
+.elora-feedback-campos input::placeholder,
+.elora-feedback-campos textarea::placeholder {
+  color: #aaa3b3;
+}
+
+.elora-feedback-contador {
+  display: block;
+
+  margin-top: -10px;
+
+  color: var(--ef-secundario);
+
+  font-size: 10px;
+  text-align: right;
+}
+
+/* =====================================================
+   UPLOAD DE FOTOS E ARQUIVOS
+   ===================================================== */
+
+.elora-feedback-campos .elora-feedback-upload {
+  position: relative;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  gap: 8px;
+
+  min-height: 125px;
+  padding: 20px 14px;
+
+  background: var(--ef-lilas-claro);
+  color: var(--ef-roxo);
+
+  border: 1.5px dashed #c6b2df;
+  border-radius: 11px;
+
+  text-align: center;
+  cursor: pointer;
+
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease;
+}
+
+.elora-feedback-upload:hover {
+  background: #f0e8fa;
+  border-color: var(--ef-roxo);
+}
+
+.elora-feedback-upload strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.elora-feedback-upload small {
+  color: var(--ef-secundario);
+
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.elora-feedback-upload input[type="file"] {
+  position: absolute;
+  inset: 0;
+
+  width: 100%;
+  height: 100%;
+
+  margin: 0;
+
+  opacity: 0;
+  cursor: pointer;
+}
+
+.elora-feedback-upload:has(input:disabled) {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* =====================================================
+   ARQUIVOS SELECIONADOS
+   ===================================================== */
+
+.elora-feedback-arquivo {
+  display: flex;
+  align-items: center;
+
+  gap: 10px;
+
+  min-width: 0;
+
+  padding: 10px 12px;
+
+  background: #faf7fd;
+
+  border: 1px solid var(--ef-borda);
+  border-radius: 9px;
+}
+
+.elora-feedback-arquivo > svg {
+  flex-shrink: 0;
+
+  color: var(--ef-roxo);
+}
+
+.elora-feedback-arquivo-info {
+  display: flex;
+  flex-direction: column;
+
+  flex: 1;
+  min-width: 0;
+
+  gap: 4px;
+}
+
+.elora-feedback-arquivo-info span {
+  overflow: hidden;
+
+  color: var(--ef-texto);
+
+  font-size: 12px;
+  font-weight: 500;
+
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.elora-feedback-arquivo-info small {
+  color: var(--ef-secundario);
+
+  font-size: 10px;
+}
+
+.elora-feedback-arquivo button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  flex-shrink: 0;
+
+  width: 27px;
+  height: 27px;
+  padding: 0;
+
+  background: transparent;
+  color: var(--ef-secundario);
+
+  border: none;
+  border-radius: 6px;
+
+  font-size: 20px;
+  line-height: 1;
+}
+
+.elora-feedback-arquivo button:hover {
+  background: var(--ef-bug-fundo);
+  color: var(--ef-erro);
+}
+
+/* =====================================================
+   ADICIONAR NOVO RELATO
+   ===================================================== */
+
+.elora-feedback-adicionar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  gap: 9px;
+
+  width: 100%;
+  min-height: 48px;
+  padding: 12px;
+
+  background: var(--ef-branco);
+  color: var(--ef-roxo);
+
+  border: 1.5px dashed #bfa6dc;
+  border-radius: 11px;
+
+  font-size: 13px;
+  font-weight: 600;
+
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.elora-feedback-adicionar span {
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.elora-feedback-adicionar:hover:not(:disabled) {
+  background: var(--ef-lilas-claro);
+  border-color: var(--ef-roxo);
+}
+
+.elora-feedback-adicionar:disabled {
+  opacity: 0.5;
+}
+
+/* =====================================================
+   LIMITE TOTAL DOS ANEXOS
+   ===================================================== */
+
+.elora-feedback-limite {
+  display: flex;
+  flex-direction: column;
+
+  gap: 9px;
+
+  margin-top: 20px;
+  padding: 13px 15px;
+
+  background: #faf8fc;
+
+  border: 1px solid var(--ef-borda);
+  border-radius: 9px;
+}
+
+.elora-feedback-limite span {
+  color: var(--ef-secundario);
+
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.elora-feedback-limite strong {
+  color: var(--ef-roxo-escuro);
+
+  font-weight: 600;
+}
+
+.elora-feedback-limite progress {
+  display: block;
+
+  width: 100%;
+  height: 6px;
+
+  overflow: hidden;
+
+  appearance: none;
+  -webkit-appearance: none;
+
+  background: #eae2f1;
+
+  border: none;
+  border-radius: 20px;
+
+  accent-color: var(--ef-roxo);
+}
+
+.elora-feedback-limite progress::-webkit-progress-bar {
+  background: #eae2f1;
+  border-radius: 20px;
+}
+
+.elora-feedback-limite progress::-webkit-progress-value {
+  background: var(--ef-roxo);
+  border-radius: 20px;
+}
+
+.elora-feedback-limite progress::-moz-progress-bar {
+  background: var(--ef-roxo);
+  border-radius: 20px;
+}
+
+/* =====================================================
+   CONFIRMAÇÃO DE PRIVACIDADE
+   ===================================================== */
+
+.elora-feedback-confirmacao {
+  display: flex;
+  align-items: flex-start;
+
+  gap: 10px;
+
+  margin-top: 20px;
+  padding: 15px;
+
+  background: var(--ef-lilas-claro);
+
+  border: 1px solid var(--ef-borda);
+  border-radius: 10px;
+
+  cursor: pointer;
+}
+
+.elora-feedback-confirmacao input[type="checkbox"] {
+  flex-shrink: 0;
+
+  width: 17px;
+  height: 17px;
+
+  margin: 2px 0 0;
+
+  accent-color: var(--ef-roxo);
+  cursor: pointer;
+}
+
+.elora-feedback-confirmacao span {
+  color: #746880;
+
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.7;
+}
+
+/* =====================================================
+   MENSAGENS DE ERRO
+   ===================================================== */
+
+.elora-feedback-erro {
+  margin: 16px 0 0;
+  padding: 12px 15px;
+
+  background: var(--ef-bug-fundo);
+  color: var(--ef-erro);
+
+  border: 1px solid #ebc6cd;
+  border-radius: 9px;
+
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* =====================================================
+   RODAPÉ E BOTÕES
+   ===================================================== */
+
+.elora-feedback-acoes {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+
+  flex-shrink: 0;
+
+  gap: 12px;
+
+  padding: 17px 28px;
+
+  background: var(--ef-branco);
+
+  border-top: 1px solid var(--ef-borda);
+
+  box-shadow: 0 -5px 20px rgba(55, 35, 80, 0.03);
+}
+
+.elora-feedback-cancelar,
+.elora-feedback-enviar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  gap: 9px;
+
+  min-height: 44px;
+  padding: 12px 22px;
+
+  border-radius: 9px;
+
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+
+  transition:
+    background 0.2s ease,
+    transform 0.2s ease;
+}
+
+.elora-feedback-cancelar {
+  background: var(--ef-branco);
+  color: var(--ef-secundario);
+
+  border: 1px solid var(--ef-borda);
+}
+
+.elora-feedback-cancelar:hover:not(:disabled) {
+  background: #f6f2fa;
+  color: var(--ef-roxo);
+}
+
+.elora-feedback-enviar {
+  background: var(--ef-roxo);
+  color: var(--ef-branco);
+
+  border: 1px solid transparent;
+
+  box-shadow: 0 3px 9px rgba(128, 85, 179, 0.15);
+}
+
+.elora-feedback-enviar:hover:not(:disabled) {
+  background: var(--ef-roxo-hover);
+  transform: translateY(-1px);
+}
+
+.elora-feedback-enviar:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.elora-feedback-enviar:disabled,
+.elora-feedback-cancelar:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.elora-feedback-enviar svg {
+  flex-shrink: 0;
+
+  width: 18px;
+  height: 18px;
+}
+
+/* =====================================================
+   CARREGAMENTO DURANTE ENVIO
+   ===================================================== */
+
+.elora-feedback-spinner {
+  display: inline-block;
+
+  flex-shrink: 0;
+
+  width: 18px;
+  height: 18px;
+
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+
+  animation: elora-feedback-girar 0.75s linear infinite;
+}
+
+@keyframes elora-feedback-girar {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* =====================================================
+   TELA DE SUCESSO
+   ===================================================== */
+
+.elora-feedback-sucesso {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  flex: 1;
+  min-height: 0;
+
+  padding: 40px 32px;
+
+  text-align: center;
+
+  overflow-y: auto;
+}
+
+.elora-feedback-sucesso > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  flex-shrink: 0;
+
+  width: 82px;
+  height: 82px;
+
+  margin-bottom: 24px;
+
+  background: var(--ef-lilas);
+  color: var(--ef-roxo);
+
+  border-radius: 50%;
+
+  animation: elora-feedback-confirmado 0.3s ease;
+}
+
+@keyframes elora-feedback-confirmado {
+  from {
+    opacity: 0;
+    transform: scale(0.75);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.elora-feedback-sucesso h2 {
+  margin: 0 0 12px;
+
+  color: var(--ef-roxo-escuro);
+
+  font-size: 25px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.elora-feedback-sucesso p {
+  max-width: 420px;
+
+  margin: 4px 0;
+
+  color: var(--ef-secundario);
+
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.elora-feedback-sucesso > .elora-feedback-enviar {
+  width: 100%;
+  max-width: 380px;
+
+  margin-top: 24px;
+}
+
+/* =====================================================
+   PROTOCOLO DE ENVIO
+   ===================================================== */
+
+.elora-feedback-protocolo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  gap: 12px;
+
+  width: 100%;
+  max-width: 380px;
+
+  margin-top: 25px;
+  padding: 20px;
+
+  background: var(--ef-lilas-claro);
+
+  border: 1px solid var(--ef-borda);
+  border-radius: 12px;
+}
+
+.elora-feedback-protocolo > small {
+  color: var(--ef-secundario);
+
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.elora-feedback-protocolo > strong {
+  max-width: 100%;
+
+  color: var(--ef-roxo-escuro);
+
+  font-family: monospace;
+  font-size: 12px;
+  font-weight: 500;
+
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.elora-feedback-copiar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  gap: 7px;
+
+  padding: 9px 14px;
+
+  background: var(--ef-branco);
+  color: var(--ef-roxo);
+
+  border: 1px solid var(--ef-borda);
+  border-radius: 7px;
+
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.elora-feedback-copiar:hover {
+  background: var(--ef-lilas);
+}
+
+/* =====================================================
+   RESPONSIVIDADE — TABLETS E NOTEBOOKS
+   ===================================================== */
+
+@media (max-width: 900px) {
+  .eh-footer {
+    flex-wrap: wrap;
+  }
+
+  .eh-footer .elora-feedback-botao {
+    margin-left: 20px;
+    margin-right: auto;
+  }
+
+  .elora-feedback-modal {
+    max-height: 92vh;
+    max-height: 92dvh;
+  }
+}
+
+/* =====================================================
+   RESPONSIVIDADE — CELULARES
+   ===================================================== */
+
+@media (max-width: 600px) {
+  .eh-footer .elora-feedback-botao {
+    width: 100%;
+
+    margin: 12px 0;
+
+    font-size: 12px;
+  }
+
+  .elora-feedback-modal {
+    width: calc(100% - 20px);
+
+    max-height: 94vh;
+    max-height: 94dvh;
+
+    border-radius: 15px;
+  }
+
+  .elora-feedback-cabecalho {
+    min-height: 65px;
+    padding: 13px 17px;
+  }
+
+  .elora-feedback-identidade {
+    gap: 10px;
+  }
+
+  .elora-feedback-versao {
+    font-size: 9px;
+  }
+
+  .elora-feedback-conteudo {
+    padding: 20px 16px;
+  }
+
+  .elora-feedback-conteudo h2 {
+    font-size: 21px;
+  }
+
+  .elora-feedback-introducao {
+    font-size: 12px;
+  }
+
+  .elora-feedback-privacidade {
+    padding: 12px;
+    font-size: 11px;
+  }
+
+  .elora-feedback-relato {
+    padding: 12px;
+  }
+
+  .elora-feedback-tipos {
+    gap: 8px;
+  }
+
+  .elora-feedback-tipo {
+    min-height: 120px;
+    padding: 12px 7px;
+  }
+
+  .elora-feedback-tipo strong {
+    font-size: 11px;
+  }
+
+  .elora-feedback-tipo small {
+    font-size: 10px;
+  }
+
+  .elora-feedback-tipo svg {
+    width: 25px;
+    height: 25px;
+  }
+
+  .elora-feedback-campos input[type="text"],
+  .elora-feedback-campos textarea {
+    font-size: 16px;
+  }
+
+  .elora-feedback-acoes {
+    gap: 9px;
+
+    padding: 13px 16px;
+    padding-bottom: max(13px, env(safe-area-inset-bottom));
+  }
+
+  .elora-feedback-cancelar,
+  .elora-feedback-enviar {
+    flex: 1;
+
+    padding: 12px;
+
+    font-size: 12px;
+  }
+
+  .elora-feedback-sucesso {
+    padding: 25px 20px;
+  }
+
+  .elora-feedback-sucesso h2 {
+    font-size: 21px;
+  }
+
+  .elora-feedback-protocolo {
+    padding: 15px;
+  }
+
+  .elora-feedback-protocolo > strong {
+    font-size: 11px;
+  }
+}
+
+/* =====================================================
+   RESPONSIVIDADE — TELAS COM POUCA ALTURA
+   ===================================================== */
+
+@media (max-height: 750px) and (min-width: 601px) {
+  .elora-feedback-modal {
+    max-height: 94vh;
+    max-height: 94dvh;
+  }
+
+  .elora-feedback-cabecalho {
+    min-height: 64px;
+    padding: 12px 24px;
+  }
+
+  .elora-feedback-conteudo {
+    padding: 20px 24px;
+  }
+
+  .elora-feedback-acoes {
+    padding: 13px 24px;
+  }
+
+  .elora-feedback-tipo {
+    min-height: 115px;
+  }
+
+  .elora-feedback-sucesso {
+    padding: 24px;
+  }
+}
+
+/* =====================================================
+   ACESSIBILIDADE — MOVIMENTO REDUZIDO
+   ===================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  .elora-feedback-modal,
+  .elora-feedback-modal *,
+  .elora-feedback-botao {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* =====================================================
+   ELORA BETA 0.1 — REFINAMENTOS DA CENTRAL DE FEEDBACK
+   ===================================================== */
+
+/* =====================================================
+   AMPLIAR MODAL
+   ===================================================== */
+
+.elora-feedback-modal {
+  width: min(820px, calc(100% - 32px));
+
+  max-width: 820px;
+
+  max-height: 94vh;
+  max-height: 94dvh;
+}
+
+.elora-feedback-conteudo {
+  padding: 25px 30px;
+
+  scroll-padding-top: 20px;
+  scroll-padding-bottom: 20px;
+}
+
+/* =====================================================
+   LOGO E IDENTIDADE VISUAL
+   ===================================================== */
+
+.elora-feedback-brand {
+  display: inline-flex;
+  align-items: center;
+
+  gap: 9px;
+}
+
+.elora-feedback-brand .elora-feedback-logo {
+  display: block;
+
+  width: 43px;
+  height: 43px;
+
+  object-fit: contain;
+}
+
+.elora-feedback-brand .elora-feedback-marca {
+  color: var(--ef-roxo);
+
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1;
+
+  letter-spacing: -1.5px;
+}
+
+.elora-feedback-identidade {
+  gap: 17px;
+}
+
+.elora-feedback-cabecalho {
+  min-height: 70px;
+  padding: 14px 30px;
+}
+
+/* =====================================================
+   AVISO DE PRIVACIDADE COMPACTO
+   ===================================================== */
+
+.elora-feedback-privacidade {
+  display: flex;
+  align-items: flex-start;
+
+  gap: 12px;
+
+  padding: 12px 15px;
+
+  margin-bottom: 20px;
+}
+
+.elora-feedback-privacidade > svg {
+  flex-shrink: 0;
+
+  color: var(--ef-roxo);
+
+  margin-top: 2px;
+}
+
+.elora-feedback-privacidade > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.elora-feedback-privacidade strong {
+  color: var(--ef-roxo-escuro);
+
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.elora-feedback-privacidade p {
+  margin: 4px 0 0;
+
+  color: #746880;
+
+  font-size: 11px;
+  line-height: 1.65;
+}
+
+/* =====================================================
+   STATUS INDIVIDUAL DOS RELATOS
+   ===================================================== */
+
+.elora-feedback-relato-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  flex-wrap: wrap;
+
+  gap: 8px;
+
+  margin-bottom: 13px;
+}
+
+.elora-feedback-status-completo,
+.elora-feedback-status-invalido,
+.elora-feedback-status-pendente {
+  display: inline-flex;
+  align-items: center;
+
+  gap: 6px;
+
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.elora-feedback-status-completo {
+  color: var(--ef-sucesso);
+}
+
+.elora-feedback-status-invalido {
+  color: var(--ef-erro);
+}
+
+.elora-feedback-status-pendente {
+  color: var(--ef-secundario);
+}
+
+.elora-feedback-relato-topo
+.elora-feedback-remover {
+  margin: 0 0 0 auto;
+}
+
+/* =====================================================
+   DESTACAR RELATO INCOMPLETO
+   ===================================================== */
+
+.elora-feedback-relato-invalido {
+  background: #fffafb;
+
+  border-color: #d78c98;
+
+  box-shadow:
+    0 0 0 2px rgba(185, 76, 86, 0.06);
+
+  scroll-margin-top: 18px;
+  scroll-margin-bottom: 18px;
+}
+
+.elora-feedback-relato-invalido legend {
+  color: var(--ef-erro);
+}
+
+/* =====================================================
+   CAMPOS INVÁLIDOS
+   ===================================================== */
+
+.elora-feedback-campos
+input[aria-invalid="true"],
+
+.elora-feedback-campos
+textarea[aria-invalid="true"] {
+  background: #fff8f9;
+
+  border-color: #d78c98;
+
+  box-shadow:
+    0 0 0 3px rgba(185, 76, 86, 0.08);
+}
+
+.elora-feedback-campos
+input[aria-invalid="true"]:focus,
+
+.elora-feedback-campos
+textarea[aria-invalid="true"]:focus {
+  border-color: var(--ef-erro);
+}
+
+/* =====================================================
+   MENSAGEM DE ERRO INDIVIDUAL
+   ===================================================== */
+
+.elora-feedback-erro-individual {
+  display: flex;
+  align-items: flex-start;
+
+  gap: 9px;
+
+  margin-top: 15px;
+  padding: 11px 13px;
+
+  background: #fff0f2;
+
+  color: var(--ef-erro);
+
+  border: 1px solid #ebc6cd;
+  border-radius: 9px;
+
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.elora-feedback-erro-individual svg {
+  flex-shrink: 0;
+
+  margin-top: 1px;
+}
+
+/* =====================================================
+   CONFIRMAÇÃO DE PRIVACIDADE
+   ===================================================== */
+
+.elora-feedback-confirmacao {
+  padding: 12px 14px;
+}
+
+.elora-feedback-confirmacao-invalida {
+  background: #fff5f6;
+
+  border-color: #d78c98;
+}
+
+.elora-feedback-confirmacao-invalida span {
+  color: var(--ef-erro);
+}
+
+/* =====================================================
+   MELHOR APROVEITAMENTO DO ESPAÇO
+   ===================================================== */
+
+.elora-feedback-tipo {
+  min-height: 120px;
+}
+
+.elora-feedback-campos textarea {
+  min-height: 125px;
+}
+
+.elora-feedback-upload {
+  min-height: 115px;
+}
+
+.elora-feedback-acoes {
+  padding: 15px 30px;
+}
+
+/* =====================================================
+   RESPONSIVIDADE — NOTEBOOKS
+   ===================================================== */
+
+@media (max-height: 750px) and (min-width: 601px) {
+  .elora-feedback-modal {
+    max-height: 96vh;
+    max-height: 96dvh;
+  }
+
+  .elora-feedback-cabecalho {
+    min-height: 62px;
+
+    padding: 10px 24px;
+  }
+
+  .elora-feedback-conteudo {
+    padding: 19px 24px;
+  }
+
+  .elora-feedback-acoes {
+    padding: 12px 24px;
+  }
+
+  .elora-feedback-tipo {
+    min-height: 105px;
+  }
+}
+
+/* =====================================================
+   RESPONSIVIDADE — CELULARES
+   ===================================================== */
+
+@media (max-width: 600px) {
+  .elora-feedback-modal {
+    width: calc(100% - 20px);
+
+    max-height: 94vh;
+    max-height: 94dvh;
+  }
+
+  .elora-feedback-cabecalho {
+    min-height: 65px;
+
+    padding: 12px 16px;
+  }
+
+  .elora-feedback-brand {
+    gap: 6px;
+  }
+
+  .elora-feedback-brand
+  .elora-feedback-logo {
+    width: 35px;
+    height: 35px;
+  }
+
+  .elora-feedback-brand
+  .elora-feedback-marca {
+    font-size: 27px;
+  }
+
+  .elora-feedback-identidade {
+    gap: 10px;
+  }
+
+  .elora-feedback-conteudo {
+    padding: 18px 15px;
+  }
+
+  .elora-feedback-privacidade {
+    gap: 9px;
+
+    padding: 11px 12px;
+  }
+
+  .elora-feedback-privacidade p {
+    font-size: 11px;
+  }
+
+  .elora-feedback-acoes {
+    padding: 12px 15px;
+
+    padding-bottom:
+      max(12px, env(safe-area-inset-bottom));
+  }
+
+  .elora-feedback-status-completo,
+  .elora-feedback-status-invalido,
+  .elora-feedback-status-pendente {
+    font-size: 10px;
+  }
+
+  .elora-feedback-tipo {
+    min-height: 115px;
+  }
+
+  .elora-feedback-erro-individual {
+    font-size: 11px;
+  }
+}

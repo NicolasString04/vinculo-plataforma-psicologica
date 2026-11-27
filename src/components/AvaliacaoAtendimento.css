@@ -1,0 +1,1041 @@
+/* =====================================================
+   ELORA — AVALIAÇÕES PÓS-ATENDIMENTO
+   BETA 0.1
+===================================================== */
+
+.av-overlay,
+.av-overlay * {
+  box-sizing: border-box;
+}
+
+.av-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 11000;
+
+  display: grid;
+  place-items: center;
+
+  padding: 20px;
+
+  background: rgba(29, 15, 43, 0.65);
+
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
+
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+/* =====================================================
+   MODAL
+===================================================== */
+
+.av-modal {
+  --av-cor: #783a9b;
+  --av-escuro: #432553;
+  --av-suave: #876c97;
+  --av-claro: #f4eafa;
+  --av-borda: #e5d6ed;
+  --av-fundo: #fdfaff;
+
+  width: min(690px, 100%);
+  max-height: 92dvh;
+
+  display: flex;
+  flex-direction: column;
+
+  overflow: hidden;
+
+  border: 1px solid var(--av-borda);
+  border-radius: 25px;
+
+  background: var(--av-fundo);
+  color: var(--av-escuro);
+
+  box-shadow: 0 24px 80px rgba(26, 13, 40, 0.30);
+
+  animation: av-entrada 0.24s ease;
+}
+
+.av-modal:focus {
+  outline: none;
+}
+
+.av-paciente {
+  --av-cor: #497fae;
+  --av-escuro: #29465e;
+  --av-suave: #6d879d;
+  --av-claro: #edf5fc;
+  --av-borda: #d6e5f1;
+  --av-fundo: #fbfdff;
+}
+
+.av-profissional {
+  width: min(720px, 100%);
+}
+
+@keyframes av-entrada {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.av-modal button,
+.av-modal input,
+.av-modal textarea {
+  font: inherit;
+}
+
+.av-modal button {
+  cursor: pointer;
+}
+
+.av-modal button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.av-modal :is(
+  button,
+  input,
+  textarea
+):focus-visible {
+  outline: 2px solid var(--av-cor);
+  outline-offset: 3px;
+}
+
+/* =====================================================
+   CABEÇALHO
+===================================================== */
+
+.av-cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  flex-shrink: 0;
+
+  padding: 15px 25px;
+
+  border-bottom: 1px solid var(--av-borda);
+
+  background: linear-gradient(
+    110deg,
+    #ffffff,
+    var(--av-claro)
+  );
+}
+
+.av-marca {
+  display: flex;
+  align-items: center;
+
+  gap: 8px;
+}
+
+.av-marca img {
+  width: 35px;
+  height: 35px;
+
+  object-fit: contain;
+}
+
+.av-marca span {
+  color: var(--av-cor);
+
+  font: 700 32px/1 Georgia, serif;
+
+  letter-spacing: -1px;
+}
+
+.av-fechar {
+  display: grid;
+  place-items: center;
+
+  width: 36px;
+  height: 36px;
+
+  border: 1px solid var(--av-borda);
+  border-radius: 50%;
+
+  background: var(--av-claro);
+  color: var(--av-cor);
+}
+
+/* =====================================================
+   FORMULÁRIO
+===================================================== */
+
+.av-formulario {
+  display: flex;
+  flex-direction: column;
+
+  flex: 1;
+  min-height: 0;
+}
+
+.av-corpo {
+  display: flex;
+  flex-direction: column;
+
+  flex: 1;
+  min-height: 0;
+
+  gap: 18px;
+  padding: 23px 28px;
+
+  overflow-y: auto;
+
+  overscroll-behavior: contain;
+
+  scrollbar-width: thin;
+  scrollbar-color: var(--av-borda) transparent;
+}
+
+/* =====================================================
+   INTRODUÇÃO
+===================================================== */
+
+.av-introducao {
+  text-align: center;
+}
+
+.av-sobretitulo {
+  color: var(--av-suave);
+
+  font-size: 10px;
+  font-weight: 700;
+
+  letter-spacing: 1.5px;
+}
+
+.av-introducao h2 {
+  margin: 8px 0;
+
+  font: 700 clamp(
+    23px,
+    3vw,
+    29px
+  ) Georgia, serif;
+
+  color: var(--av-escuro);
+}
+
+.av-introducao p {
+  margin: 0;
+
+  color: var(--av-suave);
+
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.av-profissional .av-introducao {
+  text-align: left;
+}
+
+/* =====================================================
+   IDENTIFICAÇÃO DO PARTICIPANTE
+===================================================== */
+
+.av-participante {
+  display: flex;
+  align-items: center;
+
+  gap: 13px;
+  padding: 13px 15px;
+
+  background: var(--av-claro);
+
+  border: 1px solid var(--av-borda);
+  border-radius: 14px;
+}
+
+.av-avatar {
+  display: grid;
+  place-items: center;
+
+  flex-shrink: 0;
+
+  width: 58px;
+  height: 58px;
+
+  overflow: hidden;
+
+  border: 3px solid #ffffff;
+  border-radius: 50%;
+
+  background: linear-gradient(
+    140deg,
+    var(--av-cor),
+    var(--av-suave)
+  );
+
+  color: #ffffff;
+
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.av-avatar img {
+  width: 100%;
+  height: 100%;
+
+  object-fit: cover;
+}
+
+.av-participante > div:last-child {
+  display: flex;
+  flex-direction: column;
+
+  min-width: 0;
+
+  gap: 4px;
+}
+
+.av-participante small,
+.av-participante span {
+  color: var(--av-suave);
+
+  font-size: 11px;
+}
+
+.av-avatar > span {
+  color: #ffffff;
+
+  font-size: 19px;
+}
+
+.av-participante strong {
+  color: var(--av-escuro);
+
+  font-size: 15px;
+
+  overflow-wrap: anywhere;
+}
+
+/* =====================================================
+   SEÇÕES
+===================================================== */
+
+.av-secao {
+  display: flex;
+  flex-direction: column;
+
+  flex-shrink: 0;
+
+  min-width: 0;
+
+  gap: 12px;
+
+  padding-top: 17px;
+
+  border-top: 1px solid var(--av-borda);
+}
+
+/* =====================================================
+   QUESTIONÁRIO PROFISSIONAL
+===================================================== */
+
+.av-grupo-opcoes {
+  min-width: 0;
+
+  margin: 0;
+  padding: 0;
+
+  border: 0;
+}
+
+.av-pergunta {
+  width: 100%;
+
+  margin: 0 0 12px;
+  padding: 0;
+
+  color: var(--av-escuro);
+
+  font-size: 13px;
+  font-weight: 700;
+
+  line-height: 1.5;
+}
+
+.av-lista-opcoes {
+  display: flex;
+  flex-direction: column;
+
+  gap: 4px;
+}
+
+.av-opcao {
+  position: relative;
+
+  display: flex;
+  align-items: center;
+
+  min-height: 32px;
+
+  gap: 10px;
+  padding: 6px 8px;
+
+  border: 1px solid transparent;
+  border-radius: 8px;
+
+  color: var(--av-escuro);
+
+  cursor: pointer;
+
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.av-opcao:hover {
+  background: var(--av-claro);
+}
+
+.av-opcao-selecionada {
+  background: #f1e5f8;
+  border-color: #e4d2ee;
+}
+
+.av-opcao input {
+  position: absolute;
+
+  width: 1px;
+  height: 1px;
+
+  opacity: 0;
+}
+
+.av-radio-visual {
+  position: relative;
+
+  display: grid;
+  place-items: center;
+
+  flex-shrink: 0;
+
+  width: 17px;
+  height: 17px;
+
+  border: 1.5px solid #c9b2d7;
+  border-radius: 50%;
+
+  background: #ffffff;
+
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.av-radio-visual::after {
+  content: "";
+
+  width: 7px;
+  height: 7px;
+
+  border-radius: 50%;
+
+  background: #ffffff;
+
+  transform: scale(0);
+
+  transition: transform 0.15s ease;
+}
+
+.av-opcao input:checked + .av-radio-visual {
+  background: var(--av-cor);
+  border-color: var(--av-cor);
+}
+
+.av-opcao input:checked + .av-radio-visual::after {
+  transform: scale(1);
+}
+
+.av-opcao input:focus-visible + .av-radio-visual {
+  outline: 2px solid var(--av-cor);
+  outline-offset: 3px;
+}
+
+.av-opcao-texto {
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.av-grupo-opcoes:disabled .av-opcao {
+  cursor: default;
+}
+
+.av-grupo-opcoes:disabled
+.av-opcao:not(.av-opcao-selecionada) {
+  opacity: 0.55;
+}
+
+/* =====================================================
+   ESTRELAS — EXCLUSIVO DO PACIENTE
+===================================================== */
+
+.av-estrelas-campo {
+  position: relative;
+
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+
+  gap: 6px;
+
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+
+  border: 0;
+}
+
+.av-estrelas-titulo {
+  width: 100%;
+  padding: 0;
+
+  color: var(--av-escuro);
+
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.av-obrigatorio {
+  color: var(--av-cor);
+}
+
+.av-estrelas {
+  display: flex;
+  align-items: center;
+
+  gap: 5px;
+}
+
+.av-estrela {
+  position: relative;
+
+  display: grid;
+  place-items: center;
+
+  padding: 3px;
+
+  color: #c7b8ce;
+
+  cursor: pointer;
+
+  transition:
+    color 0.15s ease,
+    transform 0.15s ease;
+}
+
+.av-estrela input {
+  position: absolute;
+
+  width: 1px;
+  height: 1px;
+
+  opacity: 0;
+}
+
+.av-estrela:focus-within {
+  outline: 2px solid var(--av-cor);
+  outline-offset: 2px;
+
+  border-radius: 5px;
+}
+
+.av-estrela-ativa {
+  color: #d5a43f;
+}
+
+.av-estrela-ativa svg {
+  fill: #e4b64f;
+  stroke: #c69531;
+}
+
+.av-estrela:hover {
+  transform: scale(1.10);
+}
+
+.av-estrelas-campo:disabled .av-estrela {
+  cursor: default;
+}
+
+.av-estrelas-campo:disabled .av-estrela:hover {
+  transform: none;
+}
+
+/* =====================================================
+   NOTA PRINCIPAL
+===================================================== */
+
+.av-estrelas-principal {
+  justify-content: center;
+
+  padding: 8px 0 12px;
+
+  text-align: center;
+}
+
+.av-estrelas-principal .av-estrelas-titulo {
+  margin-bottom: 13px;
+
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.av-estrelas-principal .av-estrelas {
+  justify-content: center;
+
+  width: 100%;
+  gap: 9px;
+}
+
+.av-nota-legenda {
+  width: 100%;
+
+  margin-top: 8px;
+
+  color: var(--av-suave);
+
+  font-size: 12px;
+}
+
+/* =====================================================
+   CRITÉRIOS SECUNDÁRIOS
+===================================================== */
+
+.av-criterios {
+  display: grid;
+
+  grid-template-columns:
+    repeat(2, minmax(0, 1fr));
+
+  gap: 12px;
+}
+
+.av-criterios .av-estrelas-campo {
+  padding: 8px 12px 12px;
+
+  border: 1px solid var(--av-borda);
+  border-radius: 12px;
+
+  background: #ffffff;
+}
+
+.av-criterios .av-estrelas-titulo {
+  width: auto;
+
+  padding: 0 5px;
+
+  font-size: 12px;
+}
+
+.av-limpar-nota {
+  margin-left: auto;
+
+  padding: 3px;
+
+  border: 0;
+
+  background: transparent;
+
+  color: var(--av-suave);
+
+  font-size: 10px !important;
+}
+
+/* =====================================================
+   CAMPOS DE TEXTO E DATA
+===================================================== */
+
+.av-campo {
+  display: flex;
+  flex-direction: column;
+
+  gap: 7px;
+}
+
+.av-campo > span {
+  color: var(--av-escuro);
+
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.av-campo > .av-pergunta {
+  margin-bottom: 3px;
+}
+
+.av-campo input,
+.av-campo textarea {
+  width: 100%;
+
+  min-height: 43px;
+
+  padding: 11px 13px;
+
+  border: 1px solid var(--av-borda);
+  border-radius: 10px;
+
+  background: #ffffff;
+
+  color: var(--av-escuro);
+
+  font-size: 13px;
+}
+
+.av-campo input[type="date"] {
+  max-width: 250px;
+}
+
+.av-campo textarea {
+  min-height: 95px;
+
+  resize: vertical;
+
+  line-height: 1.6;
+}
+
+.av-campo textarea::placeholder {
+  color: var(--av-suave);
+
+  font-size: 12px;
+}
+
+.av-contador {
+  align-self: flex-end;
+
+  color: var(--av-suave);
+
+  font-size: 10px;
+}
+
+.av-auxiliar {
+  color: var(--av-suave);
+
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+/* =====================================================
+   AVISOS
+===================================================== */
+
+.av-privacidade,
+.av-informacao {
+  display: flex;
+  align-items: center;
+
+  gap: 9px;
+
+  color: var(--av-suave);
+
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.av-privacidade {
+  padding: 5px 0;
+}
+
+.av-privacidade svg {
+  flex-shrink: 0;
+
+  color: var(--av-cor);
+}
+
+.av-informacao {
+  margin: 0;
+  padding: 10px 12px;
+
+  background: var(--av-claro);
+
+  border: 1px solid var(--av-borda);
+  border-radius: 9px;
+}
+
+.av-erro {
+  margin: 0;
+  padding: 12px;
+
+  border: 1px solid #efc6cf;
+  border-radius: 10px;
+
+  background: #fff0f3;
+
+  color: #983c4c;
+
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* =====================================================
+   RODAPÉ
+===================================================== */
+
+.av-rodape {
+  display: grid;
+
+  grid-template-columns: 1fr 1.5fr;
+
+  flex-shrink: 0;
+
+  gap: 10px;
+  padding: 16px 28px;
+
+  border-top: 1px solid var(--av-borda);
+
+  background: var(--av-claro);
+}
+
+.av-enviar,
+.av-depois {
+  min-height: 44px;
+
+  padding: 11px 20px;
+
+  border-radius: 11px;
+
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.av-enviar {
+  border: 1px solid transparent;
+
+  background: var(--av-cor);
+
+  color: #ffffff;
+
+  transition: filter 0.15s ease;
+}
+
+.av-enviar:hover:not(:disabled) {
+  filter: brightness(0.92);
+}
+
+.av-depois {
+  border: 1px solid var(--av-borda);
+
+  background: #ffffff;
+
+  color: var(--av-cor);
+}
+
+.av-depois:hover:not(:disabled) {
+  background: var(--av-claro);
+}
+
+/* =====================================================
+   CARREGAMENTO E CONFIRMAÇÃO
+===================================================== */
+
+.av-estado,
+.av-sucesso {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  gap: 18px;
+
+  min-height: 280px;
+
+  padding: 35px;
+
+  overflow-y: auto;
+
+  text-align: center;
+
+  color: var(--av-suave);
+
+  font-size: 13px;
+}
+
+.av-sucesso-icone {
+  display: grid;
+  place-items: center;
+
+  width: 85px;
+  height: 85px;
+
+  flex-shrink: 0;
+
+  border: 1px solid #cfe6d7;
+  border-radius: 50%;
+
+  background: #e5f4ea;
+
+  color: #43845a;
+}
+
+.av-estado h2,
+.av-sucesso h2 {
+  margin: 0;
+
+  color: var(--av-escuro);
+
+  font: 700 27px Georgia, serif;
+}
+
+.av-sucesso p {
+  max-width: 350px;
+
+  margin: 0;
+
+  line-height: 1.7;
+}
+
+.av-sucesso .av-enviar {
+  min-width: 190px;
+}
+
+.av-spinner {
+  width: 30px;
+  height: 30px;
+
+  flex-shrink: 0;
+
+  border: 3px solid var(--av-borda);
+  border-top-color: var(--av-cor);
+  border-radius: 50%;
+
+  animation: av-girar 0.8s linear infinite;
+}
+
+@keyframes av-girar {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* =====================================================
+   RESPONSIVIDADE — CELULARES
+===================================================== */
+
+@media (max-width: 600px) {
+  .av-overlay {
+    padding: 8px;
+  }
+
+  .av-modal {
+    max-height: calc(100dvh - 16px);
+
+    border-radius: 18px;
+  }
+
+  .av-cabecalho {
+    padding: 12px 17px;
+  }
+
+  .av-corpo {
+    gap: 15px;
+    padding: 17px;
+  }
+
+  .av-criterios {
+    grid-template-columns: 1fr;
+  }
+
+  .av-criterios .av-estrelas-campo {
+    padding: 7px 10px;
+  }
+
+  .av-participante {
+    padding: 12px;
+  }
+
+  .av-avatar {
+    width: 50px;
+    height: 50px;
+  }
+
+  .av-participante strong {
+    font-size: 14px;
+  }
+
+  .av-pergunta {
+    font-size: 12.5px;
+  }
+
+  .av-opcao {
+    min-height: 35px;
+    padding: 6px;
+  }
+
+  .av-opcao-texto {
+    font-size: 12px;
+  }
+
+  .av-estrelas-principal .av-estrelas {
+    gap: 4px;
+  }
+
+  .av-estrelas-principal svg {
+    width: 34px;
+    height: 34px;
+  }
+
+  .av-rodape {
+    gap: 7px;
+    padding: 12px;
+  }
+
+  .av-rodape button {
+    padding: 10px;
+
+    font-size: 12px;
+  }
+}
+
+/* =====================================================
+   RESPONSIVIDADE — TELAS COM POUCA ALTURA
+===================================================== */
+
+@media (max-height: 760px) and (min-width: 601px) {
+  .av-modal {
+    max-height: 95dvh;
+  }
+
+  .av-cabecalho {
+    padding: 12px 24px;
+  }
+
+  .av-corpo {
+    gap: 14px;
+    padding: 18px 24px;
+  }
+
+  .av-secao {
+    padding-top: 13px;
+  }
+
+  .av-opcao {
+    min-height: 30px;
+  }
+
+  .av-rodape {
+    padding: 12px 24px;
+  }
+}
+
+/* =====================================================
+   ACESSIBILIDADE
+===================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  .av-modal,
+  .av-modal * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -1,7 +1,6 @@
-
 /* ==========================================
    ELORA — HOME PROFISSIONAL
-   CSS COMPLETO E ATUALIZADO
+   BETA 0.1
 ========================================== */
 
 .ps-root {
@@ -24,6 +23,7 @@
   );
 
   background-color: #5e3270;
+
   background-image:
     linear-gradient(
       115deg,
@@ -110,7 +110,6 @@
   align-items: center;
   gap: 9px;
   flex: none;
-
   text-decoration: none;
   white-space: nowrap;
 }
@@ -124,12 +123,7 @@
 
 .ps-marca span {
   color: #fff;
-  font-family: var(
-    --elora-heading-font,
-    Georgia,
-    serif
-  );
-
+  font-family: var(--elora-heading-font, Georgia, serif);
   font-size: 2.45rem;
   font-weight: 750;
   letter-spacing: -0.06em;
@@ -142,7 +136,6 @@
   display: flex;
   flex: 1;
   min-width: 0;
-
   align-items: center;
   justify-content: space-evenly;
   gap: 8px;
@@ -174,11 +167,7 @@
 }
 
 .ps-nav-superior button.ativo {
-  background: linear-gradient(
-    110deg,
-    #74368d,
-    #9952ae
-  );
+  background: linear-gradient(110deg, #74368d, #9952ae);
 }
 
 /* AÇÕES DO CABEÇALHO */
@@ -238,11 +227,7 @@
   width: 39px;
   height: 39px;
 
-  background: linear-gradient(
-    145deg,
-    #a24abd,
-    #75319d
-  );
+  background: linear-gradient(145deg, #a24abd, #75319d);
 
   color: #fff;
   border-radius: 50%;
@@ -250,9 +235,7 @@
   font-weight: 800;
 }
 
-/* ==========================================
-   MENUS SUSPENSOS
-========================================== */
+/* MENUS SUSPENSOS */
 
 .ps-popover {
   position: absolute;
@@ -314,9 +297,7 @@
   min-height: calc(100vh - 70px);
 }
 
-/* ==========================================
-   MENU LATERAL — CARD ÚNICO
-========================================== */
+/* MENU LATERAL */
 
 .ps-sidebar {
   display: flex;
@@ -380,11 +361,7 @@
   font-size: 2.4rem;
   font-weight: 800;
 
-  background: linear-gradient(
-    145deg,
-    #8c5a9f,
-    #51235e
-  );
+  background: linear-gradient(145deg, #8c5a9f, #51235e);
 }
 
 .ps-editar-foto {
@@ -501,12 +478,7 @@
 }
 
 .ps-menu-lateral button.ativo {
-  background: linear-gradient(
-    90deg,
-    #8130a2,
-    #6b1b87
-  );
-
+  background: linear-gradient(90deg, #8130a2, #6b1b87);
   font-weight: 760;
 }
 
@@ -524,10 +496,11 @@
 
   background: #a047c2;
   border-radius: 50%;
+
   font-size: 0.76rem;
 }
 
-/* SUPORTE */
+/* SUPORTE PROFISSIONAL */
 
 .ps-ajuda {
   display: grid;
@@ -606,12 +579,7 @@
 }
 
 .ps-bem-vindo h1 {
-  font-family: var(
-    --elora-heading-font,
-    Georgia,
-    serif
-  );
-
+  font-family: var(--elora-heading-font, Georgia, serif);
   font-size: clamp(1.9rem, 3.1vw, 2.9rem);
   line-height: 1.09;
   letter-spacing: -0.035em;
@@ -630,7 +598,7 @@
 }
 
 /* ==========================================
-   AVISOS E FEEDBACKS
+   AVISOS E MENSAGENS
 ========================================== */
 
 .ps-aviso-teste,
@@ -679,7 +647,6 @@
 .ps-card,
 .ps-card-metrica {
   min-width: 0;
-
   background: var(--ps-luz);
 
   border: 1px solid rgba(255, 255, 255, 0.62);
@@ -692,9 +659,7 @@
   padding: 15px 17px;
 }
 
-/* ==========================================
-   INDICADORES SUPERIORES
-========================================== */
+/* INDICADORES SUPERIORES */
 
 .ps-metricas {
   display: grid;
@@ -716,11 +681,7 @@
 
   border-radius: 21px;
 
-  background: linear-gradient(
-    115deg,
-    #fff6ff,
-    #f4e4fa
-  );
+  background: linear-gradient(115deg, #fff6ff, #f4e4fa);
 }
 
 .ps-metrica-icone {
@@ -734,11 +695,7 @@
   border-radius: 50%;
   color: #5c177b;
 
-  background: linear-gradient(
-    145deg,
-    #f1d7fb,
-    #e5c5f2
-  );
+  background: linear-gradient(145deg, #f1d7fb, #e5c5f2);
 }
 
 .ps-metrica-icone svg {
@@ -783,10 +740,7 @@
 
 .ps-dois-paineis {
   display: grid;
-  grid-template-columns:
-    minmax(0, 1.03fr)
-    minmax(0, 1fr);
-
+  grid-template-columns: minmax(0, 1.03fr) minmax(0, 1fr);
   gap: 14px;
 }
 
@@ -843,9 +797,7 @@
   text-decoration: underline;
 }
 
-/* ==========================================
-   RESUMO DA AGENDA
-========================================== */
+/* RESUMO DA AGENDA */
 
 .ps-agenda-corpo {
   display: grid;
@@ -854,9 +806,7 @@
 
 .ps-dia-grupo {
   display: grid;
-  grid-template-columns:
-    55px minmax(0, 1fr);
-
+  grid-template-columns: 55px minmax(0, 1fr);
   align-items: stretch;
   gap: 12px;
 }
@@ -894,9 +844,7 @@
 .ps-agenda-item {
   position: relative;
   display: grid;
-
-  grid-template-columns:
-    48px minmax(0, 1fr) auto;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
 
   align-items: center;
   gap: 8px;
@@ -1039,11 +987,7 @@
   border-radius: 50%;
   border: 2px solid #fff;
 
-  background: linear-gradient(
-    145deg,
-    #9d65b7,
-    #6e2a90
-  );
+  background: linear-gradient(145deg, #9d65b7, #6e2a90);
 
   color: #fff;
   font-size: 0.77rem;
@@ -1082,6 +1026,8 @@
   margin-left: auto;
 }
 
+/* ACEITAR E RECUSAR */
+
 .ps-aceitar {
   display: inline-flex;
   align-items: center;
@@ -1095,11 +1041,7 @@
   border: 0;
   border-radius: 99px;
 
-  background: linear-gradient(
-    105deg,
-    #752496,
-    #5a1979
-  );
+  background: linear-gradient(105deg, #752496, #5a1979);
 
   font-size: 0.73rem;
   font-weight: 750;
@@ -1127,7 +1069,9 @@
   background: #f1d8fa;
 }
 
-/* ESTADOS VAZIOS */
+/* ==========================================
+   ESTADO VAZIO
+========================================== */
 
 .ps-vazio {
   display: flex;
@@ -1161,7 +1105,7 @@
 }
 
 /* ==========================================
-   PERFIL PROFISSIONAL HORIZONTAL
+   PERFIL PROFISSIONAL
 ========================================== */
 
 .ps-perfil-wide {
@@ -1196,11 +1140,7 @@
 
   border-radius: inherit;
 
-  background: linear-gradient(
-    90deg,
-    #66178e,
-    #bc54db
-  );
+  background: linear-gradient(90deg, #66178e, #bc54db);
 
   transition: width 0.25s;
 }
@@ -1223,8 +1163,8 @@
 
   border: 0;
   background: transparent;
-
   color: #3d2650;
+
   text-align: left;
   font-size: 0.78rem;
 }
@@ -1238,7 +1178,7 @@
 }
 
 /* ==========================================
-   AÇÕES RÁPIDAS — QUATRO CARDS
+   AÇÕES RÁPIDAS
 ========================================== */
 
 .ps-acoes-rapidas {
@@ -1247,8 +1187,7 @@
 
 .ps-acoes-grade {
   display: grid;
-  grid-template-columns:
-    repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 
   gap: 14px;
   width: 100%;
@@ -1271,16 +1210,11 @@
   border: 1px solid #ead5f3;
   border-radius: 15px;
 
-  background: linear-gradient(
-    145deg,
-    #fff9ff,
-    #f1e2f8
-  );
+  background: linear-gradient(145deg, #fff9ff, #f1e2f8);
 
   text-align: left;
 
-  box-shadow:
-    0 4px 10px rgba(73, 17, 83, 0.06);
+  box-shadow: 0 4px 10px rgba(73, 17, 83, 0.06);
 }
 
 .ps-acoes-grade button:hover {
@@ -1297,6 +1231,7 @@
   height: 39px;
 
   border-radius: 50%;
+
   color: #742394;
   background: #efdcf8;
 }
@@ -1326,13 +1261,9 @@
   margin-bottom: 20px;
 }
 
-/* PERFIL INTERNO */
-
 .ps-dados-perfil {
   display: grid;
-  grid-template-columns:
-    repeat(2, minmax(0, 1fr));
-
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 
@@ -1346,7 +1277,6 @@
 
   border: 1px solid #edd9f2;
   border-radius: 13px;
-
   background: #fbf5ff;
 }
 
@@ -1364,11 +1294,14 @@
   margin: 18px 0 !important;
 
   color: var(--ps-muted);
+
   font-size: 0.88rem;
   line-height: 1.55;
 }
 
-/* CONFIGURAÇÕES */
+/* ==========================================
+   CONFIGURAÇÕES E HORÁRIOS
+========================================== */
 
 .ps-horarios {
   display: flex;
@@ -1392,11 +1325,104 @@
 
 .ps-horarios input {
   accent-color: #8123a4;
+
   width: 17px;
   height: 17px;
 }
 
-/* PRONTUÁRIOS E SUPORTE */
+/* ==========================================
+   MINHA AGENDA — NOVAS SUBABAS
+========================================== */
+
+.ps-subabas-agenda {
+  display: flex;
+  flex-wrap: wrap;
+
+  gap: 8px;
+  margin-top: 12px;
+
+  max-width: 100%;
+}
+
+/* BOTÕES */
+
+.ps-root .ps-subaba {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  gap: 10px;
+
+  min-height: 46px;
+  min-width: 210px;
+
+  padding: 9px 22px;
+
+  border: 1px solid #e6c7ef;
+  border-radius: 999px;
+
+  background: #f2e0f7;
+  color: #432553;
+
+  font-size: 0.95rem;
+  font-weight: 700;
+
+  transition:
+    background 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.ps-subaba svg {
+  flex: none;
+}
+
+/* EFEITO HOVER */
+
+.ps-root .ps-subaba:hover {
+  background: #e9d0f3;
+}
+
+/* BOTÃO SELECIONADO */
+
+.ps-root .ps-subaba.ativa {
+  color: #fff;
+
+  background: linear-gradient(
+    120deg,
+    #61206e,
+    #762780
+  );
+
+  border-color: #e6b6f4;
+
+  box-shadow:
+    0 0 0 1px rgba(230, 182, 244, 0.35),
+    0 3px 12px rgba(196, 107, 222, 0.35);
+}
+
+.ps-root .ps-subaba.ativa:hover {
+  background: #762780;
+}
+
+/* CONTEÚDO DAS SUBABAS */
+
+.ps-subaba-conteudo {
+  min-width: 0;
+}
+
+/*
+  O componente permanece montado, mas oculto.
+  Isso preserva alterações ainda não salvas
+  ao alternar entre Atendimentos e Meus horários.
+*/
+
+.ps-root .ps-subaba-conteudo[hidden] {
+  display: none !important;
+}
+
+/* ==========================================
+   FUNCIONALIDADES EM BREVE
+========================================== */
 
 .ps-em-breve {
   display: flex;
@@ -1422,18 +1448,58 @@
   line-height: 1.65;
 }
 
-/* RODAPÉ */
+/* ==========================================
+   RODAPÉ — CENTRAL DE FEEDBACK ELORA BETA
+========================================== */
 
 .ps-rodape {
-  padding-top: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
 
-  color: rgba(255, 255, 255, 0.8);
+  gap: 14px;
+
+  margin-top: 24px;
+  padding: 14px 20px;
+
+  color: rgba(255, 255, 255, 0.9);
+  background: rgba(42, 11, 48, 0.72);
+
+  border: 1px solid rgba(236, 191, 246, 0.22);
+  border-radius: 14px;
+
   font-size: 0.76rem;
-  text-align: center;
+}
+
+.ps-rodape-identidade {
+  min-width: 0;
+
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+
+/* BOTÃO DA CENTRAL DE FEEDBACK */
+
+.ps-root .ps-rodape .elora-feedback-botao {
+  --ef-roxo: #8130a2;
+  --ef-roxo-hover: #9843b9;
+
+  max-width: 100%;
+
+  margin: 0;
+  padding: 10px 16px;
+
+  border-color: rgba(236, 191, 246, 0.28);
+
+  font-size: 0.8rem;
+  font-weight: 650;
+
+  white-space: normal;
 }
 
 /* ==========================================
-   CARREGAMENTO E ERROS
+   ESTADOS DE CARREGAMENTO E ERRO
 ========================================== */
 
 .ps-estado {
@@ -1441,6 +1507,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
+
   gap: 16px;
 
   min-height: 100vh;
@@ -1451,9 +1518,7 @@
 }
 
 .ps-estado h1 {
-  font:
-    700 clamp(1.5rem, 3vw, 2.3rem)
-    Georgia, serif;
+  font: 700 clamp(1.5rem, 3vw, 2.3rem) Georgia, serif;
 }
 
 .ps-estado p {
@@ -1482,7 +1547,6 @@
   padding: 10px 19px;
 
   background: #9c49b2;
-
   border: 0;
   border-radius: 10px;
 
@@ -1491,7 +1555,7 @@
 }
 
 /* ==========================================
-   RESPONSIVIDADE — DESKTOP MENOR
+   RESPONSIVIDADE — NOTEBOOKS
 ========================================== */
 
 @media (max-width: 1360px) {
@@ -1515,8 +1579,7 @@
   }
 
   .ps-layout {
-    grid-template-columns:
-      228px minmax(0, 1fr);
+    grid-template-columns: 228px minmax(0, 1fr);
   }
 
   .ps-sidebar {
@@ -1541,9 +1604,7 @@
   }
 }
 
-/* ==========================================
-   RESPONSIVIDADE — NOTEBOOK E TABLET
-========================================== */
+/* TELAS MÉDIAS */
 
 @media (max-width: 1100px) {
   .ps-topbar {
@@ -1567,13 +1628,12 @@
 
 @media (max-width: 900px) {
   .ps-acoes-grade {
-    grid-template-columns:
-      repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 /* ==========================================
-   RESPONSIVIDADE — MOBILE
+   RESPONSIVIDADE — TABLETS
 ========================================== */
 
 @media (max-width: 780px) {
@@ -1582,9 +1642,10 @@
 
     width: 100%;
     flex-wrap: wrap;
-    gap: 8px 15px;
 
+    gap: 8px 15px;
     padding: 10px 14px;
+
     border-radius: 0 0 17px 17px;
   }
 
@@ -1601,6 +1662,7 @@
     order: 3;
     flex: 0 0 100%;
     width: 100%;
+
     padding-bottom: 3px;
   }
 
@@ -1615,8 +1677,8 @@
   .ps-sidebar {
     margin: 12px 12px 0;
     padding: 17px 14px;
-
     gap: 11px;
+
     border-radius: 24px;
   }
 
@@ -1625,6 +1687,7 @@
     justify-content: flex-start;
 
     gap: 3px 11px;
+
     text-align: left;
     padding: 0;
   }
@@ -1684,6 +1747,7 @@
     padding: 7px 11px;
 
     flex: none;
+
     font-size: 0.78rem;
     white-space: nowrap;
   }
@@ -1710,16 +1774,50 @@
   }
 }
 
+/* ==========================================
+   RESPONSIVIDADE — CELULARES
+========================================== */
+
 @media (max-width: 600px) {
   .ps-metricas,
   .ps-acoes-grade {
     grid-template-columns: 1fr;
   }
-}
 
-/* ==========================================
-   CELULARES PEQUENOS
-========================================== */
+  .ps-rodape {
+    flex-direction: column;
+    align-items: stretch;
+
+    gap: 12px;
+    padding: 15px;
+
+    text-align: center;
+  }
+
+  .ps-root .ps-rodape .elora-feedback-botao {
+    width: 100%;
+    justify-content: center;
+  }
+
+  /* SUBABAS DA AGENDA */
+
+  .ps-subabas-agenda {
+    gap: 6px;
+    width: 100%;
+  }
+
+  .ps-root .ps-subaba {
+    flex: 1 1 140px;
+    min-width: 0;
+    font-size: 0.82rem;
+    padding: 9px 12px;
+  }
+
+  .ps-subaba svg {
+    width: 18px;
+    height: 18px;
+  }
+}
 
 @media (max-width: 520px) {
   .ps-nav-superior button {
@@ -1739,6 +1837,7 @@
 
   .ps-card-metrica {
     min-height: 105px;
+
     gap: 10px;
     padding: 12px;
   }
@@ -1783,9 +1882,7 @@
   }
 
   .ps-dia-grupo {
-    grid-template-columns:
-      48px minmax(0, 1fr);
-
+    grid-template-columns: 48px minmax(0, 1fr);
     gap: 9px;
   }
 
@@ -1798,8 +1895,7 @@
   }
 
   .ps-agenda-item {
-    grid-template-columns:
-      40px minmax(0, 1fr);
+    grid-template-columns: 40px minmax(0, 1fr);
 
     gap: 5px;
     padding: 7px;
@@ -1833,7 +1929,7 @@
 }
 
 /* ==========================================
-   ACESSIBILIDADE
+   ACESSIBILIDADE — MOVIMENTO REDUZIDO
 ========================================== */
 
 @media (prefers-reduced-motion: reduce) {

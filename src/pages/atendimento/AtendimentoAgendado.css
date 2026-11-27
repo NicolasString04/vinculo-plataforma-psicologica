@@ -1,0 +1,150 @@
+
+/* ================================================
+   ELORA — ACESSO AO ATENDIMENTO
+   Autor: Nicolas Stringari da Silva
+================================================ */
+
+.ea-fundo,
+.ea-fundo * {
+  box-sizing: border-box;
+}
+
+.ea-fundo {
+  min-height: 100dvh;
+
+  display: grid;
+  place-items: center;
+
+  padding: 24px;
+
+  background: linear-gradient(
+    145deg,
+    #f9f4ff,
+    #e5d8f5
+  );
+
+  font-family: Arial, Helvetica, sans-serif;
+  color: #332046;
+}
+
+.ea-cartao {
+  width: min(510px, 100%);
+
+  padding: 38px 32px;
+
+  border: 1px solid #eee2f7;
+  border-radius: 24px;
+
+  background: white;
+  text-align: center;
+
+  box-shadow:
+    0 20px 65px #3b20471f;
+}
+
+.ea-logo {
+  display: block;
+
+  width: 64px;
+  height: 64px;
+
+  margin: 0 auto 12px;
+
+  object-fit: contain;
+}
+
+.ea-sobretitulo {
+  display: block;
+
+  color: #844aa9;
+
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.4px;
+}
+
+.ea-cartao h1 {
+  margin: 14px 0 10px;
+
+  font: 700 27px/1.2 Georgia, serif;
+}
+
+.ea-cartao p {
+  color: #745f82;
+
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.ea-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.ea-acoes button,
+.ea-acoes a,
+.ea-botao-entrar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  gap: 8px;
+  padding: 12px 18px;
+
+  border: 0;
+  border-radius: 11px;
+
+  background: #78399e;
+  color: white;
+
+  font: 700 13px Arial, sans-serif;
+
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.ea-acoes button:hover,
+.ea-acoes a:hover,
+.ea-botao-entrar:hover {
+  background: #5c287f;
+}
+
+.ea-botao-wrap {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+
+  gap: 5px;
+
+  min-width: 140px;
+  max-width: 250px;
+}
+
+.ea-botao-wrap > button {
+  width: 100%;
+}
+
+.ea-botao-wrap > button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ea-explicacao {
+  color: #7b6886;
+
+  font: 400 11px/1.4 Arial, sans-serif;
+}
+
+@media (max-width: 600px) {
+  .ea-cartao {
+    padding: 28px 19px;
+  }
+
+  .ea-cartao h1 {
+    font-size: 23px;
+  }
+}

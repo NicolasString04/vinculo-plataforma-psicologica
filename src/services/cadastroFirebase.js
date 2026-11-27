@@ -1,7 +1,10 @@
-
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
+  sendEmailVerification,
+  browserLocalPersistence,
+  setPersistence,
+  reload,
   signOut,
 } from "firebase/auth";
 
@@ -14,25 +17,35 @@ import {
 
 import { auth, db } from "../firebase";
 
+import {
+  cadastrarPsicologoNoFirebase,
+} from "./cadastroProfissionalFirebase";
+
+import {
+  iniciarSessaoElora,
+  limparSessaoElora,
+} from "./sessaoElora";
+
 // =====================================================
-// FUNÇÕES AUXILIARES
+// 1. FUNÇÕES AUXILIARES
 // =====================================================
 
 const numeros = (valor) =>
-  String(valor || "").replace(/\D/g, "");
+  String(valor ?? "").replace(/\D/g, "");
 
 const texto = (valor) =>
-  String(valor || "").trim();
+  String(valor ?? "").trim();
 
 function normalizarNascimento(valor) {
-  if (valor.includes("/")) {
-    const [dia, mes, ano] =
-      valor.split("/");
+  const data = texto(valor);
+
+  if (data.includes("/")) {
+    const [dia, mes, ano] = data.split("/");
 
     return `${ano}-${mes}-${dia}`;
   }
 
-  return valor;
+  return data;
 }
 
 function normalizarNomeBusca(valor = "") {
@@ -44,23 +57,35 @@ function normalizarNomeBusca(valor = "") {
 }
 
 // =====================================================
-// CADASTRO NO FIREBASE
+// 2. CADASTRO NO FIREBASE
 // =====================================================
 
-export async function cadastrarNoFirebase(
-  form,
-  tipo
-) {
-  const email = texto(
-    form.email
-  ).toLowerCase();
+export async function cadastrarNoFirebase(form, tipo) {
 
-  let usuario;
+  // Cadastro profissional possui serviço próprio.
+
+  if (tipo === "psicologo") {
+    return cadastrarPsicologoNoFirebase(form);
+  }
+
+  if (tipo !== "paciente") {
+    throw new Error("Tipo de conta inválido.");
+  }
+
+  const email = texto(form.email).toLowerCase();
+
+  let usuario = null;
 
   try {
-    // ================================================
-    // 1. CRIAR OU RECUPERAR CONTA NO AUTHENTICATION
-    // ================================================
+
+    await setPersistence(
+      auth,
+      browserLocalPersistence
+    );
+
+    // =================================================
+    // CRIAR OU RECUPERAR CONTA
+    // =================================================
 
     try {
       const resultado =
@@ -71,10 +96,11 @@ export async function cadastrarNoFirebase(
         );
 
       usuario = resultado.user;
+
     } catch (erro) {
+
       if (
-        erro.code !==
-        "auth/email-already-in-use"
+        erro.code !== "auth/email-already-in-use"
       ) {
         throw erro;
       }
@@ -89,9 +115,9 @@ export async function cadastrarNoFirebase(
       usuario = resultado.user;
     }
 
-    // ================================================
-    // 2. VERIFICAR PERFIL EXISTENTE
-    // ================================================
+    // =================================================
+    // VERIFICAR PERFIL EXISTENTE
+    // =================================================
 
     const referencia = doc(
       db,
@@ -104,13 +130,14 @@ export async function cadastrarNoFirebase(
 
     if (existente.exists()) {
       throw new Error(
-        "Este e-mail já tem um perfil na Elora. Use a tela de login."
+        "Este e-mail já tem um perfil na Elora. " +
+        "Use a tela de login."
       );
     }
 
-    // ================================================
-    // 3. PREPARAR PERFIL PRINCIPAL
-    // ================================================
+    // =================================================
+    // DADOS DO PACIENTE
+    // =================================================
 
     const perfil = {
       nome: texto(form.nome),
@@ -118,25 +145,24 @@ export async function cadastrarNoFirebase(
       cpf: numeros(form.cpf),
 
       nascimento: normalizarNascimento(
-        texto(form.nascimento)
+        form.nascimento
       ),
 
       email: usuario.email,
 
-      telefone: numeros(
-        form.telefone
-      ),
+      telefone: numeros(form.telefone),
 
-      tipo,
+      tipo: "paciente",
 
       criadoEm: serverTimestamp(),
     };
 
-    // ================================================
-    // 4. NOME SOCIAL E GÊNERO
-    // ================================================
+    // =================================================
+    // NOME SOCIAL E GÊNERO
+    // =================================================
 
     if (texto(form.nomeSocial)) {
+
       perfil.nomeSocial =
         texto(form.nomeSocial);
 
@@ -145,136 +171,113 @@ export async function cadastrarNoFirebase(
     }
 
     if (texto(form.genero)) {
-      perfil.genero = texto(form.genero);
+
+      perfil.genero =
+        texto(form.genero);
     }
 
-    // ================================================
-    // 5. CAMPOS DO PACIENTE
-    // ================================================
+    // =================================================
+    // LOCALIZAÇÃO OPCIONAL
+    // =================================================
 
-    if (tipo === "paciente") {
-      if (texto(form.cidade)) {
-        perfil.cidade =
-          texto(form.cidade);
-      }
+    if (texto(form.cidade)) {
 
-      if (texto(form.uf)) {
-        perfil.uf = texto(
-          form.uf
-        ).toUpperCase();
-      }
+      perfil.cidade =
+        texto(form.cidade);
     }
 
-    // ================================================
-    // 6. CAMPOS DO PSICÓLOGO
-    // ================================================
+    if (texto(form.uf)) {
 
-    if (tipo === "psicologo") {
-      perfil.crp = texto(
-        form.crp
-      );
-
-      // O CRP não é validado
-      // automaticamente neste cadastro.
-      perfil.status = "pendente";
-
-      if (texto(form.areaAtuacao)) {
-        perfil.areaAtuacao =
-          texto(form.areaAtuacao);
-      }
-
-      const endereco = form.endereco;
-
-      perfil.endereco = endereco
-        ? {
-            cep: numeros(
-              endereco.cep
-            ),
-
-            rua: texto(
-              endereco.rua
-            ),
-
-            numero: texto(
-              endereco.numero
-            ),
-
-            complemento: texto(
-              endereco.complemento
-            ),
-
-            bairro: texto(
-              endereco.bairro
-            ),
-
-            cidade: texto(
-              endereco.cidade
-            ),
-
-            uf: texto(
-              endereco.uf
-            ).toUpperCase(),
-          }
-        : null;
+      perfil.uf =
+        texto(form.uf).toUpperCase();
     }
 
-    // ================================================
-    // 7. SALVAR DOCUMENTO NO FIRESTORE
-    // ================================================
+    // =================================================
+    // SALVAR PERFIL PRINCIPAL
+    // =================================================
 
     await setDoc(
       referencia,
       perfil
     );
 
-    // ================================================
-    // 8. ÍNDICE DE BUSCA DOS PACIENTES
-    // ================================================
+    // =================================================
+    // ÍNDICE DE BUSCA DOS PACIENTES
+    // =================================================
 
-    if (tipo === "paciente") {
-      const pacienteBusca = {
-        uid: usuario.uid,
+    const pacienteBusca = {
+      uid: usuario.uid,
 
-        nome: perfil.nome,
+      nome: perfil.nome,
 
-        nomeBusca:
-          normalizarNomeBusca(
-            perfil.nome
-          ),
-      };
+      nomeBusca: normalizarNomeBusca(
+        perfil.nome
+      ),
+    };
+
+    try {
+
+      await setDoc(
+        doc(
+          db,
+          "pacientesBusca",
+          usuario.uid
+        ),
+        pacienteBusca
+      );
+
+    } catch (erroIndice) {
+
+      console.error(
+        "Não foi possível criar o índice do paciente:",
+        erroIndice
+      );
+    }
+
+    // =================================================
+    // ENVIAR E-MAIL DE VERIFICAÇÃO
+    // =================================================
+
+    if (!usuario.emailVerified) {
 
       try {
-        await setDoc(
-          doc(
-            db,
-            "pacientesBusca",
-            usuario.uid
-          ),
-          pacienteBusca
-        );
-      } catch (erroIndice) {
-        console.error(
-          "Erro ao indexar paciente:",
-          erroIndice
-        );
 
-        // O cadastro principal
-        // não é desfeito se o
-        // índice secundário falhar.
+        await sendEmailVerification(usuario);
+
+      } catch (erroEmail) {
+
+        // O cadastro já foi concluído.
+        // O usuário pode solicitar o reenvio no login.
+
+        console.warn(
+          "Conta criada, mas não foi possível enviar " +
+          "o e-mail de verificação:",
+          erroEmail.code
+        );
       }
     }
-  } finally {
-    // Mantém o fluxo atual:
-    // a sessão é encerrada após cadastro.
 
-    if (usuario) {
+    return perfil;
+
+  } finally {
+
+    // Cadastro não inicia sessão privada.
+    // O usuário deverá realizar login.
+
+    if (
+      usuario &&
+      auth.currentUser?.uid === usuario.uid
+    ) {
+
+      limparSessaoElora();
+
       await signOut(auth);
     }
   }
 }
 
 // =====================================================
-// LOGIN NO FIREBASE
+// 3. LOGIN NO FIREBASE
 // =====================================================
 
 export async function entrarNoFirebase(
@@ -282,16 +285,63 @@ export async function entrarNoFirebase(
   senha,
   tipoEsperado
 ) {
-  const resultado =
-    await signInWithEmailAndPassword(
-      auth,
-      texto(email).toLowerCase(),
-      senha
-    );
 
-  const usuario = resultado.user;
+  let usuario = null;
 
   try {
+
+    // =================================================
+    // PERSISTÊNCIA DA AUTENTICAÇÃO
+    // =================================================
+
+    await setPersistence(
+      auth,
+      browserLocalPersistence
+    );
+
+    // =================================================
+    // AUTENTICAR USUÁRIO
+    // =================================================
+
+    const resultado =
+      await signInWithEmailAndPassword(
+        auth,
+        texto(email).toLowerCase(),
+        senha
+      );
+
+    usuario = resultado.user;
+
+    // =================================================
+    // ATUALIZAR INFORMAÇÕES DO FIREBASE
+    // =================================================
+
+    await reload(usuario);
+
+    // =================================================
+    // VERIFICAR CONFIRMAÇÃO DO E-MAIL
+    // =================================================
+
+    if (!usuario.emailVerified) {
+
+      const erro = new Error(
+        "Confirme seu e-mail antes de continuar."
+      );
+
+      erro.code = "elora/email-nao-verificado";
+
+      throw erro;
+    }
+
+    // Atualiza o token de autenticação após
+    // a confirmação do e-mail.
+
+    await usuario.getIdToken(true);
+
+    // =================================================
+    // CONSULTAR PERFIL NO FIRESTORE
+    // =================================================
+
     const referencia = doc(
       db,
       "usuarios",
@@ -299,113 +349,284 @@ export async function entrarNoFirebase(
     );
 
     const documento =
-      await getDocFromServer(
-        referencia
-      );
+      await getDocFromServer(referencia);
 
     if (!documento.exists()) {
-      throw new Error(
+
+      const erro = new Error(
         "Seu perfil ainda não está disponível."
       );
+
+      erro.code = "elora/perfil-nao-encontrado";
+
+      throw erro;
     }
 
     const perfil = documento.data();
+
+    // =================================================
+    // VALIDAR TIPO DE CONTA
+    // =================================================
+
+    if (
+      !["paciente", "psicologo"].includes(
+        perfil.tipo
+      )
+    ) {
+
+      const erro = new Error(
+        "O tipo desta conta é inválido."
+      );
+
+      erro.code = "elora/tipo-invalido";
+
+      throw erro;
+    }
 
     if (
       tipoEsperado &&
       perfil.tipo !== tipoEsperado
     ) {
-      throw new Error(
+
+      const erro = new Error(
         "Este login não corresponde ao seu tipo de conta."
       );
+
+      erro.code = "elora/tipo-incorreto";
+
+      throw erro;
     }
+
+    // =================================================
+    // INICIAR SESSÃO INTERNA DA ELORA
+    // =================================================
+    // ESSENCIAL PARA O ControleSessaoElora.jsx
+    // =================================================
+
+    iniciarSessaoElora(
+      usuario.uid,
+      perfil.tipo
+    );
+
+    // =================================================
+    // LOGIN CONCLUÍDO
+    // =================================================
 
     return {
       usuario,
       perfil,
     };
+
   } catch (erro) {
-    await signOut(auth);
+
+    // Em caso de falha após autenticar,
+    // não mantém uma sessão inválida.
+
+    if (
+      usuario &&
+      auth.currentUser?.uid === usuario.uid
+    ) {
+
+      limparSessaoElora();
+
+      await signOut(auth);
+    }
 
     throw erro;
   }
 }
 
 // =====================================================
-// MENSAGENS DE ERRO DO LOGIN
+// 4. REENVIAR E-MAIL DE VERIFICAÇÃO
+// =====================================================
+
+export async function reenviarVerificacaoNoFirebase(
+  email,
+  senha
+) {
+
+  const credencial =
+    await signInWithEmailAndPassword(
+      auth,
+      texto(email).toLowerCase(),
+      senha
+    );
+
+  const usuario = credencial.user;
+
+  try {
+
+    await reload(usuario);
+
+    if (usuario.emailVerified) {
+
+      return "ja_confirmado";
+    }
+
+    await sendEmailVerification(usuario);
+
+    return "reenviado";
+
+  } finally {
+
+    if (
+      auth.currentUser?.uid === usuario.uid
+    ) {
+
+      limparSessaoElora();
+
+      await signOut(auth);
+    }
+  }
+}
+
+// =====================================================
+// 5. MENSAGENS DE ERRO DO LOGIN
 // =====================================================
 
 export function mensagemErroLogin(erro) {
+
   switch (erro.code) {
+
+    case "elora/email-nao-verificado":
+
+      return (
+        "Confirme seu e-mail antes de continuar. " +
+        "Confira também sua caixa de spam."
+      );
+
+    case "elora/perfil-nao-encontrado":
+
+      return (
+        "Seu cadastro não foi encontrado na Elora."
+      );
+
+    case "elora/tipo-incorreto":
+
+      return (
+        "Este login não corresponde ao seu tipo de conta."
+      );
+
+    case "elora/tipo-invalido":
+
+      return (
+        "Não foi possível identificar seu tipo de conta."
+      );
+
     case "auth/invalid-credential":
     case "auth/wrong-password":
     case "auth/user-not-found":
+
       return "E-mail ou senha incorretos.";
 
+    case "auth/invalid-email":
+
+      return "Informe um e-mail válido.";
+
+    case "auth/user-disabled":
+
+      return "Esta conta está desativada.";
+
+    case "auth/user-token-expired":
+    case "auth/invalid-user-token":
+
+      return (
+        "Sua autenticação expirou. Entre novamente."
+      );
+
+    case "auth/too-many-requests":
+
+      return (
+        "Muitas tentativas de acesso. " +
+        "Aguarde antes de tentar novamente."
+      );
+
     case "auth/network-request-failed":
+    case "unavailable":
+
       return (
         "Sem conexão. Verifique sua internet " +
         "e tente novamente."
       );
 
     case "permission-denied":
+
       return (
-        "O Firestore não permitiu " +
-        "consultar seu perfil."
+        "O Firestore não permitiu consultar seu perfil."
       );
 
     default:
+
       return erro.code
         ? "Não foi possível entrar na conta."
-        : erro.message;
+        : erro.message ||
+          "Não foi possível entrar na conta.";
   }
 }
 
 // =====================================================
-// MENSAGENS DE ERRO DO CADASTRO
+// 6. MENSAGENS DE ERRO DO CADASTRO
 // =====================================================
 
 export function mensagemErroCadastro(erro) {
+
   switch (erro.code) {
+
     case "permission-denied":
+
       return (
         "O Firestore recusou o cadastro. " +
-        "Revise as regras de acesso e os " +
-        "campos permitidos."
+        "Revise as regras de acesso e os campos permitidos."
       );
 
     case "auth/invalid-credential":
     case "auth/wrong-password":
+
       return (
-        "Não foi possível continuar com " +
-        "esse e-mail e senha. Confira os dados."
+        "Não foi possível continuar com esse e-mail " +
+        "e senha. Confira os dados."
       );
 
     case "auth/email-already-in-use":
+
       return (
         "Já existe uma conta com este e-mail. " +
         "Utilize a página de login."
       );
 
+    case "auth/invalid-email":
+
+      return "Informe um e-mail válido.";
+
     case "auth/weak-password":
+
       return "Escolha uma senha mais forte.";
 
     case "auth/operation-not-allowed":
+
       return (
-        "Habilite E-mail/senha no " +
-        "Firebase Authentication."
+        "Habilite E-mail/senha no Firebase Authentication."
+      );
+
+    case "auth/too-many-requests":
+
+      return (
+        "Muitas tentativas. Tente novamente mais tarde."
       );
 
     case "auth/network-request-failed":
     case "unavailable":
+
       return (
         "Falha de conexão. Tente novamente " +
         "com o mesmo e-mail e senha."
       );
 
     default:
+
       return erro.code
         ? "Não foi possível concluir o cadastro."
-        : erro.message;
+        : erro.message ||
+          "Não foi possível concluir o cadastro.";
   }
 }

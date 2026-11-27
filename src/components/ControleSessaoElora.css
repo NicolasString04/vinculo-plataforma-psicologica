@@ -1,0 +1,67 @@
+
+.elora-sessao-verificando {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  color: #594f70;
+  font: 500 16px/1.4 system-ui, sans-serif;
+  background: #faf8ff;
+}
+
+.elora-sessao-fundo {
+  position: fixed;
+  z-index: 99999;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(27, 21, 46, 0.72);
+}
+
+.elora-sessao-dialogo {
+  width: min(100%, 430px);
+  padding: 28px;
+  border-radius: 18px;
+  color: #302b3b;
+  background: white;
+  box-shadow: 0 18px 45px rgba(30, 19, 51, 0.24);
+  font-family: system-ui, sans-serif;
+}
+
+.elora-sessao-dialogo h2 {
+  margin: 0 0 12px;
+  font-size: 21px;
+}
+
+.elora-sessao-dialogo p {
+  line-height: 1.55;
+  margin: 0 0 22px;
+}
+
+.elora-sessao-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+}
+
+.elora-sessao-acoes button {
+  cursor: pointer;
+  border: 1px solid #a99bc6;
+  border-radius: 10px;
+  padding: 10px 14px;
+  color: #56466d;
+  background: white;
+  font: 600 14px system-ui, sans-serif;
+}
+
+.elora-sessao-acoes button:last-child {
+  color: white;
+  background: #765aa2;
+  border-color: #765aa2;
+}
+
+.elora-sessao-acoes button:focus-visible {
+  outline: 3px solid #ad9aca;
+  outline-offset: 2px;
+}

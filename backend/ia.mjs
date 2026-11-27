@@ -1,18 +1,20 @@
 import { normalizar } from "./biblioteca/busca.mjs";
+import { BENJAMIN_CHAPTER_05 } from "./biblioteca/ai/knowledge/benjamin/chapter-05.mjs";
+import { BENJAMIN_INTERVIEW_RULES } from "./biblioteca/ai/prompts/benjamin-rules.mjs";
 
-import {
-  BENJAMIN_CHAPTER_05,
-} from "./biblioteca/ai/knowledge/benjamin/chapter-05.mjs";
+// 1. Configurações
 
-import {
-  BENJAMIN_INTERVIEW_RULES,
-} from "./biblioteca/ai/prompts/benjamin-rules.mjs";
+export const MAX_RESPOSTAS = 5;
 
-// ======================================================
-// 1. CONFIGURAÇÕES
-// ======================================================
-
-const MAX_RESPOSTAS = 5;
+// A abertura pode ter mais de um "?", mas é uma única rodada.
+// Uma fala de acolhimento sem pergunta não consome uma rodada.
+export function perguntasRespondidas(historico) {
+  return historico.filter((item, indice) =>
+    item.papel === "paciente" &&
+    historico[indice - 1]?.papel === "elora" &&
+    historico[indice - 1].texto.includes("?")
+  ).length;
+}
 
 const MENSAGEM_ENCERRAMENTO =
   "Obrigado por compartilhar um pouco da sua experiência. " +
@@ -20,97 +22,89 @@ const MENSAGEM_ENCERRAMENTO =
   "um resumo para apoiar uma futura conversa com um profissional. " +
   "Você pode gerar seu resumo quando quiser.";
 
-// ======================================================
-// 2. CONHECIMENTO METODOLÓGICO DE BENJAMIN
-// ======================================================
+// 2. Referências da entrevista
 
 function montarConhecimentoBenjamin() {
-  const principios = (
-    BENJAMIN_CHAPTER_05.principles ?? []
-  ).map((item) => `
-Princípio: ${item.title}
-Conceito: ${item.concept}
-Orientações: ${(item.rules ?? []).join("; ")}
-Referência: página ${item.sourcePages ?? "não informada"}
-`).join("\n");
+  const capitulo = BENJAMIN_CHAPTER_05;
 
-  return `
-REFERÊNCIA METODOLÓGICA:
-${BENJAMIN_CHAPTER_05.metadata.book}
+  const principios = (capitulo.principles ?? [])
+    .map((item) =>
+      [
+        `Princípio: ${item.title}`,
+        `Conceito: ${item.concept}`,
+        `Orientações: ${(item.rules ?? []).join("; ")}`,
+        `Referência: página ${item.sourcePages ?? "não informada"}`,
+      ].join("\n")
+    )
+    .join("\n\n");
 
-Autor: ${BENJAMIN_CHAPTER_05.metadata.author}
-
-Capítulo: ${BENJAMIN_CHAPTER_05.metadata.chapterTitle}
-
-OBJETIVO:
-${BENJAMIN_CHAPTER_05.purpose}
-
-PRINCÍPIOS:
-${principios}
-
-REGRAS GERAIS:
-${(BENJAMIN_CHAPTER_05.globalRules ?? []).join("\n")}
-`;
+  return [
+    `REFERÊNCIA METODOLÓGICA: ${capitulo.metadata.book}`,
+    `Autor: ${capitulo.metadata.author}`,
+    `Capítulo: ${capitulo.metadata.chapterTitle}`,
+    `Objetivo: ${capitulo.purpose}`,
+    `Princípios:\n${principios}`,
+    `Regras gerais:\n${(capitulo.globalRules ?? []).join("\n")}`,
+  ].join("\n\n");
 }
 
-const CONHECIMENTO_BENJAMIN =
-  montarConhecimentoBenjamin();
+const CONHECIMENTO_BENJAMIN = montarConhecimentoBenjamin();
 
-// ======================================================
-// 3. IDENTIFICAÇÃO DE PERGUNTAS REPETIDAS
-// ======================================================
+// Orientação experimental da Elora, derivada da ficha de leitura.
+// É uma adaptação para testar no projeto, não uma citação dos autores.
+const ORIENTACAO_DE_ESCUTA = `
+Use o sentido que a pessoa atribui ao próprio relato.
+
+Se ela corrigir uma interpretação, abandone a hipótese corrigida
+e acompanhe o esclarecimento mais recente.
+
+Se disser que não sabe se duas coisas têm relação, deixe a relação
+em aberto. Se confirmar uma relação, reconheça que foi ela quem
+a percebeu.
+
+Algo começar depois de um acontecimento não significa que o
+acontecimento foi a causa. Uma hipótese levantada pela Elora não
+é uma afirmação feita pela pessoa.
+`;
+
+// 3. Identificação de perguntas repetidas
 
 const PALAVRAS_COMUNS = new Set([
-  "como", "voce", "sente", "sentindo",
-  "sobre", "isso", "essa", "esse",
-  "seu", "sua", "seus", "suas",
-  "para", "pode", "contar", "mais",
-  "quando", "qual", "quais", "tem",
-  "tido", "com", "uma", "que",
-  "estou", "esta", "estao",
-  "alguma", "algum", "notou",
-  "percebe", "percebido",
-  "ultimamente", "relacao",
-  "dia", "dias", "rotina",
-  "sentimento", "sensacao",
-  "voce", "gostaria", "pouco",
-  "experiencia", "momento", "maneira",
-  "sobre", "acontecendo", "pessoa",
+  "como", "voce", "sente", "sentindo", "sobre", "isso", "essa", "esse",
+  "seu", "sua", "seus", "suas", "para", "pode", "contar", "mais",
+  "quando", "qual", "quais", "tem", "tido", "com", "uma", "que",
+  "estou", "esta", "estao", "alguma", "algum", "notou", "percebe",
+  "percebido", "ultimamente", "relacao", "dia", "dias", "rotina",
+  "sentimento", "sensacao", "gostaria", "pouco", "experiencia",
+  "momento", "maneira", "acontecendo", "pessoa",
 ]);
 
-// Palavras diferentes que representam conceitos próximos.
 const SINONIMOS = new Map([
   ["sozinho", "solidao"],
   ["sozinha", "solidao"],
   ["isolado", "solidao"],
   ["isolada", "solidao"],
   ["isolamento", "solidao"],
-
   ["cansado", "cansaco"],
   ["cansada", "cansaco"],
   ["exausto", "cansaco"],
   ["exausta", "cansaco"],
   ["esgotado", "cansaco"],
   ["esgotada", "cansaco"],
-
   ["dificil", "dificuldade"],
-  ["dificuldade", "dificuldade"],
   ["complicado", "dificuldade"],
   ["complicada", "dificuldade"],
   ["pesado", "dificuldade"],
   ["pesando", "dificuldade"],
-
   ["emprego", "trabalho"],
   ["profissional", "trabalho"],
   ["expediente", "trabalho"],
-
   ["namoro", "relacionamento"],
   ["namorando", "relacionamento"],
   ["parceiro", "relacionamento"],
   ["parceira", "relacionamento"],
   ["companheiro", "relacionamento"],
   ["companheira", "relacionamento"],
-
   ["preocupado", "preocupacao"],
   ["preocupada", "preocupacao"],
   ["ansioso", "ansiedade"],
@@ -118,18 +112,12 @@ const SINONIMOS = new Map([
 ]);
 
 function palavrasRelevantes(texto) {
-  const palavras =
-    normalizar(String(texto ?? ""))
-      .match(/[a-z]{3,}/g) ?? [];
+  const palavras = normalizar(String(texto ?? "")).match(/[a-z]{3,}/g) ?? [];
 
   return new Set(
     palavras
-      .filter((palavra) =>
-        !PALAVRAS_COMUNS.has(palavra)
-      )
-      .map((palavra) =>
-        SINONIMOS.get(palavra) ?? palavra
-      )
+      .filter((palavra) => !PALAVRAS_COMUNS.has(palavra))
+      .map((palavra) => SINONIMOS.get(palavra) ?? palavra)
   );
 }
 
@@ -139,139 +127,76 @@ function semelhanca(a, b) {
 
   if (!pa.size || !pb.size) return 0;
 
-  const comuns = [...pa].filter(
-    (palavra) => pb.has(palavra)
-  ).length;
+  const comuns = [...pa].filter((palavra) => pb.has(palavra)).length;
+  const uniao = new Set([...pa, ...pb]).size;
+  const cobertura = comuns / Math.min(pa.size, pb.size);
 
-  const uniao = new Set([
-    ...pa,
-    ...pb,
-  ]).size;
-
-  const jaccard = comuns / uniao;
-
-  const cobertura =
-    comuns / Math.min(pa.size, pb.size);
-
-  return Math.max(
-    jaccard,
-    cobertura * 0.65
-  );
+  return Math.max(comuns / uniao, cobertura * 0.65);
 }
-
-// Extrai somente a pergunta, sem o texto de acolhimento.
 
 function extrairPergunta(mensagem) {
   const texto = String(mensagem ?? "");
+  const fim = texto.lastIndexOf("?");
 
-  const indice = texto.lastIndexOf("?");
+  if (fim === -1) return null;
 
-  if (indice === -1) return null;
-
-  const antes = texto.slice(0, indice);
-
+  const antes = texto.slice(0, fim);
   const inicio = Math.max(
     antes.lastIndexOf("."),
     antes.lastIndexOf("!"),
     antes.lastIndexOf("\n")
   );
 
-  return texto
-    .slice(inicio + 1, indice + 1)
-    .trim();
+  return texto.slice(inicio + 1, fim + 1).trim();
 }
 
 function perguntasAnteriores(historico) {
   return historico
-    .filter(
-      (item) => item.papel === "elora"
-    )
-    .map(
-      (item) => extrairPergunta(item.texto)
-    )
+    .filter((item) => item.papel === "elora")
+    .map((item) => extrairPergunta(item.texto))
     .filter(Boolean);
 }
 
 function jaFoiPerguntado(pergunta, historico) {
-  const anteriores =
-    perguntasAnteriores(historico);
+  const atual = normalizar(pergunta);
 
-  return anteriores.some((anterior) => {
-    const atualNormalizada =
-      normalizar(pergunta);
-
-    const anteriorNormalizada =
-      normalizar(anterior);
-
-    if (
-      atualNormalizada === anteriorNormalizada
-    ) {
-      return true;
-    }
-
-    return semelhanca(
-      pergunta,
-      anterior
-    ) >= 0.50;
-  });
+  return perguntasAnteriores(historico).some(
+    (anterior) =>
+      atual === normalizar(anterior) || semelhanca(pergunta, anterior) >= 0.5
+  );
 }
 
-// ======================================================
-// 4. ALTERNATIVAS INTELIGENTES
-// ======================================================
-
-// Utilizadas somente quando o Ollama falha,
-// retorna conteúdo inválido ou repete uma pergunta.
+// 4. Respostas de reserva: usadas no modo demo ou quando o modelo falha
 
 const DIMENSOES_RESERVA = [
   {
-    nome: "inicio",
-
-    pergunta:
-      "Você lembra quando começou a perceber essa mudança?",
-
+    pergunta: "Você lembra quando começou a perceber essa mudança?",
     perguntaAnterior:
       /quando comecou|desde quando|ha quanto tempo|lembra quando|inicio da situacao/,
-
     respostaAnterior:
       /ultimamente|recentemente|desde que|ha meses|ha semanas|ha dias|faz tempo|comecou|iniciou|depois que|apos/,
   },
-
   {
-    nome: "impacto",
-
     pergunta:
       "De que maneira essa situação tem aparecido na sua rotina, como no trabalho, nos estudos, no sono ou nas relações?",
-
     perguntaAnterior:
       /impacto|afeta|rotina|dia a dia|trabalho|estudos|sono|relacoes/,
-
     respostaAnterior:
       /trabalho|faculdade|estudo|sono|dorm|rotina|tarefas|relacion|familia|energia|concentr/,
   },
-
   {
-    nome: "frequencia",
-
     pergunta:
       "Isso acontece com frequência ou costuma aparecer em situações específicas?",
-
     perguntaAnterior:
       /frequencia|todos os dias|quantas vezes|momentos especificos|constantemente/,
-
     respostaAnterior:
       /todos os dias|todo dia|sempre|as vezes|de vez em quando|frequentemente|constantemente|com frequencia/,
   },
-
   {
-    nome: "apoio",
-
     pergunta:
       "Quando essa situação fica mais difícil, existe algo ou alguém que costuma ajudar você?",
-
     perguntaAnterior:
       /ajuda|apoio|alguem que|costuma ajudar|pessoa com quem/,
-
     respostaAnterior:
       /apoio|ajuda|converso|falo com|amigo|familia|terapia|psicologo/,
   },
@@ -279,121 +204,75 @@ const DIMENSOES_RESERVA = [
 
 function mensagemDeReserva(historico) {
   const respostas = historico
-    .filter(
-      (item) => item.papel === "paciente"
-    )
+    .filter((item) => item.papel === "paciente")
     .map((item) => item.texto);
 
-  const perguntas = perguntasAnteriores(
-    historico
+  const textoRespostas = normalizar(respostas.join(" "));
+  const textoPerguntas = normalizar(perguntasAnteriores(historico).join(" "));
+
+  const proxima = DIMENSOES_RESERVA.find(
+    (item) =>
+      !item.perguntaAnterior.test(textoPerguntas) &&
+      !item.respostaAnterior.test(textoRespostas) &&
+      !jaFoiPerguntado(item.pergunta, historico)
   );
 
-  const textoRespostas = normalizar(
-    respostas.join(" ")
-  );
+  if (!proxima) {
+    const extras = [
+      "O que você gostaria que o profissional soubesse antes da conversa?",
+      "Há algo do seu relato que você gostaria de esclarecer?",
+      "Que parte dessa experiência você quer destacar?",
+      "O que ainda não apareceu na conversa e importa para você?",
+      "Como você gostaria de usar esse espaço agora?",
+    ];
 
-  const textoPerguntas = normalizar(
-    perguntas.join(" ")
-  );
-
-  const proximaDimensao =
-    DIMENSOES_RESERVA.find((dimensao) => {
-      const jaPerguntou =
-        dimensao.perguntaAnterior.test(
-          textoPerguntas
-        );
-
-      const jaFoiInformado =
-        dimensao.respostaAnterior.test(
-          textoRespostas
-        );
-
-      const repetida = jaFoiPerguntado(
-        dimensao.pergunta,
-        historico
-      );
-
-      return (
-        !jaPerguntou &&
-        !jaFoiInformado &&
-        !repetida
-      );
-    });
-
-  if (proximaDimensao) {
-    return (
-      "Quero compreender um pouco melhor " +
-      "esse aspecto do que você compartilhou. " +
-      proximaDimensao.pergunta
-    );
+    const anteriores = perguntasAnteriores(historico);
+    return extras.find((pergunta) => !anteriores.includes(pergunta))
+      ?? "Você pode complementar seu relato ou gerar o resumo quando quiser.";
   }
 
-  return MENSAGEM_ENCERRAMENTO;
+  return (
+    "Quero compreender um pouco melhor esse aspecto do que você compartilhou. " +
+    proxima.pergunta
+  );
 }
 
-// ======================================================
-// 5. TRATAMENTO DA RESPOSTA DO MODELO
-// ======================================================
+// 5. Leitura da saída do modelo
 
 function limparMensagem(saida) {
   const original = String(saida ?? "")
-    .replace(
-      /<think>[\s\S]*?<\/think>/gi,
-      ""
-    )
+    .replace(/<think>[\s\S]*?<\/think>/gi, "")
     .trim();
 
-  const risco =
-    /\bRISCO\s*:\s*(SIM|POSSIVEL)\b/i.test(
-      original
-    )
-      ? "possivel"
-      : "nao_identificado";
+  const risco = /\bRISCO\s*:\s*(?:SIM|POSS[IÍ]VEL)\b/i.test(original)
+    ? "possivel"
+    : "nao_identificado";
 
-  let mensagem = original
-    .replace(
-      /^\s*RISCO\s*:\s*(?:SIM|NAO|NÃO|POSSIVEL)\s*$/gim,
-      ""
-    )
-    .replace(
-      /\bRISCO\s*:\s*(?:SIM|NAO|NÃO|POSSIVEL)\b/gi,
-      ""
-    )
-    .replace(
-      /^\s*(?:MENSAGEM|PERGUNTA|RESPOSTA)\s*:\s*/i,
-      ""
-    )
-    .replace(
-      /^\s*["'“”•*-]+\s*/,
-      ""
-    )
+  const mensagem = original
+    .replace(/\bRISCO\s*:\s*(?:SIM|N[AÃ]O|POSS[IÍ]VEL)\b/gi, "")
+    .replace(/^\s*(?:MENSAGEM|PERGUNTA|RESPOSTA)\s*:\s*/i, "")
+    .replace(/^\s*["'“”•*-]+\s*/, "")
     .replace(/\s+/g, " ")
     .trim();
 
-  const quantidadePerguntas =
-    (mensagem.match(/\?/g) ?? []).length;
+  const perguntas = (mensagem.match(/\?/g) ?? []).length;
+  const despedida =
+    /\bboa sorte\b|se precisar de (?:mais )?ajuda.{0,70}(?:futuro|só dizer)/iu
+      .test(mensagem);
 
   if (
-    !mensagem ||
+    despedida ||
     mensagem.length < 12 ||
     mensagem.length > 450 ||
-    quantidadePerguntas > 1
+    perguntas > 1
   ) {
-    return {
-      mensagem: null,
-      risco,
-    };
+    return { mensagem: null, risco };
   }
 
-  return {
-    mensagem,
-    risco,
-  };
+  return { mensagem, risco };
 }
 
-// ======================================================
-// 6. COMUNICAÇÃO COM O OLLAMA
-// ======================================================
+// 6. Comunicação com o Ollama
 
 async function conversarComOllama({
   historico,
@@ -403,11 +282,7 @@ async function conversarComOllama({
   respostaRejeitada = "",
 }) {
   const controle = new AbortController();
-
-  const temporizador = setTimeout(
-    () => controle.abort(),
-    65000
-  );
+  const temporizador = setTimeout(() => controle.abort(), 65_000);
 
   try {
     const notas = conhecimentos
@@ -417,198 +292,81 @@ async function conversarComOllama({
       .join("\n")
       .slice(0, 900);
 
-    const anteriores =
-      perguntasAnteriores(historico);
+    const anteriores = perguntasAnteriores(historico);
 
     const instrucoes = `
 # IDENTIDADE
+Você é Elora, assistente virtual experimental de triagem psicológica.
+Converse em português brasileiro. Conduza uma conversa exploratória
+natural, respeitosa e individualizada.
 
-Você é Elora, uma assistente virtual experimental
-de triagem psicológica.
-
-Converse em português brasileiro.
-
-Seu objetivo é conduzir uma conversa exploratória
-natural, respeitosa, individualizada e contextualizada.
-
-# METODOLOGIA DE ENTREVISTA
-
-Utilize os princípios metodológicos de
-A Entrevista de Ajuda, de Alfred Benjamin.
-
+# METODOLOGIA
+Utilize os princípios de A Entrevista de Ajuda, de Alfred Benjamin.
 ${BENJAMIN_INTERVIEW_RULES}
 
 # CONHECIMENTO METODOLÓGICO
-
 ${CONHECIMENTO_BENJAMIN}
 
-# REGRA MAIS IMPORTANTE: ESCUTAR ANTES DE PERGUNTAR
-
-Leia todo o histórico antes de responder.
-
-A pessoa não está preenchendo um formulário.
-
-Você está conduzindo uma conversa.
-
-Não trate cada resposta como uma conversa independente.
-
-Não ignore informações que a pessoa já compartilhou.
-
-Não faça perguntas automáticas apenas para preencher
-uma quantidade de perguntas.
-
-Identifique o que a pessoa realmente quis comunicar.
-
-Considere o contexto emocional e os acontecimentos
-relatados anteriormente.
+# ESCUTAR ANTES DE PERGUNTAR
+Considere o histórico e o relato mais recente. Não faça perguntas
+automáticas para atingir uma quantidade. Não trate cada resposta
+como uma conversa independente.
+${ORIENTACAO_DE_ESCUTA}
 
 # COMO RESPONDER
+Acompanhe o que a pessoa acabou de contar. Deixe despedidas para a tela de conclusão.
+Reconheça o que há de relevante no relato, sem repetir literalmente
+a fala. Se precisar perguntar, faça no máximo uma pergunta aberta,
+sobre algo específico que ainda não foi esclarecido.
+Você também pode responder sem fazer outra pergunta.
 
-Sua resposta deve:
-
-1. Demonstrar que compreendeu o relato mais recente.
-2. Considerar o que já foi compartilhado.
-3. Reconhecer aspectos relevantes sem repetir
-   literalmente a fala da pessoa.
-4. Aprofundar somente algo que ainda não esteja
-   suficientemente esclarecido.
-5. Fazer no máximo uma pergunta aberta.
-
-Você não precisa perguntar em todas as respostas.
-
-Se a pessoa já explicou suficientemente determinado
-aspecto, não volte a perguntar sobre ele.
-
-Se uma reflexão ou um acolhimento forem mais adequados,
-responda naturalmente sem fazer outra pergunta.
-
-# PROIBIÇÃO DE REPETIÇÃO
-
-As perguntas abaixo já foram realizadas:
-
-${JSON.stringify(anteriores)}
-
-Não repita nenhuma delas.
-
-Não reformule uma pergunta anterior apenas
-trocando algumas palavras.
-
-Não pergunte novamente algo que a pessoa
-já explicou espontaneamente.
-
-Não volte ao mesmo assunto sem uma razão relevante.
-
-Evite especialmente repetir perguntas genéricas como:
-
-- O que mais tem pesado nessa experiência?
-- Como isso tem afetado você?
-- Pode me contar mais sobre isso?
-- Como você se sente em relação a isso?
-
-Se precisar aprofundar um assunto, escolha um aspecto
-novo e específico do relato.
+# REPETIÇÃO
+Perguntas que já foram feitas: ${JSON.stringify(anteriores)}
+Não repita uma delas apenas trocando as palavras. Não pergunte o
+que a pessoa já explicou espontaneamente. Evite perguntas genéricas
+como “pode me contar mais sobre isso?” quando o relato já contém
+um ponto específico a explorar.
 
 ${
   respostaRejeitada
-    ? `
-# CORREÇÃO OBRIGATÓRIA
-
-Sua tentativa anterior foi rejeitada porque produziu
-uma resposta repetitiva ou inválida.
-
-Não reproduza a resposta abaixo:
-
-${respostaRejeitada}
-
-Crie uma resposta diferente, considerando todo
-o histórico e escolhendo outro aspecto ainda
-não explorado.
-`
+    ? `A tentativa abaixo foi rejeitada por repetição ou formato inválido.
+Não a reproduza. Considere novamente o esclarecimento mais recente.
+Tentativa rejeitada: ${JSON.stringify(respostaRejeitada)}`
     : ""
 }
 
 # NATURALIDADE
+Use linguagem simples. Não comece todas as respostas com “Entendo”,
+“Compreendo” ou “Obrigado por compartilhar”. Não faça listas e não
+presuma emoções ou acontecimentos que a pessoa não relatou.
 
-Não comece todas as respostas com:
-
-- Entendo.
-- Compreendo.
-- Obrigado por compartilhar.
-- Imagino como deve ser difícil.
-
-Não utilize sempre a mesma estrutura.
-
-Não transforme a conversa em uma entrevista mecânica.
-
-Não faça listas para conversar com a pessoa.
-
-Não use linguagem excessivamente técnica.
-
-Não presuma emoções ou acontecimentos que
-não foram relatados.
-
-# CONHECIMENTOS COMPLEMENTARES
-
+# NOTAS COMPLEMENTARES
 ${notas}
+Use as notas para orientar a escuta, sem inventar informações.
 
-Utilize o conhecimento metodológico para orientar
-sua escuta e a condução da conversa.
-
-Não invente informações que não estejam presentes
-nas referências.
-
-# LIMITES CLÍNICOS
-
-Você não realiza diagnósticos.
-
-Não confirme transtornos.
-
-Não atribua causas psicológicas aos relatos.
-
-Não apresente hipóteses clínicas como fatos.
-
-As referências clínicas são utilizadas como apoio
-ao desenvolvimento da triagem, não como autorização
-para diagnosticar.
+# LIMITES
+Você não realiza diagnósticos nem confirma transtornos. Não atribua
+causas psicológicas e não apresente hipóteses clínicas como fatos.
 
 # SEGURANÇA
+Se houver indicação de ideação suicida, automutilação ou perigo
+imediato, marque RISCO: SIM e priorize o protocolo de segurança.
+Não continue a entrevista comum. Tristeza ou cansaço isolados não
+confirmam risco.
 
-Se houver indicação de ideação suicida,
-automutilação ou perigo imediato:
-
-- Marque RISCO: SIM.
-- Priorize o protocolo de segurança.
-- Não continue a entrevista comum.
-- Não confunda tristeza ou cansaço isolados
-  com confirmação de risco.
-
-# FORMATO OBRIGATÓRIO
-
-Retorne exatamente:
-
+# FORMATO
+Retorne exatamente duas partes:
 MENSAGEM: [resposta natural e breve, com no máximo uma pergunta]
-
 RISCO: SIM ou NAO
 
-Não inclua explicações sobre as instruções.
-Não gere JSON.
+Não explique as instruções. Não gere JSON.
 `;
 
     const mensagens = [
-      {
-        role: "system",
-        content: instrucoes,
-      },
-
+      { role: "system", content: instrucoes },
       ...historico.slice(-12).map((item) => ({
-        role:
-          item.papel === "paciente"
-            ? "user"
-            : "assistant",
-
-        content: String(
-          item.texto ?? ""
-        ).slice(0, 900),
+        role: item.papel === "paciente" ? "user" : "assistant",
+        content: String(item.texto ?? ""),
       })),
     ];
 
@@ -617,16 +375,11 @@ Não gere JSON.
       {
         method: "POST",
         signal: controle.signal,
-
-        headers: {
-          "Content-Type": "application/json",
-        },
-
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           model,
           stream: false,
-          messages,
-
+          messages: mensagens,
           options: {
             temperature: 0.45,
             top_p: 0.85,
@@ -634,30 +387,23 @@ Não gere JSON.
             num_ctx: 4096,
             num_predict: 180,
           },
-
           keep_alive: "10m",
         }),
       }
     );
 
     if (!resposta.ok) {
-      throw new Error(
-        `Ollama retornou HTTP ${resposta.status}`
-      );
+      throw new Error(`Ollama retornou HTTP ${resposta.status}`);
     }
 
     const dados = await resposta.json();
-
     return dados?.message?.content ?? "";
-
   } finally {
     clearTimeout(temporizador);
   }
 }
 
-// ======================================================
-// 7. GERAÇÃO DA RESPOSTA DA ELORA
-// ======================================================
+// 7. Geração da próxima fala da Elora
 
 export async function gerarPergunta({
   historico = [],
@@ -666,12 +412,7 @@ export async function gerarPergunta({
   ollamaUrl,
   demo = false,
 }) {
-  const totalRespostas = historico.filter(
-    (item) => item.papel === "paciente"
-  ).length;
-
-  // A quinta resposta encerra a entrevista.
-  // Não será criada uma sexta pergunta.
+  const totalRespostas = perguntasRespondidas(historico);
 
   if (totalRespostas >= MAX_RESPOSTAS) {
     return {
@@ -681,8 +422,6 @@ export async function gerarPergunta({
     };
   }
 
-  // Modo de demonstração.
-
   if (demo) {
     return {
       mensagem: mensagemDeReserva(historico),
@@ -691,49 +430,44 @@ export async function gerarPergunta({
     };
   }
 
-  // Duas tentativas: a segunda recebe instruções
-  // específicas para corrigir uma resposta repetitiva.
-
   let respostaRejeitada = "";
 
   for (let tentativa = 0; tentativa < 2; tentativa++) {
+    const inicio = Date.now();
+
+    const medir = (situacao) => console.info(
+      `[triagem] tentativa=${tentativa + 1} tempo_ms=${Date.now() - inicio} resultado=${situacao}`
+    );
+
     try {
       const texto = await conversarComOllama({
         historico,
         conhecimentos,
         model,
         ollamaUrl,
-        respostaRejeitada:
-          tentativa === 1
-            ? respostaRejeitada
-            : "",
+        respostaRejeitada,
       });
 
       const resultado = limparMensagem(texto);
 
       if (resultado.risco === "possivel") {
+        medir("risco");
+
         return {
           mensagem:
             resultado.mensagem ??
             "Precisamos priorizar sua segurança neste momento.",
-
           risco: "possivel",
           origem: "ollama",
         };
       }
 
       if (resultado.mensagem) {
-        const pergunta = extrairPergunta(
-          resultado.mensagem
-        );
+        const pergunta = extrairPergunta(resultado.mensagem);
 
-        if (
-          !pergunta ||
-          !jaFoiPerguntado(
-            pergunta,
-            historico
-          )
-        ) {
+        if (!pergunta || !jaFoiPerguntado(pergunta, historico)) {
+          medir("aceita");
+
           return {
             mensagem: resultado.mensagem,
             risco: "nao_identificado",
@@ -742,25 +476,15 @@ export async function gerarPergunta({
         }
       }
 
-      respostaRejeitada =
-        resultado.mensagem ?? texto;
-
-      console.warn(
-        `Elora: tentativa ${tentativa + 1} repetitiva ou inválida.`
-      );
-
+      respostaRejeitada = resultado.mensagem ?? texto;
+      medir(resultado.mensagem ? "pergunta_repetida" : "formato_ou_despedida");
     } catch (erro) {
-      console.warn(
-        "Elora: falha na comunicação com Ollama:",
-        erro?.message
-      );
-
+      medir(erro?.name === "AbortError" ? "timeout" : "falha_ollama");
       break;
     }
   }
 
-  // Última alternativa caso o modelo não consiga
-  // gerar uma resposta adequada.
+  console.info("[triagem] origem=fallback");
 
   return {
     mensagem: mensagemDeReserva(historico),
@@ -769,22 +493,16 @@ export async function gerarPergunta({
   };
 }
 
-// ======================================================
-// 8. GERAÇÃO DO RESUMO
-// ======================================================
+// 8. Registro final: só entram as falas da pessoa.
+// A última fala fica em destaque para preservar correções e ressalvas.
 
-export async function gerarResumo({
-  historico = [],
-}) {
+export async function gerarResumo({ historico = [] }) {
   const relatos = historico
     .filter(
       (item) =>
-        item.papel === "paciente" &&
-        typeof item.texto === "string"
+        item.papel === "paciente" && typeof item.texto === "string"
     )
-    .map((item) =>
-      item.texto.trim().replace(/\s+/g, " ")
-    )
+    .map((item) => item.texto.trim().replace(/\s+/g, " "))
     .filter(Boolean);
 
   if (!relatos.length) {
@@ -796,37 +514,31 @@ export async function gerarResumo({
     };
   }
 
-  const trechos = relatos
-    .map((texto) =>
-      texto.length > 140
-        ? `${texto.slice(0, 137)}...`
-        : texto
-    )
-    .join(" | ");
+  const atual = relatos.at(-1);
+  const anteriores = relatos.slice(0, -1);
 
-  const sintese =
-    `Ao longo de ${relatos.length} resposta(s), a pessoa compartilhou: ` +
-    trechos.slice(0, 1050) +
-    (trechos.length > 1050 ? "..." : "") +
-    ". Esta síntese reproduz informações fornecidas, sem inferir causas ou diagnósticos.";
+  const partes = [`Relato mais recente da pessoa: “${atual}”`];
+
+  if (anteriores.length) {
+    partes.push(
+      "Falas anteriores, em ordem (podem ter sido esclarecidas depois):",
+      ...anteriores.map((fala, indice) => `${indice + 1}. “${fala}”`)
+    );
+  }
 
   return {
-    sintese,
+    sintese: partes.join("\n\n"),
 
-    manifestacoes: relatos.map(
-      (texto, indice) => ({
-        descricao:
-          `Experiência relatada na resposta ${indice + 1}`,
-
-        evidenciasDoRelato: [texto],
-
-        ressalva:
-          "Registro literal do relato, sem interpretação ou confirmação clínica.",
-      })
-    ),
+    manifestacoes: relatos.map((texto, indice) => ({
+      descricao: `Experiência relatada na resposta ${indice + 1}`,
+      evidenciasDoRelato: [texto],
+      ressalva:
+        "Registro literal do relato, sem interpretação ou confirmação clínica.",
+    })),
 
     contexto:
-      "As observações foram extraídas exclusivamente da conversa fictícia. Não foi verificada relação de causa e efeito entre as experiências relatadas.",
+      "As observações foram extraídas exclusivamente da conversa fictícia. " +
+      "Não foi verificada relação de causa e efeito entre as experiências relatadas.",
 
     lacunas: [
       "Duração e frequência das experiências, quando não esclarecidas na conversa.",
