@@ -1,6 +1,6 @@
 /**
  * ELORA — SALA DE ATENDIMENTO
- * BETA 0.1
+ * BETA 0.2.1
  */
 
 import {
@@ -196,6 +196,36 @@ function pararTracks(stream) {
   });
 }
 
+function criarStreamEnvio(
+  stream,
+  micAtivo,
+  cameraAtiva
+) {
+  if (!stream) {
+    return null;
+  }
+
+  const faixas = [];
+
+  if (micAtivo) {
+    faixas.push(
+      ...stream.getAudioTracks().filter(
+        (track) => track.readyState === "live"
+      )
+    );
+  }
+
+  if (cameraAtiva) {
+    faixas.push(
+      ...stream.getVideoTracks().filter(
+        (track) => track.readyState === "live"
+      )
+    );
+  }
+
+  return new MediaStream(faixas);
+}
+
 function tamanhoAnotacoes({ rascunho, observacoes }) {
   const partes = [];
 
@@ -230,12 +260,13 @@ export function SalaAtendimento({
   mensagensExternas = null,
   onEnviarMensagem = null,
   onSalvarNotas = null,
-  onReconectar = null,
   onMidiaLocal = null,
   onEncerrarConexao = null,
   onFinalizarAtendimento = null,
   statusAtendimento = null,
   estadoConexao = "aguardando",
+  midiaRemota = null,
+  onDiagnostico = null,
   midiaPermitida = true,
   mensagemAcesso = "",
   notasIniciais = null,
@@ -270,7 +301,9 @@ export function SalaAtendimento({
   const videoRemotoRef = useRef(null);
   const janelaRef = useRef(null);
   const midiaRef = useRef(null);
+  const capturaPendenteRef = useRef(null);
   const chatFimRef = useRef(null);
+  const cameraModoRef = useRef("user");
 
   const montadoRef = useRef(true);
   const geracaoMidiaRef = useRef(0);
@@ -313,9 +346,15 @@ export function SalaAtendimento({
 
   const [midiaPronta, setMidiaPronta] = useState(false);
   const [preparando, setPreparando] = useState(false);
-  const [micAtivo, setMicAtivo] = useState(true);
-  const [cameraAtiva, setCameraAtiva] = useState(true);
+  const [micAtivo, setMicAtivo] = useState(false);
+  const [cameraAtiva, setCameraAtiva] = useState(false);
+  const [versaoMidia, setVersaoMidia] = useState(0);
+  const [painelMobile, setPainelMobile] = useState(false);
+  const [diagnostico, setDiagnostico] = useState(null);
+  const [erroPrevia, setErroPrevia] = useState("");
+  const [cameraModo, setCameraModo] = useState("user");
   const [erroMidia, setErroMidia] = useState("");
+  const [erroReproducaoRemota, setErroReproducaoRemota] = useState("");
 
   const [ampliada, setAmpliada] = useState(false);
   const [telaCheia, setTelaCheia] = useState(false);
@@ -410,9 +449,24 @@ export function SalaAtendimento({
   const conectada = Boolean(
     midiaPermitida &&
     !salaEncerrada &&
-    estadoConexao === "conectado" &&
-    streamRemoto?.getTracks?.().some(
-      (track) => track.readyState === "live"
+    estadoConexao === "conectado"
+  );
+
+  const videoRemotoAtivo = Boolean(
+    conectada && midiaRemota?.video !== false &&
+    streamRemoto?.getVideoTracks?.().some(
+      (track) =>
+        track.readyState === "live" &&
+        !track.muted
+    )
+  );
+
+  const audioRemotoAtivo = Boolean(
+    conectada && midiaRemota?.audio !== false &&
+    streamRemoto?.getAudioTracks?.().some(
+      (track) =>
+        track.readyState === "live" &&
+        !track.muted
     )
   );
 
@@ -435,6 +489,8 @@ export function SalaAtendimento({
       geracaoMidiaRef.current += 1;
 
       pararTracks(midiaRef.current);
+      pararTracks(capturaPendenteRef.current);
+      capturaPendenteRef.current = null;
 
       midiaRef.current = null;
     };
@@ -469,6 +525,8 @@ export function SalaAtendimento({
     geracaoMidiaRef.current += 1;
 
     pararTracks(midiaRef.current);
+    pararTracks(capturaPendenteRef.current);
+    capturaPendenteRef.current = null;
 
     midiaRef.current = null;
 
@@ -478,6 +536,10 @@ export function SalaAtendimento({
 
     if (montadoRef.current) {
       setMidiaPronta(false);
+      setMicAtivo(false);
+      setCameraAtiva(false);
+      setErroPrevia("");
+      setVersaoMidia(v => v + 1);
     }
   }, []);
 
@@ -668,194 +730,162 @@ export function SalaAtendimento({
   ]);
 
   // ===================================================
-  // ATIVAR CÂMERA E MICROFONE
-  //
-  // A opção reconectar é encaminhada
-  // ao controlador da sala.
+  // CAPTURA INDEPENDENTE DE CÂMERA E MICROFONE
   // ===================================================
 
-  const prepararMidia = useCallback(
-    async ({ reconectar = false } = {}) => {
-      if (
-        preparandoRef.current ||
-        encerradaRef.current ||
-        finalizandoRef.current ||
-        saindoRef.current ||
-        !acessoMidiaRef.current ||
-        !montadoRef.current
-      ) {
-        return false;
+  function podeAlterarMidia(g) {
+    return montadoRef.current && geracaoMidiaRef.current === g &&
+      acessoMidiaRef.current && !encerradaRef.current &&
+      !finalizandoRef.current && !saindoRef.current;
+  }
+
+  function atualizarDispositivos(stream) {
+    const ativos = stream?.getTracks().filter(t => t.readyState === "live") || [];
+    midiaRef.current = ativos.length ? new MediaStream(ativos) : null;
+    setMicAtivo(ativos.some(t => t.kind === "audio"));
+    setCameraAtiva(ativos.some(t => t.kind === "video"));
+    setMidiaPronta(ativos.length > 0);
+    setVersaoMidia(v => v + 1);
+  }
+
+  function erroDispositivo(falha, tipo) {
+    const nome = tipo === "video" ? "câmera" : "microfone";
+    if (["NotAllowedError", "PermissionDeniedError", "SecurityError"].includes(falha?.name))
+      return `Libere o acesso ao ${nome === "câmera" ? "dispositivo de câmera" : nome} nas permissões do navegador.`;
+    if (["NotReadableError", "TrackStartError"].includes(falha?.name) || /device in use/i.test(falha?.message || ""))
+      return `Não foi possível acessar o dispositivo (${nome}). Feche outros aplicativos que possam estar utilizando-o e tente novamente.`;
+    if (["NotFoundError", "DevicesNotFoundError", "OverconstrainedError"].includes(falha?.name))
+      return `Nenhum dispositivo compatível encontrado para ${nome}.`;
+    return falha?.message || `Não foi possível ativar ${nome}.`;
+  }
+
+  function observarFimTrack(track) {
+    track.addEventListener("ended", () => {
+      if (!montadoRef.current || !acessoMidiaRef.current || !midiaRef.current?.getTracks().includes(track)) return;
+      const restantes = new MediaStream(midiaRef.current.getTracks().filter(t => t !== track && t.readyState === "live"));
+      atualizarDispositivos(restantes);
+      if (track.kind === "video") setErroPrevia("");
+      setErroMidia(track.kind === "video" ? "A câmera foi desconectada." : "O microfone foi desconectado.");
+      void Promise.resolve().then(() => onMidiaLocal?.(restantes)).catch(f => {
+        if (montadoRef.current) setErroMidia(f?.message || "Falha ao atualizar a mídia.");
+      });
+    }, { once: true });
+  }
+
+  async function alterarDispositivo(tipo, modo = null) {
+    if (midiaBloqueada || preparandoRef.current || !acessoMidiaRef.current || !montadoRef.current) return;
+    preparandoRef.current = true;
+    setPreparando(true);
+    setErroMidia("");
+    if (tipo === "video") setErroPrevia("");
+    const g = ++geracaoMidiaRef.current;
+    let nova = null;
+    try {
+      const anteriores = midiaRef.current?.getTracks().filter(t => t.readyState === "live") || [];
+      const atual = anteriores.find(t => t.kind === tipo);
+      const restantes = anteriores.filter(t => t.kind !== tipo);
+      if (atual) {
+        // Desligar libera fisicamente o dispositivo, inclusive no celular.
+        atual.stop();
+        const semDispositivo = new MediaStream(restantes);
+        atualizarDispositivos(semDispositivo);
+        await onMidiaLocal?.(semDispositivo);
+        if (!modo || !podeAlterarMidia(g)) return;
       }
-
-      if (!navigator.mediaDevices?.getUserMedia) {
-        setErroMidia(
-          "Câmera e microfone exigem HTTPS ou localhost."
-        );
-
-        return false;
+      if (!podeAlterarMidia(g)) return;
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error("Câmera e microfone exigem HTTPS ou localhost.");
+      const mobile = window.matchMedia("(max-width: 760px)").matches;
+      const desejado = modo || cameraModoRef.current;
+      nova = await navigator.mediaDevices.getUserMedia({
+        audio: tipo === "audio" ? { echoCancellation: true, noiseSuppression: true, autoGainControl: true } : false,
+        video: tipo === "video" ? {
+          facingMode: modo ? { exact: desejado } : { ideal: desejado },
+          width: { ideal: mobile ? 640 : 1280 },
+          height: { ideal: mobile ? 480 : 720 },
+          frameRate: { ideal: 24, max: 30 },
+        } : false,
+      });
+      if (!podeAlterarMidia(g)) { pararTracks(nova); return; }
+      capturaPendenteRef.current = nova;
+      const track = nova.getTracks().find(t => t.kind === tipo && t.readyState === "live");
+      if (!track) throw new Error("O dispositivo não disponibilizou a faixa solicitada.");
+      // Reconsultar as faixas, pois um dispositivo pode ter sido removido.
+      const combinado = new MediaStream([
+        ...(midiaRef.current?.getTracks() || []).filter(t => t.kind !== tipo && t.readyState === "live"), track,
+      ]);
+      await onMidiaLocal?.(combinado);
+      if (!podeAlterarMidia(g)) { pararTracks(nova); return; }
+      atualizarDispositivos(combinado);
+      capturaPendenteRef.current = null;
+      observarFimTrack(track);
+      if (tipo === "video") {
+        const facing = track.getSettings?.().facingMode || desejado;
+        cameraModoRef.current = facing;
+        setCameraModo(facing);
       }
-
-      preparandoRef.current = true;
-
-      setPreparando(true);
-
-      setErroMidia("");
-
-      pararDispositivos();
-
-      const geracao =
-        ++geracaoMidiaRef.current;
-
-      let nova = null;
-
-      function podeContinuar() {
-        return (
-          montadoRef.current &&
-          geracaoMidiaRef.current === geracao &&
-          acessoMidiaRef.current &&
-          !encerradaRef.current &&
-          !finalizandoRef.current &&
-          !saindoRef.current
-        );
+    } catch (falha) {
+      pararTracks(nova);
+      if (podeAlterarMidia(g)) {
+        setErroMidia(erroDispositivo(falha, tipo));
+        // Caso a troca de câmera falhe, o microfone permanece independente.
+        const restante = new MediaStream(midiaRef.current?.getTracks().filter(t => t.readyState === "live") || []);
+        try { await onMidiaLocal?.(restante); } catch { /* erro original preservado */ }
       }
-
-      try {
-        nova = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            echoCancellation: true,
-
-            noiseSuppression: true,
-          },
-
-          video: {
-            facingMode: "user",
-
-            width: { ideal: 1280 },
-
-            height: { ideal: 720 },
-          },
-        });
-
-        if (!podeContinuar()) {
-          pararTracks(nova);
-
-          return false;
-        }
-
-        midiaRef.current = nova;
-
-        nova.getAudioTracks().forEach((track) => {
-          track.enabled = micAtivo;
-        });
-
-        nova.getVideoTracks().forEach((track) => {
-          track.enabled = cameraAtiva;
-        });
-
-        if (videoLocalRef.current) {
-          videoLocalRef.current.srcObject = nova;
-        }
-
-        setMidiaPronta(true);
-
-        await onMidiaLocal?.(
-          nova,
-          { reconectar }
-        );
-
-        if (!podeContinuar()) {
-          pararTracks(nova);
-
-          if (midiaRef.current === nova) {
-            pararDispositivos();
-          }
-
-          return false;
-        }
-
-        return true;
-
-      } catch (falha) {
-        pararTracks(nova);
-
-        if (midiaRef.current === nova) {
-          pararDispositivos();
-        }
-
-        if (montadoRef.current) {
-          const permissaoNegada = [
-            "NotAllowedError",
-            "PermissionDeniedError",
-          ].includes(falha?.name);
-
-          setErroMidia(
-            permissaoNegada
-
-              ? "Libere câmera e microfone nas permissões do navegador."
-
-              : "Não foi possível iniciar os dispositivos ou a conexão."
-          );
-        }
-
-        return false;
-
-      } finally {
-        preparandoRef.current = false;
-
-        if (montadoRef.current) {
-          setPreparando(false);
-        }
-      }
-    },
-    [
-      micAtivo,
-      cameraAtiva,
-      onMidiaLocal,
-      pararDispositivos,
-    ]
-  );
-
-  // ===================================================
-  // EXIBIR VÍDEOS
-  // ===================================================
-
-  useEffect(() => {
-    if (
-      videoLocalRef.current &&
-      midiaRef.current &&
-      midiaPermitida &&
-      !salaEncerrada
-    ) {
-      videoLocalRef.current.srcObject =
-        midiaRef.current;
+    } finally {
+      if (capturaPendenteRef.current === nova) capturaPendenteRef.current = null;
+      preparandoRef.current = false;
+      if (montadoRef.current) setPreparando(false);
     }
-  }, [
-    midiaPronta,
-    ampliada,
-    midiaPermitida,
-    salaEncerrada,
-  ]);
+  }
 
+  // A prévia tem somente um ponto de reprodução.
+  useEffect(() => {
+    const video = videoLocalRef.current;
+    if (!video) return;
+    const track = midiaRef.current?.getVideoTracks().find(t => t.readyState === "live");
+    let ativo = true;
+    if (!track || !midiaPermitida || salaEncerrada) {
+      video.srcObject = null;
+      setErroPrevia("");
+      return;
+    }
+    if (video.srcObject?.getVideoTracks?.()[0] !== track) video.srcObject = new MediaStream([track]);
+    const stream = video.srcObject;
+    const sucesso = () => { if (ativo && video.srcObject === stream) setErroPrevia(""); };
+    video.addEventListener("playing", sucesso);
+    video.play().then(sucesso).catch(falha => {
+      if (ativo && video.srcObject === stream && falha?.name !== "AbortError" && video.paused)
+        setErroPrevia("Não foi possível reproduzir a prévia da câmera.");
+    });
+    return () => { ativo = false; video.removeEventListener("playing", sucesso); };
+  }, [versaoMidia, midiaPermitida, salaEncerrada]);
+
+  // O stream recebido pode ganhar novas referências sem mudar suas faixas.
+  // Não reinicializar a reprodução quando o conjunto de tracks é o mesmo.
   useEffect(() => {
     const video = videoRemotoRef.current;
-
     if (!video) return;
-
-    video.srcObject =
-      conectada ? streamRemoto : null;
-
-    if (conectada) {
-      video.play().catch(() => {});
-    }
-
-    return () => {
+    let ativo = true;
+    if (!midiaPermitida || salaEncerrada || !streamRemoto) {
       video.srcObject = null;
-    };
-  }, [
-    streamRemoto,
-    ampliada,
-    conectada,
-  ]);
+      setErroReproducaoRemota("");
+      return;
+    }
+    const faixas = streamRemoto.getTracks();
+    const anteriores = video.srcObject?.getTracks?.() || [];
+    if (faixas.length !== anteriores.length || faixas.some(t => !anteriores.includes(t))) {
+      video.srcObject = streamRemoto;
+    }
+    const fonte = video.srcObject;
+    if (fonte && video.paused) {
+      video.play().then(() => { if (ativo) setErroReproducaoRemota(""); }).catch(falha => {
+        if (!ativo || video.srcObject !== fonte || falha?.name === "AbortError") return;
+        setErroReproducaoRemota(falha?.name === "NotAllowedError"
+          ? "Toque para liberar áudio e vídeo." : "Não foi possível reproduzir a mídia recebida.");
+      });
+    }
+    return () => { ativo = false; };
+  }, [streamRemoto, midiaPermitida, salaEncerrada]);
 
   useEffect(() => {
     function atualizar() {
@@ -887,7 +917,8 @@ export function SalaAtendimento({
         await document.exitFullscreen();
 
       } else {
-        await janelaRef.current?.requestFullscreen?.();
+        if (janelaRef.current?.requestFullscreen) await janelaRef.current.requestFullscreen();
+        else setAmpliada(v => !v);
       }
 
     } catch {
@@ -936,48 +967,34 @@ export function SalaAtendimento({
   // CONTROLES DE MÍDIA
   // ===================================================
 
-  function alternarMicrofone() {
-    if (
-      midiaBloqueada ||
-      preparando
-    ) {
-      return;
-    }
-
-    const proximo = !micAtivo;
-
-    midiaRef.current?.getAudioTracks().forEach((track) => {
-      track.enabled = proximo;
-    });
-
-    setMicAtivo(proximo);
+  function alternarMicrofone() { return alterarDispositivo("audio"); }
+  function alternarCamera() { return alterarDispositivo("video"); }
+  function alternarCameraDispositivo() {
+    if (!cameraAtiva) return;
+    return alterarDispositivo("video", cameraModoRef.current === "user" ? "environment" : "user");
   }
 
-  function alternarCamera() {
-    if (
-      midiaBloqueada ||
-      preparando
-    ) {
-      return;
+  async function tentarReproduzirRemoto() {
+    const video = videoRemotoRef.current;
+
+    if (!video) return;
+
+    try {
+      await video.play();
+      setErroReproducaoRemota("");
+    } catch {
+      setErroReproducaoRemota(
+        "O navegador ainda não permitiu reproduzir o áudio e o vídeo."
+      );
     }
-
-    const proximo = !cameraAtiva;
-
-    midiaRef.current?.getVideoTracks().forEach((track) => {
-      track.enabled = proximo;
-    });
-
-    setCameraAtiva(proximo);
   }
 
   // ===================================================
   // RECONECTAR VIDEOCHAMADA
   //
-  // ATUALIZADO:
-  // Paciente e psicólogo podem reconectar.
-  //
-  // Reutiliza dispositivos ativos e preserva
-  // as preferências de câmera e microfone.
+  // A reconexão não exige câmera ou microfone ativos.
+  // Se houver mídia local, as faixas habilitadas são
+  // reaproveitadas; caso contrário, reconecta sem mídia.
   // ===================================================
 
   async function reconectar() {
@@ -992,69 +1009,30 @@ export function SalaAtendimento({
       return;
     }
 
-    const stream = midiaRef.current;
-
-    const tracks =
-      stream?.getTracks() || [];
-
-    const reutilizar =
-      tracks.length > 0 &&
-      tracks.every(
-        track => track.readyState === "live"
-      );
-
-    if (!reutilizar) {
-      pararMidia();
-
-      const pronta = await prepararMidia({
-        reconectar: true,
-      });
-
-      if (
-        pronta &&
-        acessoMidiaRef.current
-      ) {
-        try {
-          await onReconectar?.();
-
-        } catch {
-          setErroMidia(
-            "Não foi possível reconectar."
-          );
-        }
-      }
-
-      return;
-    }
-
-    // Manter as faixas locais.
-    // Apenas o peer WebRTC é recriado.
-
     preparandoRef.current = true;
-
     setPreparando(true);
-
     setErroMidia("");
 
     try {
-      await onMidiaLocal?.(
-        stream,
+      const streamEnvio = criarStreamEnvio(
+        midiaRef.current,
+        micAtivo,
+        cameraAtiva
+      );
 
+      await onMidiaLocal?.(
+        streamEnvio,
         {
           reconectar: true,
         }
       );
 
-      if (
-        montadoRef.current &&
-        acessoMidiaRef.current
-      ) {
-        await onReconectar?.();
-      }
+      setErroMidia("");
 
-    } catch {
+    } catch (falha) {
       if (montadoRef.current) {
         setErroMidia(
+          falha?.message ||
           "Não foi possível reconectar."
         );
       }
@@ -1604,7 +1582,9 @@ export function SalaAtendimento({
 
             ? "Conectado"
 
-            : "Aguardando conexão";
+            : estadoConexao === "desconectado" || estadoConexao === "erro"
+              ? "Desconectado"
+              : estadoConexao === "conectando" ? "Conectando" : "Aguardando conexão";
 
   // ===================================================
   // INTERFACE
@@ -1714,17 +1694,20 @@ export function SalaAtendimento({
 
             <div className="sa-tela-video">
 
-              {conectada ? (
-
+              {midiaPermitida && !salaEncerrada && (
                 <video
                   ref={videoRemotoRef}
                   autoPlay
                   playsInline
                   className="sa-remoto"
+                  style={{
+                    opacity: videoRemotoAtivo ? 1 : 0,
+                  }}
+                  aria-label={`Vídeo de ${nomeRemoto || "outro participante"}`}
                 />
+              )}
 
-              ) : (
-
+              {(!conectada || !videoRemotoAtivo) && (
                 <div className="sa-sem-video">
 
                   <span className="sa-icone-pessoa">
@@ -1776,7 +1759,15 @@ export function SalaAtendimento({
                         ? mensagemAcesso ||
                           "A videochamada está indisponível."
 
-                        : "Aguardando a conexão de vídeo entre os participantes."}
+                        : conectada && audioRemotoAtivo
+                          ? "O participante está conectado. A câmera dele está desligada."
+                          : conectada
+                            ? "Conexão estabelecida. Aguardando o participante ativar a câmera."
+                            : estadoConexao === "conectando"
+                              ? "Estabelecendo conexão segura entre os participantes..."
+                              : estadoConexao === "desconectado" || estadoConexao === "erro"
+                                ? "Conexão interrompida. Use Reconectar."
+                                : "Aguardando o outro participante entrar na sala."}
                   </p>
 
                   {finalizado && (
@@ -1798,10 +1789,8 @@ export function SalaAtendimento({
                     !salaEncerrada && (
                       <small>
                         {midiaPronta
-
-                          ? "Aguardando a conexão. Se ambos estiverem na sala, a renegociação será automática."
-
-                          : "Ative câmera e microfone nos dois perfis para iniciar a conexão."}
+                          ? "Sua mídia está preparada. A chamada funciona mesmo que o outro participante ainda esteja com a câmera desligada."
+                          : "A chamada já está sendo conectada. Ative sua câmera e seu microfone quando quiser."}
                       </small>
                     )}
 
@@ -1863,10 +1852,26 @@ export function SalaAtendimento({
                 </div>
               )}
 
+              {erroReproducaoRemota && conectada && (
+                <button
+                  type="button"
+                  className="sa-ativar-reproducao"
+                  onClick={tentarReproduzirRemoto}
+                >
+                  Ativar áudio e vídeo
+                </button>
+              )}
+
               {midiaPermitida &&
                 !salaEncerrada && (
 
-                  <div className="sa-video-local">
+                  <div
+                    className={`sa-video-local ${
+                      cameraModo === "environment"
+                        ? "sa-camera-traseira"
+                        : ""
+                    }`}
+                  >
 
                     <video
                       ref={videoLocalRef}
@@ -1889,11 +1894,7 @@ export function SalaAtendimento({
                         <Icon name="videoOff" />
 
                         <span>
-                          {!midiaPronta
-
-                            ? "Câmera não iniciada"
-
-                            : "Câmera desligada"}
+                          Câmera desligada
                         </span>
 
                       </div>
@@ -1919,26 +1920,6 @@ export function SalaAtendimento({
 
                     <>
 
-                      {!midiaPronta && (
-                        <button
-                          type="button"
-                          className="sa-controle sa-ativar"
-                          disabled={
-                            preparando ||
-                            midiaBloqueada
-                          }
-                          onClick={prepararMidia}
-                        >
-                          <Icon name="video" />
-
-                          {preparando
-
-                            ? "Preparando dispositivos..."
-
-                            : "Ativar câmera e microfone"}
-                        </button>
-                      )}
-
                       <button
                         type="button"
                         className={`sa-controle ${
@@ -1947,7 +1928,6 @@ export function SalaAtendimento({
                             : ""
                         }`}
                         disabled={
-                          !midiaPronta ||
                           midiaBloqueada ||
                           preparando
                         }
@@ -1976,7 +1956,6 @@ export function SalaAtendimento({
                             : ""
                         }`}
                         disabled={
-                          !midiaPronta ||
                           midiaBloqueada ||
                           preparando
                         }
@@ -1996,6 +1975,28 @@ export function SalaAtendimento({
 
                           : "Ativar câmera"}
                       </button>
+
+                      {cameraAtiva && (
+                        <button
+                          type="button"
+                          className="sa-controle"
+                          disabled={
+                            midiaBloqueada ||
+                            preparando
+                          }
+                          onClick={alternarCameraDispositivo}
+                          title={
+                            cameraModo === "user"
+                              ? "Alternar para câmera traseira"
+                              : "Alternar para câmera frontal"
+                          }
+                        >
+                          <Icon name="refresh" />
+                          {cameraModo === "user"
+                            ? "Câmera traseira"
+                            : "Câmera frontal"}
+                        </button>
+                      )}
 
                       <button
                         type="button"
@@ -2144,6 +2145,8 @@ export function SalaAtendimento({
 
             </div>
 
+            {erroPrevia && <p className="sa-erro" role="alert">{erroPrevia}</p>}
+
             {erroMidia && (
               <p
                 className="sa-erro"
@@ -2152,6 +2155,7 @@ export function SalaAtendimento({
                 {erroMidia}
               </p>
             )}
+
 
             {erroFinalizacao && (
               <p
@@ -2166,7 +2170,11 @@ export function SalaAtendimento({
 
           {/* PAINEL LATERAL */}
 
-          <div className="sa-lateral">
+          <button type="button" className="sa-toggle-painel" aria-expanded={painelMobile}
+            onClick={() => setPainelMobile(v => !v)}>
+            {painelMobile ? "Recolher painéis" : profissional ? "Chat e anotações" : "Abrir chat"}
+          </button>
+          <div className={`sa-lateral ${painelMobile || salaEncerrada || !midiaPermitida ? "sa-painel-aberto" : ""}`}>
 
             {ampliada && (
 

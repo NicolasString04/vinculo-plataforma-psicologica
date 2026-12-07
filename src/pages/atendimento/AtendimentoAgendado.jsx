@@ -1,6 +1,6 @@
 /**
  * ELORA — CONTROLADOR DA SALA DE ATENDIMENTO
- * BETA 0.1
+ * BETA 0.2.1
  */
 
 import {
@@ -142,6 +142,8 @@ function AtendimentoConteudo({ id }) {
   const [streamRemoto, setStreamRemoto] =
     useState(null);
 
+  const [midiaRemota, setMidiaRemota] = useState(null);
+
   const [estadoConexao, setEstadoConexao] =
     useState("aguardando");
 
@@ -206,6 +208,7 @@ function AtendimentoConteudo({ id }) {
         montadoRef.current
       ) {
         setStreamRemoto(null);
+        setMidiaRemota(null);
         setEstadoConexao("desconectado");
       }
     },
@@ -510,7 +513,7 @@ function AtendimentoConteudo({ id }) {
     !erro &&
 
     statusAtual === "confirmado" &&
-
+    agendamento.modalidade === "online" &&
     janela.liberado
   );
 
@@ -726,8 +729,8 @@ function AtendimentoConteudo({ id }) {
   // ===================================================
 
   const conectarMidia = useCallback(
-    (
-      stream,
+    async (
+      stream = null,
       { reconectar = false } = {}
     ) => {
       const janelaAtual =
@@ -737,14 +740,11 @@ function AtendimentoConteudo({ id }) {
         );
 
       if (
-        !stream ||
-
+        (stream !== null &&
+          typeof stream?.getTracks !== "function") ||
         !podeEntrar ||
-
         !janelaAtual.liberado ||
-
         finalizandoRef.current ||
-
         auth.currentUser?.uid !== conta?.uid
       ) {
         throw new Error(
@@ -752,6 +752,31 @@ function AtendimentoConteudo({ id }) {
         );
       }
 
+      // A conexão já existe: atualizar somente as faixas.
+      // Isso permite ligar/desligar câmera e microfone sem
+      // reiniciar a negociação SDP/ICE.
+      const existente = conexaoRef.current;
+
+      if (
+        !reconectar &&
+        existente &&
+        !existente.estaEncerrada()
+      ) {
+        try {
+          await existente.definirMidiaLocal(stream);
+        } catch (falha) {
+          setErroConexao(
+            falha?.message || "Não foi possível atualizar a mídia local."
+          );
+          throw falha;
+        }
+
+        return true;
+      }
+
+      // Uma reconexão explícita cria um novo PeerConnection.
+      // A mídia local pode ser null: a chamada não depende
+      // da ativação da câmera ou do microfone.
       encerrarConexao();
 
       setErroConexao("");
@@ -763,27 +788,26 @@ function AtendimentoConteudo({ id }) {
       function conexaoAtual() {
         return (
           montadoRef.current &&
-
           geracaoConexaoRef.current === geracao &&
-
           auth.currentUser?.uid === conta?.uid
         );
       }
 
       try {
-        conexaoRef.current = iniciarConexaoSala({
+        const controlador = iniciarConexaoSala({
           agendamentoId: id,
-
           perfil,
-
           streamLocal: stream,
-
           reconectar,
 
           aoRemoto: (novoStream) => {
             if (conexaoAtual()) {
               setStreamRemoto(novoStream);
             }
+          },
+
+          aoMidiaRemota: (estado) => {
+            if (conexaoAtual()) setMidiaRemota(estado);
           },
 
           aoEstado: (estado) => {
@@ -806,7 +830,6 @@ function AtendimentoConteudo({ id }) {
             if (conexaoAtual()) {
               setErroConexao(
                 falha?.message ||
-
                 String(
                   falha || "Falha na conexão."
                 )
@@ -814,6 +837,10 @@ function AtendimentoConteudo({ id }) {
             }
           },
         });
+
+        conexaoRef.current = controlador;
+
+        return true;
 
       } catch (falha) {
         encerrarConexao();
@@ -835,6 +862,42 @@ function AtendimentoConteudo({ id }) {
       encerrarConexao,
     ]
   );
+
+  // ===================================================
+  // INICIAR WEBRTC AO ENTRAR NA SALA
+  //
+  // A negociação SDP/ICE começa assim que o participante
+  // autorizado entra na sala. Câmera e microfone são
+  // opcionais e podem ser ativados posteriormente.
+  // ===================================================
+
+  useEffect(() => {
+    if (!podeEntrar || !editorPronto) {
+      return;
+    }
+
+    const existente = conexaoRef.current;
+
+    if (
+      existente &&
+      !existente.estaEncerrada()
+    ) {
+      return;
+    }
+
+    void conectarMidia(null).catch((falha) => {
+      if (montadoRef.current) {
+        setErroConexao(
+          falha?.message ||
+          "Não foi possível iniciar a conexão da sala."
+        );
+      }
+    });
+  }, [
+    podeEntrar,
+    editorPronto,
+    conectarMidia,
+  ]);
 
   // ===================================================
   // ENVIAR MENSAGEM
@@ -1248,6 +1311,8 @@ function AtendimentoConteudo({ id }) {
         }
 
         estadoConexao={estadoConexao}
+        midiaRemota={midiaRemota}
+        onDiagnostico={() => conexaoRef.current?.obterDiagnostico()}
 
         onMidiaLocal={conectarMidia}
 

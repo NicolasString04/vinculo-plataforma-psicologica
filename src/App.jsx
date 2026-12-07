@@ -1,4 +1,3 @@
-
 import {
   BrowserRouter,
   Routes,
@@ -22,23 +21,68 @@ import ClienteHome from "./pages/cliente/ClienteHome";
 import MeusAtendimentos from "./pages/cliente/MeusAtendimentos";
 import PsicologoHome from "./pages/psicologo/PsicologoHome";
 
-// Sala demonstrativa já existente.
 import SalaAtendimentoDemo
   from "./pages/atendimento/SalaAtendimento";
 
-// Sala vinculada ao agendamento real.
 import AtendimentoAgendado
   from "./pages/atendimento/AtendimentoAgendado";
 
-// Protege páginas privadas e controla inatividade.
 import ControleSessaoElora
   from "./components/ControleSessaoElora";
+
+// =====================================================
+// ELORA — CONTROLE DE FUNCIONALIDADES BETA
+//
+// Desenvolvimento local: triagem disponível.
+// Produção: triagem temporariamente desabilitada.
+// =====================================================
+
+const triagemHabilitada = !import.meta.env.PROD;
+
+// =====================================================
+// TRIAGEM TEMPORARIAMENTE INDISPONÍVEL
+// =====================================================
+
+function TriagemIndisponivel() {
+  return (
+    <main
+      style={{
+        padding: "60px 24px",
+        textAlign: "center",
+      }}
+    >
+      <h1>
+        Triagem em desenvolvimento
+      </h1>
+
+      <p>
+        A triagem com inteligência artificial
+        chegará em uma próxima atualização
+        da Elora BETA.
+      </p>
+
+      <p>
+        Este ambiente é um protótipo acadêmico.
+        Utilize somente dados fictícios.
+      </p>
+
+      <Link to="/cliente">
+        Continuar para a área do paciente
+      </Link>
+    </main>
+  );
+}
+
+// =====================================================
+// ROTAS PRINCIPAIS
+// =====================================================
 
 export default function App() {
   return (
     <BrowserRouter>
       <ControleSessaoElora>
         <Routes>
+
           <Route
             path="/"
             element={<Home />}
@@ -84,37 +128,59 @@ export default function App() {
             element={<PsicologoHome />}
           />
 
+          {/* TRIAGEM */}
+
           <Route
             path="/triagem"
-            element={<Triagem />}
+            element={
+              triagemHabilitada
+                ? <Triagem />
+                : <TriagemIndisponivel />
+            }
           />
 
           <Route
             path="/triagem/perguntas"
-            element={<TriagemPerguntas />}
+            element={
+              triagemHabilitada
+                ? <TriagemPerguntas />
+                : <TriagemIndisponivel />
+            }
           />
 
           <Route
             path="/triagem/resumo"
-            element={<TriagemResumo />}
+            element={
+              triagemHabilitada
+                ? <TriagemResumo />
+                : <TriagemIndisponivel />
+            }
           />
 
           <Route
             path="/triagem/concluida"
-            element={<PosTriagem />}
+            element={
+              triagemHabilitada
+                ? <PosTriagem />
+                : <TriagemIndisponivel />
+            }
           />
 
           {/* SALA DEMONSTRATIVA */}
+
           <Route
             path="/atendimento/demo"
             element={<SalaAtendimentoDemo />}
           />
 
           {/* SALA VINCULADA AO AGENDAMENTO */}
+
           <Route
             path="/atendimento/:id"
             element={<AtendimentoAgendado />}
           />
+
+          {/* ROTA NÃO ENCONTRADA */}
 
           <Route
             path="*"
@@ -125,7 +191,9 @@ export default function App() {
                   textAlign: "center",
                 }}
               >
-                <h1>Página não encontrada</h1>
+                <h1>
+                  Página não encontrada
+                </h1>
 
                 <Link to="/">
                   Voltar ao início
@@ -133,6 +201,7 @@ export default function App() {
               </main>
             }
           />
+
         </Routes>
       </ControleSessaoElora>
     </BrowserRouter>

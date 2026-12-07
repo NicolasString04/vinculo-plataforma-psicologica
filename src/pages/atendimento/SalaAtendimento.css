@@ -1,6 +1,6 @@
 /* =====================================================
    ELORA — SALA DE ATENDIMENTO ONLINE
-   BETA 0.1
+   BETA 0.2.1
    Paciente e Psicólogo
 ===================================================== */
 
@@ -1936,6 +1936,122 @@
 }
 
 /* =====================================================
+   WEBRTC — ESTADOS DE MÍDIA E REPRODUÇÃO
+===================================================== */
+
+.sa-video-local.sa-camera-traseira video {
+  transform: none;
+}
+
+.sa-ativar-reproducao {
+  position: absolute;
+  z-index: 8;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+
+  min-height: 42px;
+  padding: 10px 16px;
+
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 999px;
+
+  background: rgba(35, 19, 54, 0.88);
+  color: #fff;
+
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+
+.sa-ativar-reproducao:hover {
+  background: rgba(35, 19, 54, 0.98);
+}
+
+/* =====================================================
+   MOBILE — ÁREA SEGURA E CONTROLES ACESSÍVEIS
+===================================================== */
+
+@media (max-width: 760px) {
+  .sa-overlay {
+    padding: 0;
+  }
+
+  .sa-janela,
+  .sa-janela:fullscreen {
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    min-height: 0;
+
+    border-radius: 0;
+  }
+
+  .sa-topo {
+    padding-top: calc(10px + env(safe-area-inset-top, 0px));
+  }
+
+  .sa-corpo,
+  .sa-profissional .sa-corpo,
+  .sa-ampliada .sa-corpo,
+  .sa-profissional.sa-ampliada .sa-corpo {
+    min-height: 0;
+  }
+
+  .sa-tela-video {
+    height: min(52dvh, 430px);
+    min-height: 250px;
+    flex: 0 0 auto;
+  }
+
+  .sa-video-local {
+    width: clamp(104px, 30vw, 155px);
+    aspect-ratio: 3 / 4;
+    right: 10px;
+    bottom: 10px;
+  }
+
+  .sa-controles {
+    position: sticky;
+    bottom: 0;
+    z-index: 6;
+
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+
+    padding: 10px 8px calc(10px + env(safe-area-inset-bottom, 0px));
+    border: 1px solid rgba(226, 213, 242, 0.9);
+    border-radius: 16px;
+
+    background: rgba(251, 248, 255, 0.96);
+    box-shadow: 0 -8px 24px rgba(37, 18, 67, 0.08);
+    backdrop-filter: blur(12px);
+  }
+
+  .sa-controle {
+    width: 100%;
+    min-width: 0;
+    min-height: 48px;
+    flex: initial;
+    padding: 9px 7px;
+    font-size: 11px;
+  }
+
+  .sa-controle.sa-ativar,
+  .sa-controle.sa-sair,
+  .sa-controle.sa-finalizar {
+    grid-column: 1 / -1;
+  }
+
+  .sa-ativar-reproducao {
+    bottom: 12px;
+    width: calc(100% - 32px);
+    max-width: 300px;
+  }
+}
+
+/* =====================================================
    ACESSIBILIDADE — MOVIMENTO REDUZIDO
 ===================================================== */
 
@@ -1948,4 +2064,29 @@
     transition: none !important;
     animation: none !important;
   }
+}
+
+/* BETA 0.2.1 — vídeo sem recorte, painel mobile recolhível */
+.sa-remoto { object-fit: contain; background: #17101e; }
+.sa-toggle-painel { display: none; }
+.sa-diagnostico { font-size: 12px; overflow: auto; max-height: 160px; }
+.sa-diagnostico pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.sa-diagnostico button { margin: 6px 0; }
+@media (max-width: 760px) {
+  .sa-topo { flex-wrap: wrap; gap: 6px; }
+  .sa-topo-acoes { margin-left: auto; }
+  .sa-status { display: inline-flex; font-size: 10px; padding: 5px 8px; min-height: 30px; }
+  .sa-corpo, .sa-profissional .sa-corpo { padding-inline: max(8px, env(safe-area-inset-left, 0px)) max(8px, env(safe-area-inset-right, 0px)); }
+  .sa-tela-video { height: min(50dvh, 460px); min-height: 200px; }
+  .sa-video-local { width: clamp(88px, 25vw, 140px); aspect-ratio: 3 / 4; }
+  .sa-video-local video { object-fit: contain; }
+  .sa-controles { position: static; }
+  .sa-toggle-painel { display: block; flex: 0 0 auto; min-height: 44px; border: 1px solid var(--sa-borda); background: #fff; color: var(--sa-escuro); border-radius: 12px; font-weight: 700; }
+  .sa-lateral:not(.sa-painel-aberto), .sa-profissional .sa-lateral:not(.sa-painel-aberto) { display: none; }
+  .sa-rodape { padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+  .sa-form-chat input, .sa-nota textarea { font-size: 16px; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .sa-tela-video { min-height: 150px; height: 55dvh; }
+  .sa-corpo { overflow-y: auto; }
 }

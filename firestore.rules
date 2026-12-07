@@ -1,0 +1,1750 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =================================================
+    // ELORA — SECURITY RULES
+    // BETA 0.1
+    // =================================================
+
+    function autenticado() {
+      return request.auth != null;
+    }
+
+    function emailVerificado() {
+      return autenticado()
+        && request.auth.token.email_verified == true;
+    }
+
+    function donoDoPerfil(uid) {
+      return autenticado()
+        && request.auth.uid == uid;
+    }
+
+    function texto(valor, minimo, maximo) {
+      return valor is string
+        && valor.size() >= minimo
+        && valor.size() <= maximo;
+    }
+
+    function camposExatos(dados, campos) {
+      return dados.keys().hasAll(campos)
+        && dados.keys().hasOnly(campos);
+    }
+
+    function ufValida(uf) {
+      return uf in [
+        '', 'AC', 'AL', 'AP', 'AM', 'BA',
+        'CE', 'DF', 'ES', 'GO', 'MA', 'MT',
+        'MS', 'MG', 'PA', 'PB', 'PR', 'PE',
+        'PI', 'RJ', 'RN', 'RS', 'RO', 'RR',
+        'SC', 'SP', 'SE', 'TO'
+      ];
+    }
+
+    // =================================================
+    // PREFERÊNCIAS E PERFIL
+    // =================================================
+
+    function preferenciasValidas(preferencias) {
+      return preferencias is map
+        && preferencias.keys().hasOnly([
+          'avisosEmail',
+          'lembretesAtendimento',
+          'conteudosBemEstar'
+        ])
+        && preferencias.get('avisosEmail', false) is bool
+        && preferencias.get('lembretesAtendimento', false) is bool
+        && preferencias.get('conteudosBemEstar', false) is bool;
+    }
+
+    function edicaoPacienteValida(dados, anterior) {
+      let alterados =
+        dados.diff(anterior).affectedKeys();
+
+      return anterior.tipo == 'paciente'
+        && dados.keys().hasAll([
+          'nome', 'cpf', 'nascimento',
+          'email', 'telefone', 'tipo', 'criadoEm'
+        ])
+        && alterados.hasOnly([
+          'nome',
+          'telefone',
+          'nascimento',
+          'cidade',
+          'uf',
+          'preferencias',
+          'fotoURL',
+          'atualizadoEm'
+        ])
+        && texto(dados.nome, 2, 150)
+        && dados.telefone is string
+        && dados.telefone.matches('^[0-9]{10,11}$')
+        && dados.nascimento is string
+        && dados.nascimento.matches(
+          '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+        )
+        && texto(dados.get('cidade', ''), 0, 100)
+        && ufValida(dados.get('uf', ''))
+        && preferenciasValidas(
+          dados.get('preferencias', {})
+        )
+        && texto(dados.get('fotoURL', ''), 0, 2000)
+        && (
+          !alterados.hasAny(['atualizadoEm'])
+          || dados.atualizadoEm == request.time
+        );
+    }
+
+    function enderecoValido(endereco) {
+      return endereco == null || (
+        endereco is map
+        && camposExatos(endereco, [
+          'cep', 'rua', 'numero',
+          'complemento', 'bairro', 'cidade', 'uf'
+        ])
+        && texto(
+          endereco.get('complemento', ''),
+          0,
+          120
+        )
+        && (
+          (
+            endereco.cep == ''
+            && endereco.rua == ''
+            && endereco.numero == ''
+            && endereco.bairro == ''
+            && endereco.cidade == ''
+            && endereco.uf == ''
+          )
+          ||
+          (
+            endereco.cep is string
+            && endereco.cep.matches('^[0-9]{8}$')
+            && texto(endereco.rua, 1, 150)
+            && texto(endereco.numero, 1, 20)
+            && texto(endereco.bairro, 1, 100)
+            && texto(endereco.cidade, 1, 100)
+            && ufValida(endereco.uf)
+            && endereco.uf != ''
+          )
+        )
+      );
+    }
+
+    function camposOpcionaisCadastroValidos(dados) {
+      return texto(dados.get('nomeSocial', ''), 0, 150)
+        && texto(dados.get('nomePublico', ''), 0, 150)
+        && dados.get('nomePublico', '') ==
+          dados.get('nomeSocial', '')
+        && texto(
+          dados.get('genero', ''),
+          0,
+          dados.tipo == 'psicologo' ? 80 : 60
+        );
+    }
+
+    function perfilValido(dados) {
+      let camposComuns = [
+        'nome', 'cpf', 'nascimento',
+        'email', 'telefone', 'tipo', 'criadoEm'
+      ];
+
+      let opcionaisComuns = [
+        'nomeSocial', 'nomePublico', 'genero'
+      ];
+
+      let opcionaisPaciente = [
+        'cidade', 'uf'
+      ];
+
+      let camposProfissionais = [
+        'crp', 'status', 'endereco', 'areaAtuacao'
+      ];
+
+      return dados.keys().hasAll(camposComuns)
+        && texto(dados.nome, 2, 150)
+        && dados.cpf is string
+        && dados.cpf.matches('^[0-9]{11}$')
+        && dados.nascimento is string
+        && dados.nascimento.matches(
+          '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+        )
+        && texto(dados.email, 3, 254)
+        && dados.email == request.auth.token.email
+        && dados.telefone is string
+        && dados.telefone.matches('^[0-9]{10,11}$')
+        && dados.criadoEm == request.time
+        && camposOpcionaisCadastroValidos(dados)
+        && (
+          (
+            dados.tipo == 'paciente'
+            && dados.keys().hasOnly(
+              camposComuns
+                .concat(opcionaisComuns)
+                .concat(opcionaisPaciente)
+            )
+            && texto(dados.get('cidade', ''), 0, 100)
+            && ufValida(dados.get('uf', ''))
+          )
+          ||
+          (
+            dados.tipo == 'psicologo'
+            && dados.keys().hasAll(camposProfissionais)
+            && dados.keys().hasOnly(
+              camposComuns
+                .concat(opcionaisComuns)
+                .concat(camposProfissionais)
+            )
+            && texto(dados.nome, 3, 150)
+            && dados.crp is string
+            && dados.crp.matches(
+              '^[0-9]{2}/[0-9]{4,7}$'
+            )
+            && dados.status == 'pendente'
+            && enderecoValido(dados.endereco)
+            && texto(dados.areaAtuacao, 1, 200)
+          )
+        );
+    }
+
+    // =================================================
+    // CADASTRO DO PSICÓLOGO
+    // =================================================
+
+    function cadastroPsicologoValido(uid, dados) {
+      let campos = [
+        'uid',
+        'nomePublico',
+        'nomeProfissional',
+        'crp',
+        'areaAtuacao',
+        'especialidades',
+        'abordagens',
+        'modalidades',
+        'biografia',
+        'fotoURL',
+        'statusVerificacao',
+        'contaTeste',
+        'publicarPerfil',
+        'ativo',
+        'aceitaAgendamentos',
+        'atendimentoEspontaneo',
+        'disponivelAgora',
+        'criadoEm'
+      ];
+
+      return camposExatos(dados, campos)
+        && dados.uid == uid
+        && texto(dados.nomePublico, 1, 150)
+        && texto(dados.nomeProfissional, 3, 150)
+        && dados.crp is string
+        && dados.crp.matches(
+          '^[0-9]{2}/[0-9]{4,7}$'
+        )
+        && texto(dados.areaAtuacao, 1, 200)
+        && dados.especialidades == []
+        && dados.abordagens == []
+        && dados.modalidades == ['Online']
+        && dados.biografia == ''
+        && dados.fotoURL == ''
+        && dados.statusVerificacao == 'pendente'
+        && dados.contaTeste == true
+        && dados.publicarPerfil == false
+        && dados.ativo == true
+        && dados.aceitaAgendamentos == true
+        && dados.atendimentoEspontaneo == false
+        && dados.disponivelAgora == false
+        && dados.criadoEm == request.time;
+    }
+
+    function cadastroProfissionalConsistente(uid) {
+      let privado = getAfter(
+        /databases/$(database)/documents/usuarios/$(uid)
+      ).data;
+
+      let profissional = getAfter(
+        /databases/$(database)/documents/psicologos/$(uid)
+      ).data;
+
+      let nomeSocial =
+        privado.get('nomeSocial', '');
+
+      return privado.tipo == 'psicologo'
+        && privado.status == 'pendente'
+        && profissional.uid == uid
+        && profissional.crp == privado.crp
+        && profissional.nomeProfissional == privado.nome
+        && profissional.nomePublico == (
+          nomeSocial != ''
+            ? nomeSocial
+            : privado.nome
+        )
+        && profissional.areaAtuacao == privado.areaAtuacao
+        && privado.criadoEm == request.time
+        && profissional.criadoEm == request.time;
+    }
+
+    function profissionalTeste() {
+      return emailVerificado()
+        && get(
+          /databases/$(database)/documents/usuarios/$(request.auth.uid)
+        ).data.tipo == 'psicologo'
+        && get(
+          /databases/$(database)/documents/psicologos/$(request.auth.uid)
+        ).data.get('contaTeste', false) == true;
+    }
+
+    function profissionalTesteAtivo() {
+      return profissionalTeste()
+        && get(
+          /databases/$(database)/documents/psicologos/$(request.auth.uid)
+        ).data.get('ativo', true) != false;
+    }
+
+    function usuarioTemTipo(uid, tipo) {
+      return get(
+        /databases/$(database)/documents/usuarios/$(uid)
+      ).data.tipo == tipo;
+    }
+
+    function psicologoElegivel(uid) {
+      let perfil = get(
+        /databases/$(database)/documents/psicologos/$(uid)
+      ).data;
+
+      return usuarioTemTipo(uid, 'psicologo')
+        && perfil.get('ativo', true) != false
+        && (
+          perfil.get('contaTeste', false) == true
+          ||
+          (
+            perfil.get(
+              'statusVerificacao',
+              'pendente'
+            ) in ['aprovado', 'verificado']
+            && perfil.get('publicarPerfil', true) != false
+          )
+        );
+    }
+
+    // =================================================
+    // AGENDAMENTOS E REFERÊNCIAS
+    // =================================================
+
+    function participanteAgendamento(dados) {
+      return emailVerificado()
+        && (
+          request.auth.uid == dados.pacienteUid
+          ||
+          request.auth.uid == dados.psicologoUid
+        );
+    }
+
+    function agendamentoDaSala(id) {
+      return get(
+        /databases/$(database)/documents/agendamentos/$(id)
+      ).data;
+    }
+
+    function caminhoAgendamento(id) {
+      return /databases/$(database)/documents/agendamentos/$(id);
+    }
+
+    function caminhoRascunho(id) {
+      return /databases/$(database)/documents/rascunhosSala/$(id);
+    }
+
+    function caminhoRelatorioSala(id) {
+      let relatorioId = 'sala_' + id;
+
+      return /databases/$(database)/documents/relatorios/$(relatorioId);
+    }
+
+    // =================================================
+    // FINALIZAÇÃO DO ATENDIMENTO
+    // =================================================
+
+    function finalizacaoAgendamentoPermitida(agendamentoId) {
+      let caminhoRelatorio =
+        caminhoRelatorioSala(agendamentoId);
+
+      let relatorio =
+        getAfter(caminhoRelatorio).data;
+
+      return emailVerificado()
+        && profissionalTesteAtivo()
+        && request.auth.uid == resource.data.psicologoUid
+        && resource.data.status == 'confirmado'
+        && resource.data.modalidade == 'online'
+        && resource.data.inicioEm is timestamp
+        && resource.data.duracao is int
+        && resource.data.duracao in [
+          30, 40, 45, 50, 60, 90
+        ]
+        && request.time >= resource.data.inicioEm
+        && request.resource.data.status == 'concluido'
+        && request.resource.data.diff(resource.data)
+          .affectedKeys()
+          .hasOnly([
+            'status',
+            'concluidoEm',
+            'atualizadoEm'
+          ])
+        && request.resource.data.concluidoEm == request.time
+        && request.resource.data.atualizadoEm == request.time
+        && !exists(caminhoRelatorio)
+        && relatorio.status == 'rascunho'
+        && relatorio.psicologoUid == request.auth.uid
+        && relatorio.pacienteUid == resource.data.pacienteUid
+        && relatorio.atendimentoUid == agendamentoId
+        && relatorio.dataAtendimento == resource.data.data
+        && relatorio.horaAtendimento == resource.data.hora
+        && relatorio.criadoEm == request.time
+        && !existsAfter(
+          caminhoRascunho(agendamentoId)
+        );
+    }
+
+    function rascunhoAutomaticoValido(relatorioId, dados) {
+      let atendimentoId = dados.atendimentoUid;
+      let caminho = caminhoAgendamento(atendimentoId);
+      let anterior = get(caminho).data;
+      let posterior = getAfter(caminho).data;
+
+      return texto(atendimentoId, 1, 128)
+        && relatorioId == 'sala_' + atendimentoId
+        && dados.status == 'rascunho'
+        && anterior.status == 'confirmado'
+        && anterior.modalidade == 'online'
+        && anterior.psicologoUid == request.auth.uid
+        && anterior.psicologoUid == dados.psicologoUid
+        && anterior.pacienteUid == dados.pacienteUid
+        && anterior.data == dados.dataAtendimento
+        && anterior.hora == dados.horaAtendimento
+        && posterior.status == 'concluido'
+        && posterior.concluidoEm == request.time;
+    }
+
+    // =================================================
+    // CONTROLE DE ACESSO A PACIENTES
+    // =================================================
+
+    function provaPacienteValida(
+      psicologoUid,
+      pacienteUid,
+      dados,
+      estados
+    ) {
+      let atendimento = get(
+        caminhoAgendamento(dados.agendamentoId)
+      ).data;
+
+      return dados.agendamentoId is string
+        && atendimento.psicologoUid == psicologoUid
+        && atendimento.pacienteUid == pacienteUid
+        && atendimento.status in estados;
+    }
+
+    function acessoIndicePaciente(pacienteUid, estados) {
+      let caminho =
+        /databases/$(database)/documents/acessosPacientesBeta/$(request.auth.uid)/pacientes/$(pacienteUid);
+
+      return profissionalTesteAtivo()
+        && exists(caminho)
+        && provaPacienteValida(
+          request.auth.uid,
+          pacienteUid,
+          get(caminho).data,
+          estados
+        );
+    }
+
+    match /acessosPacientesBeta/{psicologoUid}/pacientes/{pacienteUid} {
+      allow get: if profissionalTesteAtivo()
+        && request.auth.uid == psicologoUid;
+
+      allow create, update: if profissionalTesteAtivo()
+        && request.auth.uid == psicologoUid
+        && camposExatos(
+          request.resource.data,
+          ['agendamentoId']
+        )
+        && texto(
+          request.resource.data.agendamentoId,
+          1,
+          128
+        )
+        && provaPacienteValida(
+          psicologoUid,
+          pacienteUid,
+          request.resource.data,
+          ['solicitado', 'confirmado', 'concluido']
+        );
+
+      allow list, delete: if false;
+    }
+
+    // =================================================
+    // RELATÓRIOS PROFISSIONAIS
+    // =================================================
+
+    function atendimentoRelatorioValido(dados) {
+      let atendimentoId = dados.atendimentoUid;
+
+      let atendimento = get(
+        caminhoAgendamento(atendimentoId)
+      ).data;
+
+      return texto(atendimentoId, 1, 128)
+        && atendimento.psicologoUid == request.auth.uid
+        && atendimento.psicologoUid == dados.psicologoUid
+        && atendimento.pacienteUid == dados.pacienteUid
+        && atendimento.status in [
+          'confirmado', 'concluido'
+        ]
+        && atendimento.data == dados.dataAtendimento
+        && atendimento.hora == dados.horaAtendimento;
+    }
+
+    function vinculoRelatorioValido(dados) {
+      return (
+        dados.atendimentoUid == null
+        && dados.dataAtendimento == null
+        && dados.horaAtendimento == null
+        && dados.status == 'rascunho'
+        && acessoIndicePaciente(
+          dados.pacienteUid,
+          ['confirmado', 'concluido']
+        )
+      )
+      ||
+      (
+        dados.atendimentoUid is string
+        && atendimentoRelatorioValido(dados)
+      );
+    }
+
+    function vinculoRelatorioPreservado(dados, anterior) {
+      return (
+        dados.atendimentoUid == anterior.atendimentoUid
+        && dados.dataAtendimento == anterior.dataAtendimento
+        && dados.horaAtendimento == anterior.horaAtendimento
+      )
+      ||
+      (
+        anterior.atendimentoUid == null
+        && dados.atendimentoUid is string
+        && atendimentoRelatorioValido(dados)
+      );
+    }
+
+    function edicaoRelatorioValida(dados, anterior) {
+      let alterados =
+        dados.diff(anterior).affectedKeys();
+
+      return profissionalTesteAtivo()
+        && anterior.psicologoUid == request.auth.uid
+        && anterior.status == 'rascunho'
+        && alterados.hasOnly([
+          'anotacoes',
+          'status',
+          'atualizadoEm',
+          'finalizadoEm',
+          'atendimentoUid',
+          'dataAtendimento',
+          'horaAtendimento'
+        ])
+        && dados.psicologoUid == anterior.psicologoUid
+        && dados.pacienteUid == anterior.pacienteUid
+        && dados.criadoEm == anterior.criadoEm
+        && texto(dados.anotacoes, 0, 10000)
+        && dados.atualizadoEm == request.time
+        && vinculoRelatorioPreservado(dados, anterior)
+        && vinculoRelatorioValido(dados)
+        && (
+          (
+            dados.status == 'rascunho'
+            && !dados.keys().hasAny(['finalizadoEm'])
+          )
+          ||
+          (
+            dados.status == 'finalizado'
+            && texto(dados.anotacoes.trim(), 1, 10000)
+            && dados.atendimentoUid is string
+            && dados.dataAtendimento is string
+            && dados.horaAtendimento is string
+            && dados.finalizadoEm == request.time
+          )
+        );
+    }
+
+    // =================================================
+    // RASCUNHOS DE ATENDIMENTO
+    // =================================================
+
+    function acessoRascunhoSala(agendamentoId) {
+      return emailVerificado()
+        && profissionalTesteAtivo()
+        && agendamentoDaSala(agendamentoId).psicologoUid
+          == request.auth.uid
+        && agendamentoDaSala(agendamentoId).modalidade
+          == 'online';
+    }
+
+    function periodoRascunhoValido(agendamentoId) {
+      let caminho =
+        caminhoAgendamento(agendamentoId);
+
+      let atendimento =
+        get(caminho).data;
+
+      let posterior =
+        getAfter(caminho).data;
+
+      return atendimento.status == 'confirmado'
+        && posterior.status == 'confirmado'
+        && atendimento.modalidade == 'online'
+        && atendimento.inicioEm is timestamp
+        && atendimento.duracao is int
+        && atendimento.duracao in [
+          30, 40, 45, 50, 60, 90
+        ]
+        && request.time >= (
+          atendimento.inicioEm -
+          duration.value(10, 'm')
+        );
+    }
+
+    function tamanhoNotasValido(dados) {
+      let rascunho = dados.rascunho.trim();
+      let observacoes = dados.observacoes.trim();
+
+      let textoRascunho = rascunho == ''
+        ? ''
+        : 'RASCUNHO DO ATENDIMENTO\n' + rascunho;
+
+      let textoObservacoes = observacoes == ''
+        ? ''
+        : 'OBSERVAÇÕES PROFISSIONAIS\n' + observacoes;
+
+      let separador =
+        rascunho != '' && observacoes != ''
+          ? '\n\n'
+          : '';
+
+      return dados.rascunho.size()
+        + dados.observacoes.size() <= 10000
+        && (
+          textoRascunho +
+          separador +
+          textoObservacoes
+        ).size() <= 10000;
+    }
+
+    function estruturaRascunhoValida(
+      agendamentoId,
+      dados
+    ) {
+      return camposExatos(dados, [
+        'agendamentoId',
+        'psicologoUid',
+        'pacienteUid',
+        'rascunho',
+        'observacoes',
+        'revisao',
+        'criadoEm',
+        'atualizadoEm'
+      ])
+        && dados.agendamentoId == agendamentoId
+        && dados.psicologoUid == request.auth.uid
+        && dados.pacienteUid ==
+          agendamentoDaSala(agendamentoId).pacienteUid
+        && texto(dados.rascunho, 0, 10000)
+        && texto(dados.observacoes, 0, 10000)
+        && tamanhoNotasValido(dados)
+        && dados.revisao is int
+        && dados.revisao >= 1
+        && dados.revisao <= 9007199254740991
+        && dados.criadoEm is timestamp
+        && dados.atualizadoEm == request.time;
+    }
+
+    function criacaoRascunhoValida(agendamentoId) {
+      let dados = request.resource.data;
+
+      return acessoRascunhoSala(agendamentoId)
+        && periodoRascunhoValido(agendamentoId)
+        && estruturaRascunhoValida(
+          agendamentoId,
+          dados
+        )
+        && dados.revisao == 1
+        && dados.criadoEm == request.time;
+    }
+
+    function edicaoRascunhoSalaValida(agendamentoId) {
+      let dados = request.resource.data;
+      let anterior = resource.data;
+
+      return acessoRascunhoSala(agendamentoId)
+        && periodoRascunhoValido(agendamentoId)
+        && anterior.psicologoUid == request.auth.uid
+        && anterior.agendamentoId == agendamentoId
+        && estruturaRascunhoValida(
+          agendamentoId,
+          dados
+        )
+        && dados.diff(anterior)
+          .affectedKeys()
+          .hasOnly([
+            'rascunho',
+            'observacoes',
+            'revisao',
+            'atualizadoEm'
+          ])
+        && dados.psicologoUid == anterior.psicologoUid
+        && dados.pacienteUid == anterior.pacienteUid
+        && dados.agendamentoId == anterior.agendamentoId
+        && dados.criadoEm == anterior.criadoEm
+        && anterior.revisao is int
+        && dados.revisao == anterior.revisao + 1;
+    }
+
+    function exclusaoRascunhoSalaValida(agendamentoId) {
+      let caminho = caminhoAgendamento(agendamentoId);
+      let anterior = get(caminho).data;
+      let posterior = getAfter(caminho).data;
+      let caminhoRelatorio = caminhoRelatorioSala(agendamentoId);
+      let relatorio = getAfter(caminhoRelatorio).data;
+
+      return acessoRascunhoSala(agendamentoId)
+        && resource.data.psicologoUid == request.auth.uid
+        && resource.data.agendamentoId == agendamentoId
+        && resource.data.pacienteUid == anterior.pacienteUid
+        && anterior.status == 'confirmado'
+        && posterior.status == 'concluido'
+        && posterior.concluidoEm == request.time
+        && !exists(caminhoRelatorio)
+        && relatorio.status == 'rascunho'
+        && relatorio.psicologoUid == request.auth.uid
+        && relatorio.pacienteUid == anterior.pacienteUid
+        && relatorio.atendimentoUid == agendamentoId
+        && relatorio.dataAtendimento == anterior.data
+        && relatorio.horaAtendimento == anterior.hora
+        && relatorio.criadoEm == request.time;
+    }
+
+    function pacienteBuscaValido(uid, dados) {
+      return dados.keys().hasOnly([
+        'uid',
+        'nome',
+        'nomeBusca',
+        'fotoURL'
+      ])
+        && dados.keys().hasAll([
+          'uid',
+          'nome',
+          'nomeBusca'
+        ])
+        && dados.uid == uid
+        && texto(dados.nome, 2, 150)
+        && texto(dados.nomeBusca, 2, 150)
+        && texto(dados.get('fotoURL', ''), 0, 1000)
+        && get(
+          /databases/$(database)/documents/usuarios/$(uid)
+        ).data.tipo == 'paciente'
+        && dados.nome == get(
+          /databases/$(database)/documents/usuarios/$(uid)
+        ).data.nome;
+    }
+
+    // =================================================
+    // COLEÇÃO USUÁRIOS
+    // =================================================
+
+    match /usuarios/{uid} {
+      allow get: if donoDoPerfil(uid);
+
+      allow create: if donoDoPerfil(uid)
+        && perfilValido(request.resource.data)
+        && (
+          request.resource.data.tipo == 'paciente'
+          ||
+          (
+            request.resource.data.tipo == 'psicologo'
+            && !exists(
+              /databases/$(database)/documents/psicologos/$(uid)
+            )
+            && existsAfter(
+              /databases/$(database)/documents/psicologos/$(uid)
+            )
+            && cadastroProfissionalConsistente(uid)
+          )
+        );
+
+      allow update: if donoDoPerfil(uid)
+        && edicaoPacienteValida(
+          request.resource.data,
+          resource.data
+        );
+
+      allow list, delete: if false;
+    }
+
+    // =================================================
+    // COLEÇÃO PSICÓLOGOS
+    // =================================================
+
+    match /psicologos/{uid} {
+      allow get: if donoDoPerfil(uid);
+
+      allow create: if donoDoPerfil(uid)
+        && cadastroPsicologoValido(
+          uid,
+          request.resource.data
+        )
+        && !exists(
+          /databases/$(database)/documents/usuarios/$(uid)
+        )
+        && existsAfter(
+          /databases/$(database)/documents/usuarios/$(uid)
+        )
+        && cadastroProfissionalConsistente(uid);
+
+      allow update, delete, list: if false;
+    }
+
+    // =================================================
+    // ÍNDICE PRIVADO DE PACIENTES
+    // =================================================
+
+    match /pacientesBusca/{uid} {
+      allow get: if emailVerificado()
+        && (
+          donoDoPerfil(uid)
+          ||
+          acessoIndicePaciente(
+            uid,
+            ['solicitado', 'confirmado', 'concluido']
+          )
+        );
+
+      // Proibir pesquisa indiscriminada.
+      allow list: if false;
+
+      allow create: if donoDoPerfil(uid)
+        && pacienteBuscaValido(
+          uid,
+          request.resource.data
+        );
+
+      allow update: if donoDoPerfil(uid)
+        && resource.data.uid == uid
+        && request.resource.data.diff(resource.data)
+          .affectedKeys()
+          .hasOnly([
+            'nome',
+            'nomeBusca',
+            'fotoURL'
+          ])
+        && pacienteBuscaValido(
+          uid,
+          request.resource.data
+        );
+
+      allow delete: if false;
+    }
+
+    // =================================================
+    // RASCUNHOS DA SALA
+    // =================================================
+
+    match /rascunhosSala/{agendamentoId} {
+      allow get: if acessoRascunhoSala(
+        agendamentoId
+      );
+
+      allow list: if false;
+
+      allow create: if criacaoRascunhoValida(
+        agendamentoId
+      );
+
+      allow update: if edicaoRascunhoSalaValida(
+        agendamentoId
+      );
+
+      allow delete: if exclusaoRascunhoSalaValida(
+        agendamentoId
+      );
+    }
+
+    // =================================================
+    // RELATÓRIOS
+    // =================================================
+
+    match /relatorios/{relatorioId} {
+      allow get: if profissionalTeste()
+        && resource.data.psicologoUid == request.auth.uid;
+
+      allow list: if profissionalTeste()
+        && resource.data.psicologoUid == request.auth.uid
+        && request.query.limit != null
+        && request.query.limit <= 100;
+
+      allow create: if profissionalTesteAtivo()
+        && camposExatos(request.resource.data, [
+          'psicologoUid',
+          'pacienteUid',
+          'pacienteNome',
+          'pacienteFotoURL',
+          'profissionalNome',
+          'atendimentoUid',
+          'dataAtendimento',
+          'horaAtendimento',
+          'anotacoes',
+          'status',
+          'criadoEm'
+        ])
+        && request.resource.data.psicologoUid ==
+          request.auth.uid
+
+        && texto(
+          request.resource.data.pacienteUid,
+          10,
+          128
+        )
+
+        && request.resource.data.pacienteNome == get(
+          /databases/$(database)/documents/pacientesBusca/$(request.resource.data.pacienteUid)
+        ).data.nome
+
+        && request.resource.data.profissionalNome == get(
+          /databases/$(database)/documents/usuarios/$(request.auth.uid)
+        ).data.nome
+
+        && texto(
+          request.resource.data.pacienteFotoURL,
+          0,
+          1000
+        )
+
+        && texto(
+          request.resource.data.anotacoes,
+          0,
+          10000
+        )
+
+        && request.resource.data.status in [
+          'rascunho',
+          'finalizado'
+        ]
+
+        && request.resource.data.criadoEm == request.time
+
+        && (
+          request.resource.data.dataAtendimento == null
+          ||
+          (
+            request.resource.data.dataAtendimento is string
+            && request.resource.data.dataAtendimento.matches(
+              '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+            )
+          )
+        )
+
+        && (
+          request.resource.data.horaAtendimento == null
+          ||
+          (
+            request.resource.data.horaAtendimento is string
+            && request.resource.data.horaAtendimento.matches(
+              '^[0-9]{2}:[0-9]{2}$'
+            )
+          )
+        )
+
+        && (
+          (
+            relatorioId.matches('^sala_.*$')
+            && rascunhoAutomaticoValido(
+              relatorioId,
+              request.resource.data
+            )
+          )
+          ||
+          (
+            !relatorioId.matches('^sala_.*$')
+            && vinculoRelatorioValido(
+              request.resource.data
+            )
+          )
+        )
+
+        && (
+          request.resource.data.status == 'rascunho'
+          ||
+          (
+            texto(
+              request.resource.data.anotacoes.trim(),
+              1,
+              10000
+            )
+            && request.resource.data.atendimentoUid is string
+            && request.resource.data.dataAtendimento is string
+            && request.resource.data.horaAtendimento is string
+          )
+        );
+
+      allow update: if autenticado()
+        && edicaoRelatorioValida(
+          request.resource.data,
+          resource.data
+        );
+
+      allow delete: if false;
+    }
+
+    // =================================================
+    // AGENDAMENTOS
+    // =================================================
+
+    match /agendamentos/{agendamentoId} {
+      allow get: if participanteAgendamento(
+        resource.data
+      );
+
+      allow list: if participanteAgendamento(
+        resource.data
+      )
+        && request.query.limit != null
+        && request.query.limit <= 100;
+
+      allow create: if false;
+
+      allow update: if autenticado()
+        && finalizacaoAgendamentoPermitida(
+          agendamentoId
+        );
+
+      allow delete: if false;
+    }
+
+    match /horariosReservados/{psicologoUid}/slots/{slotId} {
+      allow get: if donoDoPerfil(
+        psicologoUid
+      );
+
+      allow list, create, update, delete: if false;
+    }
+
+    // Exclusivamente pelo Firebase Admin no backend.
+
+    match /agendaTravas/{id} {
+      allow read, write: if false;
+    }
+
+    match /plantoes/{psicologoUid} {
+      allow read, write: if false;
+    }
+
+    match /solicitacoesPlantao/{id} {
+      allow read, write: if false;
+    }
+
+    match /plantaoPendencias/{id} {
+      allow read, write: if false;
+    }
+
+    // =================================================
+    // SALA DE ATENDIMENTO
+    // =================================================
+
+    function acessoSala(id) {
+      let atendimento =
+        agendamentoDaSala(id);
+
+      return emailVerificado()
+        && participanteAgendamento(atendimento)
+        && atendimento.status == 'confirmado'
+        && atendimento.modalidade == 'online'
+        && atendimento.inicioEm is timestamp
+        && atendimento.duracao is int
+        && atendimento.duracao in [
+          30, 40, 45, 50, 60, 90
+        ]
+        && request.time >= (
+          atendimento.inicioEm -
+          duration.value(10, 'm')
+        )
+        && request.time < (
+          atendimento.inicioEm +
+          duration.value(
+            atendimento.duracao,
+            'm'
+          )
+        );
+    }
+
+    function psicologoDaSala(id) {
+      return autenticado()
+        && request.auth.uid ==
+          agendamentoDaSala(id).psicologoUid;
+    }
+
+    function pacienteDaSala(id) {
+      return autenticado()
+        && request.auth.uid ==
+          agendamentoDaSala(id).pacienteUid;
+    }
+
+    function ofertaSalaValida(oferta) {
+      return oferta is map
+        && camposExatos(oferta, [
+          'type',
+          'sdp'
+        ])
+        && oferta.type == 'offer'
+        && texto(oferta.sdp, 1, 100000);
+    }
+
+    function respostaSalaValida(resposta, geracao) {
+      return resposta is map
+        && camposExatos(resposta, [
+          'type',
+          'sdp',
+          'geracao'
+        ])
+        && resposta.type == 'answer'
+        && texto(resposta.sdp, 1, 100000)
+        && resposta.geracao == geracao;
+    }
+
+    function novaOfertaSalaValida(dados) {
+      return camposExatos(dados, [
+        'geracao',
+        'oferta',
+        'resposta',
+        'criadoEm',
+        'atualizadoEm'
+      ])
+        && texto(dados.geracao, 8, 80)
+        && ofertaSalaValida(dados.oferta)
+        && dados.resposta == null
+        && dados.criadoEm == request.time
+        && dados.atualizadoEm == request.time;
+    }
+
+    function candidatoSalaValido(id, dados) {
+      return camposExatos(dados, [
+        'autorUid',
+        'geracao',
+        'candidato',
+        'criadoEm'
+      ])
+        && dados.autorUid == request.auth.uid
+        && dados.geracao is string
+        && dados.geracao == get(
+          /databases/$(database)/documents/salas/$(id)
+        ).data.geracao
+        && dados.candidato is map
+        && dados.candidato.keys().hasOnly([
+          'candidate',
+          'sdpMid',
+          'sdpMLineIndex',
+          'usernameFragment'
+        ])
+        && dados.candidato.keys().hasAll([
+          'candidate'
+        ])
+        && texto(
+          dados.candidato.candidate,
+          0,
+          6000
+        )
+        && dados.criadoEm == request.time;
+    }
+
+    match /salas/{agendamentoId} {
+      allow get: if acessoSala(
+        agendamentoId
+      );
+
+      allow list, delete: if false;
+
+      allow create: if acessoSala(agendamentoId)
+        && psicologoDaSala(agendamentoId)
+        && novaOfertaSalaValida(
+          request.resource.data
+        );
+
+      allow update: if acessoSala(agendamentoId)
+        && request.resource.data.atualizadoEm ==
+          request.time
+        && (
+          (
+            psicologoDaSala(agendamentoId)
+            && request.resource.data.diff(resource.data)
+              .affectedKeys()
+              .hasOnly([
+                'geracao',
+                'oferta',
+                'resposta',
+                'atualizadoEm'
+              ])
+            && request.resource.data.criadoEm ==
+              resource.data.criadoEm
+            && texto(
+              request.resource.data.geracao,
+              8,
+              80
+            )
+            && request.resource.data.geracao !=
+              resource.data.geracao
+            && ofertaSalaValida(
+              request.resource.data.oferta
+            )
+            && request.resource.data.resposta == null
+          )
+          ||
+          (
+            pacienteDaSala(agendamentoId)
+            && resource.data.resposta == null
+            && request.resource.data.diff(resource.data)
+              .affectedKeys()
+              .hasOnly([
+                'resposta',
+                'atualizadoEm'
+              ])
+            && respostaSalaValida(
+              request.resource.data.resposta,
+              resource.data.geracao
+            )
+          )
+        );
+
+      // ===============================================
+      // RECONEXÃO DO PACIENTE
+      // ===============================================
+
+      match /reconexao/{lado} {
+        function pedidoValido() {
+          let dados = request.resource.data;
+
+          return lado == 'paciente'
+            && acessoSala(agendamentoId)
+            && pacienteDaSala(agendamentoId)
+            && camposExatos(dados, [
+              'autorUid',
+              'geracao',
+              'criadoEm'
+            ])
+            && dados.autorUid == request.auth.uid
+            && texto(dados.geracao, 8, 80)
+            && dados.geracao == get(
+              /databases/$(database)/documents/salas/$(agendamentoId)
+            ).data.geracao
+            && dados.criadoEm == request.time;
+        }
+
+        allow get: if lado == 'paciente'
+          && acessoSala(agendamentoId);
+
+        allow create: if pedidoValido();
+
+        allow update: if pedidoValido()
+          && request.resource.data.geracao !=
+            resource.data.geracao;
+
+        allow list, delete: if false;
+      }
+
+      // ===============================================
+      // CANDIDATOS WEBRTC
+      // ===============================================
+
+      match /candidatosPsicologo/{candidatoId} {
+        allow get: if acessoSala(
+          agendamentoId
+        );
+
+        allow list: if acessoSala(agendamentoId)
+          && request.query.limit != null
+          && request.query.limit <= 100;
+
+        allow create: if acessoSala(agendamentoId)
+          && psicologoDaSala(agendamentoId)
+          && candidatoSalaValido(
+            agendamentoId,
+            request.resource.data
+          );
+
+        allow update, delete: if false;
+      }
+
+      match /candidatosPaciente/{candidatoId} {
+        allow get: if acessoSala(
+          agendamentoId
+        );
+
+        allow list: if acessoSala(agendamentoId)
+          && request.query.limit != null
+          && request.query.limit <= 100;
+
+        allow create: if acessoSala(agendamentoId)
+          && pacienteDaSala(agendamentoId)
+          && candidatoSalaValido(
+            agendamentoId,
+            request.resource.data
+          );
+
+        allow update, delete: if false;
+      }
+
+      // ===============================================
+      // CHAT DO ATENDIMENTO
+      // ===============================================
+
+      match /mensagens/{mensagemId} {
+        allow get: if acessoSala(
+          agendamentoId
+        );
+
+        allow list: if acessoSala(agendamentoId)
+          && request.query.limit != null
+          && request.query.limit <= 100;
+
+        allow create: if acessoSala(agendamentoId)
+          && camposExatos(request.resource.data, [
+            'autorUid',
+            'texto',
+            'criadoEm'
+          ])
+          && request.resource.data.autorUid ==
+            request.auth.uid
+          && texto(
+            request.resource.data.texto,
+            1,
+            2000
+          )
+          && request.resource.data.criadoEm ==
+            request.time;
+
+        allow update, delete: if false;
+      }
+    }
+
+    // =================================================
+    // AVALIAÇÕES DOS ATENDIMENTOS
+    // =================================================
+
+    function acessoAvaliacaoPaciente(id) {
+      return emailVerificado()
+        && usuarioTemTipo(
+          request.auth.uid,
+          'paciente'
+        )
+        && agendamentoDaSala(id).pacienteUid ==
+          request.auth.uid
+        && agendamentoDaSala(id).status == 'concluido';
+    }
+
+    function acessoAvaliacaoPsicologo(id) {
+      return emailVerificado()
+        && profissionalTesteAtivo()
+        && agendamentoDaSala(id).psicologoUid ==
+          request.auth.uid
+        && agendamentoDaSala(id).status == 'concluido';
+    }
+
+    function vinculoAvaliacaoValido(id, dados) {
+      let atendimento =
+        agendamentoDaSala(id);
+
+      return dados.agendamentoId == id
+        && dados.pacienteUid == atendimento.pacienteUid
+        && dados.psicologoUid == atendimento.psicologoUid
+        && atendimento.status == 'concluido'
+        && dados.criadoEm == request.time;
+    }
+
+    function notaAvaliacaoValida(nota) {
+      return nota is int
+        && nota >= 1
+        && nota <= 5;
+    }
+
+    function notaOpcionalValida(nota) {
+      return nota == null
+        || notaAvaliacaoValida(nota);
+    }
+
+    function criteriosPacienteValidos(criterios) {
+      return criterios is map
+        && camposExatos(criterios, [
+          'acolhimento',
+          'comunicacao',
+          'pontualidade',
+          'conforto'
+        ])
+        && notaOpcionalValida(
+          criterios.acolhimento
+        )
+        && notaOpcionalValida(
+          criterios.comunicacao
+        )
+        && notaOpcionalValida(
+          criterios.pontualidade
+        )
+        && notaOpcionalValida(
+          criterios.conforto
+        );
+    }
+
+    function avaliacaoPacienteValida(id, dados) {
+      return camposExatos(dados, [
+        'agendamentoId',
+        'pacienteUid',
+        'psicologoUid',
+        'notaGeral',
+        'criterios',
+        'comentario',
+        'criadoEm'
+      ])
+        && vinculoAvaliacaoValido(id, dados)
+        && notaAvaliacaoValida(
+          dados.notaGeral
+        )
+        && criteriosPacienteValidos(
+          dados.criterios
+        )
+        && texto(
+          dados.comentario,
+          0,
+          1000
+        );
+    }
+
+    function diaRetornoValido(data) {
+      let ano = int(data[0:4]);
+      let mes = int(data[5:7]);
+      let dia = int(data[8:10]);
+
+      let dataReal =
+        timestamp.date(ano, mes, dia);
+
+      return dataReal.year() == ano
+        && dataReal.month() == mes
+        && dataReal.day() == dia;
+    }
+
+    function retornoAvaliacaoValido(
+      retorno,
+      dataAtendimento
+    ) {
+      return retorno is map
+        && camposExatos(retorno, [
+          'tipo',
+          'data'
+        ])
+        && (
+          (
+            retorno.tipo in [
+              '7_dias',
+              '15_dias',
+              '30_dias',
+              'indefinido'
+            ]
+            && retorno.data == null
+          )
+          ||
+          (
+            retorno.tipo == 'personalizado'
+            && retorno.data is string
+            && retorno.data.matches(
+              '^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'
+            )
+            && dataAtendimento is string
+            && retorno.data > dataAtendimento
+            && diaRetornoValido(retorno.data)
+          )
+        );
+    }
+
+    function avaliacaoPsicologoValida(id, dados) {
+      return camposExatos(dados, [
+        'agendamentoId',
+        'pacienteUid',
+        'psicologoUid',
+        'comparecimento',
+        'resultadoSessao',
+        'continuidade',
+        'retorno',
+        'observacoes',
+        'criadoEm'
+      ])
+        && vinculoAvaliacaoValido(id, dados)
+        && dados.comparecimento in [
+          'presente',
+          'atraso',
+          'ausente'
+        ]
+        && dados.resultadoSessao in [
+          'normal',
+          'parcial',
+          'problema_tecnico',
+          'nao_realizado_ausencia',
+          'outro'
+        ]
+        && (
+          (dados.comparecimento == 'ausente')
+          ==
+          (dados.resultadoSessao == 'nao_realizado_ausencia')
+        )
+        && dados.continuidade in [
+          'acompanhamento',
+          'pontual',
+          'encaminhamento',
+          'encerramento',
+          'indefinida'
+        ]
+        && retornoAvaliacaoValido(
+          dados.retorno,
+          agendamentoDaSala(id).data
+        )
+        && texto(
+          dados.observacoes,
+          0,
+          1000
+        );
+    }
+
+    match /avaliacoesPaciente/{agendamentoId} {
+      allow get: if acessoAvaliacaoPaciente(
+        agendamentoId
+      );
+
+      allow list: if emailVerificado()
+        && usuarioTemTipo(
+          request.auth.uid,
+          'paciente'
+        )
+        && resource.data.pacienteUid ==
+          request.auth.uid
+        && request.query.limit != null
+        && request.query.limit <= 100;
+
+      allow create: if acessoAvaliacaoPaciente(
+        agendamentoId
+      )
+        && avaliacaoPacienteValida(
+          agendamentoId,
+          request.resource.data
+        );
+
+      allow update, delete: if false;
+    }
+
+    match /avaliacoesPsicologo/{agendamentoId} {
+      allow get: if acessoAvaliacaoPsicologo(
+        agendamentoId
+      );
+
+      allow list: if emailVerificado()
+        && profissionalTesteAtivo()
+        && resource.data.psicologoUid ==
+          request.auth.uid
+        && request.query.limit != null
+        && request.query.limit <= 100;
+
+      allow create: if acessoAvaliacaoPsicologo(
+        agendamentoId
+      )
+        && avaliacaoPsicologoValida(
+          agendamentoId,
+          request.resource.data
+        );
+
+      allow update, delete: if false;
+    }
+
+    // =================================================
+    // DISPONIBILIDADE DO PROFISSIONAL
+    // =================================================
+
+    function acessoDisponibilidade(uid) {
+      return emailVerificado()
+        && request.auth.uid == uid
+        && profissionalTesteAtivo();
+    }
+
+    function diaDisponibilidadeValido(
+      dia,
+      duracao,
+      limite
+    ) {
+      let inicio = dia.inicio;
+      let fim = dia.fim;
+      let ativo = dia.ativo;
+
+      return dia is map
+        && dia.keys().hasOnly([
+          'ativo',
+          'inicio',
+          'fim'
+        ])
+        && ativo is bool
+        && inicio is int
+        && inicio >= 0
+        && inicio <= 1435
+        && inicio % 5 == 0
+        && fim is int
+        && fim >= 0
+        && fim <= 1440
+        && fim % 5 == 0
+        && (
+          !ativo
+          ||
+          (
+            fim >= inicio
+            && (
+              limite == 'ultimo_inicio'
+                ? fim + duracao <= 1440
+                : inicio + duracao <= fim
+            )
+          )
+        );
+    }
+
+    function semanaDisponibilidadeValida(
+      dias,
+      duracao,
+      limite
+    ) {
+      return dias is map
+        && dias.keys().hasOnly([
+          'dom',
+          'seg',
+          'ter',
+          'qua',
+          'qui',
+          'sex',
+          'sab'
+        ])
+        && diaDisponibilidadeValido(
+          dias.dom,
+          duracao,
+          limite
+        )
+        && diaDisponibilidadeValido(
+          dias.seg,
+          duracao,
+          limite
+        )
+        && diaDisponibilidadeValido(
+          dias.ter,
+          duracao,
+          limite
+        )
+        && diaDisponibilidadeValido(
+          dias.qua,
+          duracao,
+          limite
+        )
+        && diaDisponibilidadeValido(
+          dias.qui,
+          duracao,
+          limite
+        )
+        && diaDisponibilidadeValido(
+          dias.sex,
+          duracao,
+          limite
+        )
+        && diaDisponibilidadeValido(
+          dias.sab,
+          duracao,
+          limite
+        );
+    }
+
+    function disponibilidadeValida(uid, dados) {
+      return dados.keys().hasOnly([
+        'psicologoUid',
+        'duracao',
+        'intervalo',
+        'limite',
+        'dias',
+        'fuso',
+        'revisao',
+        'atualizadoEm'
+      ])
+        && dados.psicologoUid == uid
+        && dados.duracao is int
+        && dados.duracao in [
+          30, 40, 45, 50, 60, 90
+        ]
+        && dados.intervalo is int
+        && dados.intervalo in [
+          0, 5, 10, 15, 30
+        ]
+        && dados.limite in [
+          'ultimo_inicio',
+          'fim_expediente'
+        ]
+        && dados.fuso == 'America/Sao_Paulo'
+        && dados.revisao is int
+        && dados.revisao >= 1
+        && dados.revisao <= 9007199254740991
+        && dados.atualizadoEm == request.time
+        && semanaDisponibilidadeValida(
+          dados.dias,
+          dados.duracao,
+          dados.limite
+        );
+    }
+
+    match /disponibilidades/{psicologoUid} {
+      allow get: if acessoDisponibilidade(
+        psicologoUid
+      );
+
+      allow create: if acessoDisponibilidade(
+        psicologoUid
+      )
+        && request.resource.data.revisao == 1
+        && disponibilidadeValida(
+          psicologoUid,
+          request.resource.data
+        );
+
+      allow update: if acessoDisponibilidade(
+        psicologoUid
+      )
+        && resource.data.psicologoUid == psicologoUid
+        && request.resource.data.revisao ==
+          resource.data.revisao + 1
+        && disponibilidadeValida(
+          psicologoUid,
+          request.resource.data
+        );
+
+      allow list, delete: if false;
+    }
+
+    // =================================================
+    // BLOQUEIO PADRÃO
+    //
+    // Nenhuma coleção não autorizada explicitamente
+    // poderá ser acessada pelo cliente.
+    //
+    // Triagem indisponível nesta etapa da BETA.
+    // =================================================
+
+    match /{documento=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto";
-
 import {
   FieldValue,
   Timestamp,
@@ -8,29 +6,24 @@ import {
 import {
   gerarHorariosParaData,
   validarDisponibilidade,
-  converterHora,
   FUSO_DISPONIBILIDADE,
 } from "../src/utils/disponibilidade.js";
+
+import {
+  MINUTO,
+  OCUPADOS,
+  consultarAgenda,
+  referenciasTrava,
+  registrarTravas,
+  periodoReserva,
+  faixasOcupadas,
+  existeConflito as compararConflitos,
+} from "./agendaConflitos.mjs";
 
 // =====================================================
 // ELORA — AGENDAMENTOS DINÂMICOS
 // BETA 0.1
 // =====================================================
-
-const MINUTO = 60_000;
-
-const DURACOES = [
-  30, 40, 45, 50, 60, 90,
-];
-
-const INTERVALOS = [
-  0, 5, 10, 15, 30,
-];
-
-const OCUPADOS = [
-  "confirmado",
-  "concluido",
-];
 
 const PREFIXO =
   "/api/profissional/agenda/";
@@ -77,9 +70,7 @@ function validarData(data, limitar = false) {
 
   if (
     !Number.isFinite(dia) ||
-    new Date(dia)
-      .toISOString()
-      .slice(0, 10) !== data
+    new Date(dia).toISOString().slice(0, 10) !== data
   ) {
     throw falha(400, "Data inválida.");
   }
@@ -120,57 +111,8 @@ function validarData(data, limitar = false) {
 }
 
 // =====================================================
-// PERÍODO RESERVADO
-// Compatibilidade com agendamentos antigos.
-// =====================================================
-
-function periodo(reserva) {
-  const inicio = converterHora(
-    reserva.hora
-  );
-
-  const duracao = reserva.duracao;
-
-  const antiga = Boolean(
-    reserva.bloqueio1 &&
-    reserva.bloqueio2
-  );
-
-  const intervalo = antiga
-    ? 0
-    : (reserva.intervalo ?? 0);
-
-  if (
-    !Number.isInteger(inicio) ||
-    inicio < 0 ||
-    inicio >= 1440 ||
-    !DURACOES.includes(duracao) ||
-    !INTERVALOS.includes(intervalo) ||
-    inicio + duracao > 1440
-  ) {
-    throw falha(
-      409,
-      "Existe um agendamento inválido na agenda."
-    );
-  }
-
-  return {
-    inicio,
-
-    fim: Math.min(
-      1440,
-
-      inicio + (
-        antiga
-          ? Math.max(duracao, 60)
-          : duracao + intervalo
-      )
-    ),
-  };
-}
-
-// =====================================================
 // PREVENÇÃO DE SOBREPOSIÇÕES
+// Compatibilidade com a exportação anterior.
 // =====================================================
 
 export function existeConflito(
@@ -178,8 +120,10 @@ export function existeConflito(
   fim,
   reservas
 ) {
-  return reservas.some(
-    r => inicio < r.fim && fim > r.inicio
+  return compararConflitos(
+    inicio,
+    fim,
+    reservas
   );
 }
 
@@ -196,11 +140,11 @@ export function gerarHorariosLivres(
   const dados =
     validarDisponibilidade(config);
 
-  const ocupados = reservas
-    .filter(r =>
-      OCUPADOS.includes(r.status)
-    )
-    .map(periodo);
+  const ocupados = faixasOcupadas(
+    reservas,
+    agora,
+    data
+  );
 
   return gerarHorariosParaData(
     dados,
@@ -214,15 +158,16 @@ export function gerarHorariosLivres(
       return (
         inicio > agora &&
 
-        !existeConflito(
-          h.inicioMin,
+        !compararConflitos(
+          inicio,
 
-          Math.min(
-            1440,
-            h.fimMin + dados.intervalo
-          ),
+          inicio +
+            (dados.duracao + dados.intervalo) *
+              MINUTO,
 
-          ocupados
+          ocupados,
+
+          agora
         )
       );
     })
@@ -248,20 +193,8 @@ export function gerarHorariosLivres(
 }
 
 // =====================================================
-// CONSULTAS E VALIDAÇÕES DO FIREBASE
+// VALIDAÇÕES DO FIREBASE
 // =====================================================
-
-function consultaDia(
-  db,
-  campo,
-  uid,
-  data
-) {
-  return db
-    .collection("agendamentos")
-    .where(campo, "==", uid)
-    .where("data", "==", data);
-}
 
 function configValida(snap, uid) {
   if (!snap.exists) return null;
@@ -282,7 +215,6 @@ function configValida(snap, uid) {
 
   return {
     ...validarDisponibilidade(dados),
-
     revisao: dados.revisao,
   };
 }
@@ -373,42 +305,6 @@ function exigirPaciente(conta) {
   }
 }
 
-// =====================================================
-// TRAVAS DE CONCORRÊNCIA
-//
-// Todas as mutações de um dia utilizam
-// as mesmas travas do paciente e do psicólogo.
-// =====================================================
-
-function referenciasTrava(
-  db,
-  p,
-  c,
-  data
-) {
-  return [
-    ["psicologo", p],
-    ["paciente", c],
-  ].map(([tipo, uid]) => {
-    const chave = createHash("sha256")
-      .update(`${tipo}:${uid}:${data}`)
-      .digest("hex");
-
-    return db.doc(
-      `agendaTravas/${chave}`
-    );
-  });
-}
-
-function registrarTravas(tx, refs) {
-  for (const ref of refs) {
-    tx.set(ref, {
-      atualizadoEm:
-        FieldValue.serverTimestamp(),
-    });
-  }
-}
-
 function registros(snapshot, ignorarId) {
   return snapshot.docs
     .filter(d => d.id !== ignorarId)
@@ -448,19 +344,19 @@ export async function consultarHorariosLivres(
       `disponibilidades/${psicologoUid}`
     ).get(),
 
-    consultaDia(
+    consultarAgenda(
       db,
       "psicologoUid",
       psicologoUid,
       data
-    ).get(),
+    ),
 
-    consultaDia(
+    consultarAgenda(
       db,
       "pacienteUid",
       pacienteUid,
       data
-    ).get(),
+    ),
   ]);
 
   const profissional =
@@ -549,7 +445,10 @@ async function criar(db, conta, dados) {
     .doc();
 
   const travas = referenciasTrava(
-    db, p, c, data
+    db,
+    p,
+    c,
+    data
   );
 
   return db.runTransaction(
@@ -578,16 +477,20 @@ async function criar(db, conta, dados) {
           db.doc(`usuarios/${c}`)
         ),
 
-        tx.get(
-          consultaDia(
-            db, "psicologoUid", p, data
-          )
+        consultarAgenda(
+          db,
+          "psicologoUid",
+          p,
+          data,
+          tx
         ),
 
-        tx.get(
-          consultaDia(
-            db, "pacienteUid", c, data
-          )
+        consultarAgenda(
+          db,
+          "pacienteUid",
+          c,
+          data,
+          tx
         ),
 
         ...travas.map(r => tx.get(r)),
@@ -609,7 +512,10 @@ async function criar(db, conta, dados) {
         );
       }
 
-      const config = configValida(disp, p);
+      const config = configValida(
+        disp,
+        p
+      );
 
       if (
         !config ||
@@ -623,9 +529,7 @@ async function criar(db, conta, dados) {
 
       const slot = gerarHorariosLivres(
         config,
-
         data,
-
         [
           ...registros(agenda),
           ...registros(paciente),
@@ -639,10 +543,14 @@ async function criar(db, conta, dados) {
         );
       }
 
+      // A verificação inclui a data para não
+      // confundir horários iguais em dias diferentes.
+
       if (
         registros(paciente).some(
           a =>
             a.status === "solicitado" &&
+            a.data === data &&
             a.psicologoUid === p &&
             a.hora === hora
         )
@@ -653,7 +561,10 @@ async function criar(db, conta, dados) {
         );
       }
 
-      registrarTravas(tx, travas);
+      registrarTravas(
+        tx,
+        travas
+      );
 
       tx.create(ref, {
         pacienteUid: c,
@@ -734,7 +645,6 @@ async function decidir(
       const a = snap.data();
 
       const p = idValido(a.psicologoUid);
-
       const c = idValido(a.pacienteUid);
 
       const profissional =
@@ -764,6 +674,7 @@ async function decidir(
 
       if (
         acao === "cancelar"
+
           ? ![
               "solicitado",
               "confirmado",
@@ -793,14 +704,17 @@ async function decidir(
       validarData(a.data);
 
       const travas = referenciasTrava(
-        db, p, c, a.data
+        db,
+        p,
+        c,
+        a.data
       );
 
       await Promise.all(
         travas.map(r => tx.get(r))
       );
 
-      // Compatibilidade com os bloqueios antigos.
+      // Compatibilidade com bloqueios antigos.
 
       const antiga = Boolean(
         a.bloqueio1 &&
@@ -816,7 +730,6 @@ async function decidir(
               `horariosReservados/${p}/slots/${idValido(s)}`
             )
           )
-
         : [];
 
       const snapshots = await Promise.all(
@@ -852,22 +765,20 @@ async function decidir(
             db.doc(`disponibilidades/${p}`)
           ),
 
-          tx.get(
-            consultaDia(
-              db,
-              "psicologoUid",
-              p,
-              a.data
-            )
+          consultarAgenda(
+            db,
+            "psicologoUid",
+            p,
+            a.data,
+            tx
           ),
 
-          tx.get(
-            consultaDia(
-              db,
-              "pacienteUid",
-              c,
-              a.data
-            )
+          consultarAgenda(
+            db,
+            "pacienteUid",
+            c,
+            a.data,
+            tx
           ),
         ]);
 
@@ -893,13 +804,25 @@ async function decidir(
           r => OCUPADOS.includes(r.status)
         );
 
-        const faixa = periodo(a);
+        const agora = Date.now();
+
+        const faixa = periodoReserva(
+          a,
+          agora
+        );
 
         if (
-          existeConflito(
+          compararConflitos(
             faixa.inicio,
+
             faixa.fim,
-            ocupados.map(periodo)
+
+            faixasOcupadas(
+              ocupados,
+              agora
+            ),
+
+            agora
           ) ||
 
           snapshots.some(
@@ -914,8 +837,7 @@ async function decidir(
           );
         }
 
-        // Conferir novamente a disponibilidade
-        // antes de confirmar uma solicitação nova.
+        // Conferir novamente a disponibilidade.
 
         if (!antiga) {
           const config = configValida(
@@ -944,8 +866,7 @@ async function decidir(
           }
         }
 
-        // Preservar o formato de bloqueio
-        // dos agendamentos antigos.
+        // Preservar os bloqueios antigos.
 
         for (
           let i = 0;
@@ -1007,7 +928,10 @@ async function decidir(
         ],
       }[acao];
 
-      registrarTravas(tx, travas);
+      registrarTravas(
+        tx,
+        travas
+      );
 
       tx.update(ref, {
         status,
@@ -1059,7 +983,10 @@ async function lerCorpo(req) {
     return dados;
 
   } catch {
-    throw falha(400, "JSON inválido.");
+    throw falha(
+      400,
+      "JSON inválido."
+    );
   }
 }
 
@@ -1084,7 +1011,9 @@ export async function processarAgenda(
         "nosniff",
     });
 
-    res.end(JSON.stringify(dados));
+    res.end(
+      JSON.stringify(dados)
+    );
   }
 
   try {
@@ -1115,11 +1044,8 @@ export async function processarAgenda(
 
         await consultarHorariosLivres(
           db,
-
           dados.psicologoUid,
-
           dados.data,
-
           conta.uid
         )
       );

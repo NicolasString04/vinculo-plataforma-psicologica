@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto";
-
 import {
   FieldValue,
   Timestamp,
@@ -10,25 +8,44 @@ import {
   FUSO_DISPONIBILIDADE,
 } from "../src/utils/disponibilidade.js";
 
+import {
+  MINUTO,
+  consultarAgenda,
+  referenciasTrava,
+  registrarTravas,
+  faixasOcupadas,
+  existeConflito as compararConflitos,
+} from "./agendaConflitos.mjs";
+
 // =====================================================
 // ELORA — PLANTÃO PSICOLÓGICO
-// BETA 0.1 — CADASTROS REAIS
+// BETA 0.1
 //
 // Atualizado:
-// - Liberação após conclusão do atendimento.
+// - Plantão disponível durante as 24 horas.
+// - Atendimentos entre datas.
+// - Motor compartilhado de conflitos.
 // - Intervalo real de descanso.
 // - Preservação das travas de concorrência.
 // =====================================================
 
-const MINUTO = 60_000;
 const TEMPO_SOLICITACAO = 120_000;
+
 const FUSO = FUSO_DISPONIBILIDADE;
 
-const DURACOES = [30, 40, 45, 50, 60, 90];
-const INTERVALOS = [0, 5, 10, 15, 30];
+const DURACOES = [
+  30, 40, 45, 50, 60, 90,
+];
+
+const INTERVALOS = [
+  0, 5, 10, 15, 30,
+];
 
 const falha = (status, mensagem) =>
-  Object.assign(new Error(mensagem), { status });
+  Object.assign(
+    new Error(mensagem),
+    { status }
+  );
 
 // =====================================================
 // FUNÇÕES AUXILIARES
@@ -43,7 +60,10 @@ function idValido(id) {
     id === "." ||
     id === ".."
   ) {
-    throw falha(400, "Identificador inválido.");
+    throw falha(
+      400,
+      "Identificador inválido."
+    );
   }
 
   return id;
@@ -51,23 +71,32 @@ function idValido(id) {
 
 function texto(valor, maximo = 150) {
   return typeof valor === "string"
+
     ? valor.trim().slice(0, maximo)
+
     : "";
 }
 
 function lista(valor) {
   return Array.isArray(valor)
+
     ? valor
-        .filter(item => typeof item === "string")
+        .filter(
+          item => typeof item === "string"
+        )
         .map(item => texto(item))
         .filter(Boolean)
         .slice(0, 20)
+
     : [];
 }
 
 function exigirTipo(conta, tipo) {
   if (conta.tipo !== tipo) {
-    throw falha(403, "Operação não autorizada.");
+    throw falha(
+      403,
+      "Operação não autorizada."
+    );
   }
 }
 
@@ -75,7 +104,10 @@ function exigirTipo(conta, tipo) {
 // VALIDAR PERFIL PROFISSIONAL
 // =====================================================
 
-function perfilValido(usuario, perfil) {
+function perfilValido(
+  usuario,
+  perfil
+) {
   const dados = perfil.data();
 
   if (
@@ -91,9 +123,6 @@ function perfilValido(usuario, perfil) {
 
 // =====================================================
 // AUTENTICAÇÃO PELO FIREBASE
-//
-// Nenhuma lista de UIDs no .env.
-// Cadastro real e e-mail confirmado.
 // =====================================================
 
 async function autenticar(req, auth, db) {
@@ -102,19 +131,32 @@ async function autenticar(req, auth, db) {
   )?.[1];
 
   if (!token) {
-    throw falha(401, "Faça login novamente.");
+    throw falha(
+      401,
+      "Faça login novamente."
+    );
   }
 
   let conta;
 
   try {
-    conta = await auth.verifyIdToken(token, true);
+    conta = await auth.verifyIdToken(
+      token,
+      true
+    );
+
   } catch {
-    throw falha(401, "Sessão inválida.");
+    throw falha(
+      401,
+      "Sessão inválida."
+    );
   }
 
   if (!conta.email_verified) {
-    throw falha(403, "Confirme seu e-mail.");
+    throw falha(
+      403,
+      "Confirme seu e-mail."
+    );
   }
 
   const usuario = await db
@@ -123,8 +165,13 @@ async function autenticar(req, auth, db) {
 
   const tipo = usuario.data()?.tipo;
 
-  if (!["paciente", "psicologo"].includes(tipo)) {
-    throw falha(403, "Conta não autorizada.");
+  if (
+    !["paciente", "psicologo"].includes(tipo)
+  ) {
+    throw falha(
+      403,
+      "Conta não autorizada."
+    );
   }
 
   if (tipo === "psicologo") {
@@ -151,24 +198,39 @@ async function autenticar(req, auth, db) {
 // =====================================================
 
 function dataHora(agora = Date.now()) {
-  const partes = new Intl.DateTimeFormat("en-US", {
-    timeZone: FUSO,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(new Date(agora));
+  const partes =
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: FUSO,
+
+      year: "numeric",
+
+      month: "2-digit",
+
+      day: "2-digit",
+
+      hour: "2-digit",
+
+      minute: "2-digit",
+
+      hourCycle: "h23",
+    }).formatToParts(new Date(agora));
 
   const v = Object.fromEntries(
-    partes.map(p => [p.type, p.value])
+    partes.map(
+      p => [p.type, p.value]
+    )
   );
 
   return {
-    data: `${v.year}-${v.month}-${v.day}`,
-    hora: `${v.hour}:${v.minute}`,
-    inicioEm: Math.floor(agora / MINUTO) * MINUTO,
+    data:
+      `${v.year}-${v.month}-${v.day}`,
+
+    hora:
+      `${v.hour}:${v.minute}`,
+
+    inicioEm:
+      Math.floor(agora / MINUTO) *
+      MINUTO,
   };
 }
 
@@ -176,56 +238,33 @@ function dataHora(agora = Date.now()) {
 // REFERÊNCIAS DO FIREBASE
 // =====================================================
 
-function referenciaPendencia(db, tipo, uid) {
+function referenciaPendencia(
+  db,
+  tipo,
+  uid
+) {
   return db.doc(
     `plantaoPendencias/${tipo}_${idValido(uid)}`
   );
 }
 
-function referenciaSolicitacao(db, id) {
+function referenciaSolicitacao(
+  db,
+  id
+) {
   return db.doc(
     `solicitacoesPlantao/${idValido(id)}`
   );
-}
-
-function consultaAgenda(db, campo, uid, data) {
-  return db
-    .collection("agendamentos")
-    .where(campo, "==", uid)
-    .where("data", "==", data);
-}
-
-// =====================================================
-// TRAVAS DE CONCORRÊNCIA
-// Mesmo padrão do agendaDisponibilidade.mjs.
-// =====================================================
-
-function referenciasTrava(db, p, c, data) {
-  return [
-    ["psicologo", p],
-    ["paciente", c],
-  ].map(([tipo, uid]) => {
-    const chave = createHash("sha256")
-      .update(`${tipo}:${uid}:${data}`)
-      .digest("hex");
-
-    return db.doc(`agendaTravas/${chave}`);
-  });
-}
-
-function registrarTravas(tx, referencias) {
-  for (const ref of referencias) {
-    tx.set(ref, {
-      atualizadoEm: FieldValue.serverTimestamp(),
-    });
-  }
 }
 
 // =====================================================
 // CONFIGURAÇÃO DA DISPONIBILIDADE
 // =====================================================
 
-function configuracaoValida(snapshot, uid) {
+function configuracaoValida(
+  snapshot,
+  uid
+) {
   if (!snapshot.exists) {
     return null;
   }
@@ -242,7 +281,8 @@ function configuracaoValida(snapshot, uid) {
   }
 
   try {
-    const config = validarDisponibilidade(dados);
+    const config =
+      validarDisponibilidade(dados);
 
     if (
       !DURACOES.includes(config.duracao) ||
@@ -283,12 +323,7 @@ function plantaoAtivo(
 // =====================================================
 // VERIFICAR CONFLITOS
 //
-// ATUALIZADO:
-// Atendimentos concluídos utilizam o horário real
-// da finalização, acrescido do intervalo de descanso.
-//
-// Atendimentos confirmados continuam respeitando
-// integralmente o período reservado.
+// Utilizar o mesmo motor dos agendamentos.
 // =====================================================
 
 function existeConflito(
@@ -297,98 +332,36 @@ function existeConflito(
   fim,
   agora = Date.now()
 ) {
-  return snapshot.docs.some(documento => {
-    const a = documento.data();
+  try {
+    const faixas = faixasOcupadas(
+      snapshot.docs.map(
+        d => d.data()
+      ),
 
-    // Somente atendimentos confirmados ou concluídos
-    // podem interferir na disponibilidade.
-
-    if (
-      !["confirmado", "concluido"].includes(a.status)
-    ) {
-      return false;
-    }
-
-    const inicioExistente =
-      a.inicioEm?.toMillis?.();
-
-    const legado = Boolean(
-      a.bloqueio1 && a.bloqueio2
+      agora
     );
 
-    const intervalo = legado
-      ? 0
-      : (a.intervalo ?? 0);
-
-    // Registros inválidos não devem liberar
-    // indevidamente a disponibilidade.
-
-    if (
-      !Number.isFinite(inicioExistente) ||
-      !DURACOES.includes(a.duracao) ||
-      !INTERVALOS.includes(intervalo)
-    ) {
-      return true;
-    }
-
-    const minutos = legado
-      ? Math.max(a.duracao, 60)
-      : a.duracao + intervalo;
-
-    let fimExistente =
-      inicioExistente + minutos * MINUTO;
-
-    let inicioComparacao = inicio;
-
-    // =================================================
-    // ATENDIMENTO CONCLUÍDO
-    //
-    // Utilizar o horário efetivo de finalização,
-    // em vez de manter toda a reserva original.
-    // =================================================
-
-    if (a.status === "concluido") {
-      const concluidoEm =
-        a.concluidoEm?.toMillis?.();
-
-      // Nos novos atendimentos, o descanso real
-      // é armazenado separadamente da margem
-      // de segurança utilizada na reserva.
-
-      const descanso =
-        INTERVALOS.includes(a.intervaloPosAtendimento)
-
-          ? a.intervaloPosAtendimento
-
-          : intervalo;
-
-      if (
-        Number.isFinite(concluidoEm) &&
-        concluidoEm >= inicioExistente &&
-        concluidoEm <= agora
-      ) {
-        fimExistente =
-          concluidoEm +
-          descanso * MINUTO;
-
-        // O início da sala é arredondado ao minuto.
-        // Para uma sessão já encerrada, considerar
-        // o instante real da nova solicitação.
-
-        inicioComparacao =
-          Math.max(inicio, agora);
-      }
-    }
-
-    return (
-      inicioComparacao < fimExistente &&
-      fim > inicioExistente
+    return compararConflitos(
+      inicio,
+      fim,
+      faixas,
+      agora
     );
-  });
+
+  } catch {
+    // Registro inválido:
+    // impedir a liberação indevida da agenda.
+
+    return true;
+  }
 }
 
 // =====================================================
 // PERÍODO DO ATENDIMENTO IMEDIATO
+//
+// ATUALIZADO:
+// Permitir que o atendimento comece em um dia
+// e termine no dia seguinte.
 // =====================================================
 
 function periodoImediato(
@@ -399,9 +372,6 @@ function periodoImediato(
 
   // Margem de segurança para impedir conflitos
   // com a abertura antecipada de outra sala.
-  //
-  // Não representa necessariamente o intervalo
-  // de descanso após a conclusão da sessão.
 
   const intervalo = Math.max(
     10,
@@ -416,20 +386,17 @@ function periodoImediato(
     fimEm +
     intervalo * MINUTO;
 
-  const fimDia =
-    Date.parse(
-      `${horario.data}T00:00:00-03:00`
-    ) + 86_400_000;
-
-  if (fimReserva > fimDia) {
-    return null;
-  }
+  // Não existe mais bloqueio por mudança de data.
 
   return {
     ...horario,
+
     duracao: config.duracao,
+
     intervalo,
+
     fimEm,
+
     fimReserva,
   };
 }
@@ -452,21 +419,30 @@ function statusEfetivo(
   return dados.status;
 }
 
-function respostaSolicitacao(id, dados) {
-  const status = statusEfetivo(dados);
+function respostaSolicitacao(
+  id,
+  dados
+) {
+  const status =
+    statusEfetivo(dados);
 
   return {
     id,
+
     status,
 
     pacienteUid: dados.pacienteUid,
+
     psicologoUid: dados.psicologoUid,
 
     pacienteNome: dados.pacienteNome,
+
     psicologoNome: dados.psicologoNome,
 
     motivo: ["pendente", "aceito"].includes(status)
+
       ? dados.motivo || ""
+
       : "",
 
     duracao: dados.duracao,
@@ -481,7 +457,9 @@ function respostaSolicitacao(id, dados) {
       dados.agendamentoId || null,
 
     mensagem: status === "expirado"
+
       ? "O prazo para resposta terminou."
+
       : dados.mensagem || "",
   };
 }
@@ -511,31 +489,35 @@ async function existePendencia(
 
   return (
     solicitacao.exists &&
-    statusEfetivo(solicitacao.data()) === "pendente"
+
+    statusEfetivo(
+      solicitacao.data()
+    ) === "pendente"
   );
 }
 
 // =====================================================
 // BUSCAR PROFISSIONAIS REAIS
-//
-// Todos os profissionais cadastrados na BETA
-// são consultados dinamicamente pelo Firebase.
 // =====================================================
 
-async function buscarProfissionais(db, auth) {
+async function buscarProfissionais(
+  db,
+  auth
+) {
   const snapshot = await db
     .collection("psicologos")
     .where("contaTeste", "==", true)
     .get();
 
-  const documentos = snapshot.docs.filter(
-    documento => documento.data().ativo !== false
-  );
+  const documentos =
+    snapshot.docs.filter(
+      documento =>
+        documento.data().ativo !== false
+    );
 
   const autorizados = new Set();
 
-  // Consultar confirmação de e-mail pelo Auth.
-  // Cada lote utiliza até 100 identificadores.
+  // Consultar confirmação de e-mail em lotes.
 
   for (
     let i = 0;
@@ -548,7 +530,8 @@ async function buscarProfissionais(db, auth) {
         uid: documento.id,
       }));
 
-    const resultado = await auth.getUsers(lote);
+    const resultado =
+      await auth.getUsers(lote);
 
     for (const usuario of resultado.users) {
       if (
@@ -561,7 +544,8 @@ async function buscarProfissionais(db, auth) {
   }
 
   return documentos.filter(
-    documento => autorizados.has(documento.id)
+    documento =>
+      autorizados.has(documento.id)
   );
 }
 
@@ -574,7 +558,10 @@ async function consultarCatalogo(
   auth,
   conta
 ) {
-  exigirTipo(conta, "paciente");
+  exigirTipo(
+    conta,
+    "paciente"
+  );
 
   const leitor = {
     get: ref => ref.get(),
@@ -587,18 +574,23 @@ async function consultarCatalogo(
     agendaPaciente,
     pacientePendente,
   ] = await Promise.all([
-    buscarProfissionais(db, auth),
+    buscarProfissionais(
+      db,
+      auth
+    ),
 
-    consultaAgenda(
+    consultarAgenda(
       db,
       "pacienteUid",
       conta.uid,
       horario.data
-    ).get(),
+    ),
 
     existePendencia(
       db,
+
       leitor,
+
       referenciaPendencia(
         db,
         "paciente",
@@ -610,14 +602,14 @@ async function consultarCatalogo(
   const profissionais = [];
 
   // Processamento em lotes.
-  // Sem limite fixo de profissionais cadastrados.
 
   for (
     let i = 0;
     i < documentos.length;
     i += 10
   ) {
-    const lote = documentos.slice(i, i + 10);
+    const lote =
+      documentos.slice(i, i + 10);
 
     const resultados = await Promise.all(
       lote.map(async perfil => {
@@ -629,15 +621,23 @@ async function consultarCatalogo(
           presenca,
           pendente,
         ] = await Promise.all([
-          db.doc(`usuarios/${uid}`).get(),
+          db.doc(
+            `usuarios/${uid}`
+          ).get(),
 
-          db.doc(`disponibilidades/${uid}`).get(),
+          db.doc(
+            `disponibilidades/${uid}`
+          ).get(),
 
-          db.doc(`plantoes/${uid}`).get(),
+          db.doc(
+            `plantoes/${uid}`
+          ).get(),
 
           existePendencia(
             db,
+
             leitor,
+
             referenciaPendencia(
               db,
               "psicologo",
@@ -646,7 +646,10 @@ async function consultarCatalogo(
           ),
         ]);
 
-        const p = perfilValido(usuario, perfil);
+        const p = perfilValido(
+          usuario,
+          perfil
+        );
 
         if (!p) {
           return null;
@@ -671,12 +674,6 @@ async function consultarCatalogo(
 
         // =============================================
         // VERIFICAR DISPONIBILIDADE REAL
-        //
-        // O plantão deve estar ativo e não pode
-        // existir conflito com outro atendimento.
-        //
-        // Atendimentos concluídos deixam de bloquear
-        // após o intervalo real de descanso.
         // =============================================
 
         if (
@@ -686,14 +683,20 @@ async function consultarCatalogo(
           plantaoAtivo(presenca, uid)
         ) {
           const agendaProfissional =
-            await consultaAgenda(
+            await consultarAgenda(
               db,
               "psicologoUid",
               uid,
               horario.data
-            ).get();
+            );
 
-          const periodo = periodoImediato(config);
+          const agora = Date.now();
+
+          const periodo =
+            periodoImediato(
+              config,
+              agora
+            );
 
           if (
             periodo &&
@@ -703,20 +706,29 @@ async function consultarCatalogo(
             disponivelAgora =
               !existeConflito(
                 agendaPaciente,
+
                 periodo.inicioEm,
-                periodo.fimReserva
+
+                periodo.fimReserva,
+
+                agora
               ) &&
 
               !existeConflito(
                 agendaProfissional,
+
                 periodo.inicioEm,
-                periodo.fimReserva
+
+                periodo.fimReserva,
+
+                agora
               );
           }
         }
 
         return {
           id: uid,
+
           nome,
 
           crp: texto(p.crp),
@@ -724,13 +736,21 @@ async function consultarCatalogo(
           statusVerificacao:
             p.statusVerificacao || "pendente",
 
-          fotoURL: texto(p.fotoURL, 2000),
+          fotoURL: texto(
+            p.fotoURL,
+            2000
+          ),
 
-          biografia: texto(p.biografia, 1000),
+          biografia: texto(
+            p.biografia,
+            1000
+          ),
 
-          especialidades: lista(p.especialidades),
+          especialidades:
+            lista(p.especialidades),
 
-          abordagens: lista(p.abordagens),
+          abordagens:
+            lista(p.abordagens),
 
           formatos: ["Online"],
 
@@ -742,7 +762,8 @@ async function consultarCatalogo(
             Boolean(config) &&
             p.aceitaAgendamentos !== false,
 
-          atendeEspontaneo: disponivelAgora,
+          atendeEspontaneo:
+            disponivelAgora,
 
           disponivelAgora,
 
@@ -774,17 +795,25 @@ async function solicitar(
   conta,
   dados
 ) {
-  exigirTipo(conta, "paciente");
+  exigirTipo(
+    conta,
+    "paciente"
+  );
 
   const c = conta.uid;
-  const p = idValido(dados.psicologoUid);
+
+  const p = idValido(
+    dados.psicologoUid
+  );
 
   if (p === c) {
-    throw falha(400, "Solicitação inválida.");
+    throw falha(
+      400,
+      "Solicitação inválida."
+    );
   }
 
-  // Conta real, mas conteúdo clínico fictício
-  // durante a homologação.
+  // Conteúdo clínico fictício durante a BETA.
 
   if (dados.dadosFicticios !== true) {
     throw falha(
@@ -809,10 +838,17 @@ async function solicitar(
   let contaProfissional;
 
   try {
-    contaProfissional = await auth.getUser(p);
+    contaProfissional =
+      await auth.getUser(p);
+
   } catch (erro) {
-    if (erro.code === "auth/user-not-found") {
-      throw falha(409, "Profissional indisponível.");
+    if (
+      erro.code === "auth/user-not-found"
+    ) {
+      throw falha(
+        409,
+        "Profissional indisponível."
+      );
     }
 
     throw erro;
@@ -822,10 +858,17 @@ async function solicitar(
     !contaProfissional.emailVerified ||
     contaProfissional.disabled
   ) {
-    throw falha(409, "Profissional indisponível.");
+    throw falha(
+      409,
+      "Profissional indisponível."
+    );
   }
 
-  const motivo = texto(dados.motivo, 300);
+  const motivo = texto(
+    dados.motivo,
+    300
+  );
+
   const horario = dataHora();
 
   const ref = db
@@ -844,181 +887,202 @@ async function solicitar(
     c
   );
 
-  return db.runTransaction(async tx => {
-    const [
-      usuario,
-      perfil,
-      paciente,
-      disponibilidade,
-      presenca,
-      agendaP,
-      agendaC,
-      psicologoPendente,
-      pacientePendente,
-    ] = await Promise.all([
-      tx.get(db.doc(`usuarios/${p}`)),
+  return db.runTransaction(
+    async tx => {
+      const [
+        usuario,
+        perfil,
+        paciente,
+        disponibilidade,
+        presenca,
+        agendaP,
+        agendaC,
+        psicologoPendente,
+        pacientePendente,
+      ] = await Promise.all([
+        tx.get(
+          db.doc(`usuarios/${p}`)
+        ),
 
-      tx.get(db.doc(`psicologos/${p}`)),
+        tx.get(
+          db.doc(`psicologos/${p}`)
+        ),
 
-      tx.get(db.doc(`usuarios/${c}`)),
+        tx.get(
+          db.doc(`usuarios/${c}`)
+        ),
 
-      tx.get(db.doc(`disponibilidades/${p}`)),
+        tx.get(
+          db.doc(`disponibilidades/${p}`)
+        ),
 
-      tx.get(db.doc(`plantoes/${p}`)),
+        tx.get(
+          db.doc(`plantoes/${p}`)
+        ),
 
-      tx.get(
-        consultaAgenda(
+        consultarAgenda(
           db,
           "psicologoUid",
           p,
-          horario.data
-        )
-      ),
+          horario.data,
+          tx
+        ),
 
-      tx.get(
-        consultaAgenda(
+        consultarAgenda(
           db,
           "pacienteUid",
           c,
-          horario.data
+          horario.data,
+          tx
+        ),
+
+        existePendencia(
+          db,
+          tx,
+          pendenciaP
+        ),
+
+        existePendencia(
+          db,
+          tx,
+          pendenciaC
+        ),
+      ]);
+
+      if (
+        psicologoPendente ||
+        pacientePendente
+      ) {
+        throw falha(
+          409,
+          "Já existe uma solicitação em andamento."
+        );
+      }
+
+      const profissional = perfilValido(
+        usuario,
+        perfil
+      );
+
+      if (
+        !profissional ||
+        paciente.data()?.tipo !== "paciente" ||
+        !plantaoAtivo(presenca, p)
+      ) {
+        throw falha(
+          409,
+          "O profissional não está disponível no momento."
+        );
+      }
+
+      const config = configuracaoValida(
+        disponibilidade,
+        p
+      );
+
+      if (!config) {
+        throw falha(
+          409,
+          "O profissional ainda não configurou seus atendimentos."
+        );
+      }
+
+      const agora = Date.now();
+
+      const periodo = periodoImediato(
+        config,
+        agora
+      );
+
+      if (
+        !periodo ||
+
+        periodo.data !== horario.data ||
+
+        existeConflito(
+          agendaP,
+          periodo.inicioEm,
+          periodo.fimReserva,
+          agora
+        ) ||
+
+        existeConflito(
+          agendaC,
+          periodo.inicioEm,
+          periodo.fimReserva,
+          agora
         )
-      ),
+      ) {
+        throw falha(
+          409,
+          "Não existe um período livre para atendimento imediato."
+        );
+      }
 
-      existePendencia(db, tx, pendenciaP),
-
-      existePendencia(db, tx, pendenciaC),
-    ]);
-
-    if (
-      psicologoPendente ||
-      pacientePendente
-    ) {
-      throw falha(
-        409,
-        "Já existe uma solicitação em andamento."
+      const expiraEm = Timestamp.fromMillis(
+        agora + TEMPO_SOLICITACAO
       );
+
+      tx.create(ref, {
+        pacienteUid: c,
+
+        psicologoUid: p,
+
+        pacienteNome: texto(
+          paciente.data()?.nome
+        ),
+
+        psicologoNome: texto(
+          profissional.nomePublico ||
+          profissional.nomeProfissional
+        ),
+
+        motivo,
+
+        dadosFicticios: true,
+
+        status: "pendente",
+
+        duracao: config.duracao,
+
+        revisaoDisponibilidade:
+          config.revisao,
+
+        sessaoPlantao:
+          presenca.data().sessao,
+
+        agendamentoId: null,
+
+        mensagem: "",
+
+        criadoEm:
+          FieldValue.serverTimestamp(),
+
+        atualizadoEm:
+          FieldValue.serverTimestamp(),
+
+        expiraEm,
+      });
+
+      tx.set(pendenciaP, {
+        solicitacaoId: ref.id,
+      });
+
+      tx.set(pendenciaC, {
+        solicitacaoId: ref.id,
+      });
+
+      return {
+        id: ref.id,
+
+        status: "pendente",
+
+        duracao: config.duracao,
+
+        expiraEm: expiraEm.toMillis(),
+      };
     }
-
-    const profissional = perfilValido(
-      usuario,
-      perfil
-    );
-
-    if (
-      !profissional ||
-      paciente.data()?.tipo !== "paciente" ||
-      !plantaoAtivo(presenca, p)
-    ) {
-      throw falha(
-        409,
-        "O profissional não está disponível no momento."
-      );
-    }
-
-    const config = configuracaoValida(
-      disponibilidade,
-      p
-    );
-
-    if (!config) {
-      throw falha(
-        409,
-        "O profissional ainda não configurou seus atendimentos."
-      );
-    }
-
-    const agora = Date.now();
-
-    const periodo = periodoImediato(
-      config,
-      agora
-    );
-
-    if (
-      !periodo ||
-
-      periodo.data !== horario.data ||
-
-      existeConflito(
-        agendaP,
-        periodo.inicioEm,
-        periodo.fimReserva
-      ) ||
-
-      existeConflito(
-        agendaC,
-        periodo.inicioEm,
-        periodo.fimReserva
-      )
-    ) {
-      throw falha(
-        409,
-        "Não existe um período livre para atendimento imediato."
-      );
-    }
-
-    const expiraEm = Timestamp.fromMillis(
-      agora + TEMPO_SOLICITACAO
-    );
-
-    tx.create(ref, {
-      pacienteUid: c,
-      psicologoUid: p,
-
-      pacienteNome: texto(
-        paciente.data()?.nome
-      ),
-
-      psicologoNome: texto(
-        profissional.nomePublico ||
-        profissional.nomeProfissional
-      ),
-
-      motivo,
-
-      dadosFicticios: true,
-
-      status: "pendente",
-
-      duracao: config.duracao,
-
-      revisaoDisponibilidade:
-        config.revisao,
-
-      sessaoPlantao:
-        presenca.data().sessao,
-
-      agendamentoId: null,
-
-      mensagem: "",
-
-      criadoEm:
-        FieldValue.serverTimestamp(),
-
-      atualizadoEm:
-        FieldValue.serverTimestamp(),
-
-      expiraEm,
-    });
-
-    tx.set(pendenciaP, {
-      solicitacaoId: ref.id,
-    });
-
-    tx.set(pendenciaC, {
-      solicitacaoId: ref.id,
-    });
-
-    return {
-      id: ref.id,
-
-      status: "pendente",
-
-      duracao: config.duracao,
-
-      expiraEm: expiraEm.toMillis(),
-    };
-  });
+  );
 }
 
 // =====================================================
@@ -1032,28 +1096,33 @@ async function consultarEstado(
 ) {
   let id = dados.solicitacaoId;
 
-  // Sem ID, recuperar a solicitação mais recente.
-  // Permite recuperar o estado após F5.
-
   if (!id) {
-    const ponteiro = await referenciaPendencia(
-      db,
-      conta.tipo,
-      conta.uid
-    ).get();
+    const ponteiro =
+      await referenciaPendencia(
+        db,
+        conta.tipo,
+        conta.uid
+      ).get();
 
-    id = ponteiro.data()?.solicitacaoId;
+    id =
+      ponteiro.data()?.solicitacaoId;
   }
 
   if (!id) {
-    return { solicitacao: null };
+    return {
+      solicitacao: null,
+    };
   }
 
-  const ref = referenciaSolicitacao(db, id);
+  const ref =
+    referenciaSolicitacao(db, id);
+
   const snapshot = await ref.get();
 
   if (!snapshot.exists) {
-    return { solicitacao: null };
+    return {
+      solicitacao: null,
+    };
   }
 
   const s = snapshot.data();
@@ -1063,6 +1132,7 @@ async function consultarEstado(
       conta.tipo === "paciente" &&
       s.pacienteUid === conta.uid
     ) ||
+
     (
       conta.tipo === "psicologo" &&
       s.psicologoUid === conta.uid
@@ -1106,364 +1176,406 @@ async function decidir(
     dados.solicitacaoId
   );
 
-  return db.runTransaction(async tx => {
-    const snapshot = await tx.get(ref);
+  return db.runTransaction(
+    async tx => {
+      const snapshot = await tx.get(ref);
 
-    if (!snapshot.exists) {
-      throw falha(
-        404,
-        "Solicitação não encontrada."
+      if (!snapshot.exists) {
+        throw falha(
+          404,
+          "Solicitação não encontrada."
+        );
+      }
+
+      const s = snapshot.data();
+
+      const p = idValido(
+        s.psicologoUid
       );
-    }
 
-    const s = snapshot.data();
-
-    const p = idValido(s.psicologoUid);
-    const c = idValido(s.pacienteUid);
-
-    const autorizado =
-      acao === "cancelar"
-        ? conta.uid === c
-        : conta.uid === p;
-
-    if (!autorizado) {
-      throw falha(
-        403,
-        "Operação não autorizada."
+      const c = idValido(
+        s.pacienteUid
       );
-    }
 
-    // Operação já realizada.
+      const autorizado =
+        acao === "cancelar"
 
-    if (s.status !== "pendente") {
-      return respostaSolicitacao(ref.id, s);
-    }
+          ? conta.uid === c
 
-    // =================================================
-    // EXPIRAÇÃO DA SOLICITAÇÃO
-    // =================================================
+          : conta.uid === p;
 
-    if (statusEfetivo(s) === "expirado") {
-      const mensagem =
-        "O prazo para resposta terminou.";
+      if (!autorizado) {
+        throw falha(
+          403,
+          "Operação não autorizada."
+        );
+      }
 
-      tx.update(ref, {
-        status: "expirado",
-        mensagem,
-        atualizadoEm: FieldValue.serverTimestamp(),
-      });
+      // Operação já realizada.
 
-      return respostaSolicitacao(
-        ref.id,
-        {
-          ...s,
+      if (s.status !== "pendente") {
+        return respostaSolicitacao(
+          ref.id,
+          s
+        );
+      }
+
+      // ===============================================
+      // EXPIRAÇÃO DA SOLICITAÇÃO
+      // ===============================================
+
+      if (
+        statusEfetivo(s) === "expirado"
+      ) {
+        const mensagem =
+          "O prazo para resposta terminou.";
+
+        tx.update(ref, {
           status: "expirado",
+
           mensagem,
-        }
-      );
-    }
 
-    // =================================================
-    // RECUSA OU CANCELAMENTO
-    // =================================================
+          atualizadoEm:
+            FieldValue.serverTimestamp(),
+        });
 
-    if (
-      acao === "recusar" ||
-      acao === "cancelar"
-    ) {
-      const status =
-        acao === "recusar"
-          ? "recusado"
-          : "cancelado";
+        return respostaSolicitacao(
+          ref.id,
 
-      const mensagem =
-        acao === "recusar"
-          ? "O profissional não pôde aceitar o atendimento neste momento."
-          : "A solicitação foi cancelada.";
+          {
+            ...s,
 
-      tx.update(ref, {
-        status,
+            status: "expirado",
 
-        mensagem,
+            mensagem,
+          }
+        );
+      }
 
-        atualizadoEm:
-          FieldValue.serverTimestamp(),
+      // ===============================================
+      // RECUSA OU CANCELAMENTO
+      // ===============================================
 
-        decididoEm:
-          FieldValue.serverTimestamp(),
-      });
+      if (
+        acao === "recusar" ||
+        acao === "cancelar"
+      ) {
+        const status =
+          acao === "recusar"
 
-      return respostaSolicitacao(
-        ref.id,
-        {
-          ...s,
+            ? "recusado"
+
+            : "cancelado";
+
+        const mensagem =
+          acao === "recusar"
+
+            ? "O profissional não pôde aceitar o atendimento neste momento."
+
+            : "A solicitação foi cancelada.";
+
+        tx.update(ref, {
           status,
+
           mensagem,
-        }
+
+          atualizadoEm:
+            FieldValue.serverTimestamp(),
+
+          decididoEm:
+            FieldValue.serverTimestamp(),
+        });
+
+        return respostaSolicitacao(
+          ref.id,
+
+          {
+            ...s,
+
+            status,
+
+            mensagem,
+          }
+        );
+      }
+
+      // ===============================================
+      // ACEITAR ATENDIMENTO
+      // ===============================================
+
+      const horario = dataHora();
+
+      const travas = referenciasTrava(
+        db,
+        p,
+        c,
+        horario.data
       );
-    }
 
-    // =================================================
-    // ACEITAR ATENDIMENTO
-    // =================================================
+      const [
+        usuario,
+        perfil,
+        paciente,
+        disponibilidade,
+        presenca,
+        agendaP,
+        agendaC,
+        ponteiroP,
+        ponteiroC,
+      ] = await Promise.all([
+        tx.get(
+          db.doc(`usuarios/${p}`)
+        ),
 
-    const horario = dataHora();
+        tx.get(
+          db.doc(`psicologos/${p}`)
+        ),
 
-    const travas = referenciasTrava(
-      db,
-      p,
-      c,
-      horario.data
-    );
+        tx.get(
+          db.doc(`usuarios/${c}`)
+        ),
 
-    const [
-      usuario,
-      perfil,
-      paciente,
-      disponibilidade,
-      presenca,
-      agendaP,
-      agendaC,
-      ponteiroP,
-      ponteiroC,
-    ] = await Promise.all([
-      tx.get(db.doc(`usuarios/${p}`)),
+        tx.get(
+          db.doc(`disponibilidades/${p}`)
+        ),
 
-      tx.get(db.doc(`psicologos/${p}`)),
+        tx.get(
+          db.doc(`plantoes/${p}`)
+        ),
 
-      tx.get(db.doc(`usuarios/${c}`)),
-
-      tx.get(db.doc(`disponibilidades/${p}`)),
-
-      tx.get(db.doc(`plantoes/${p}`)),
-
-      tx.get(
-        consultaAgenda(
+        consultarAgenda(
           db,
           "psicologoUid",
           p,
-          horario.data
-        )
-      ),
+          horario.data,
+          tx
+        ),
 
-      tx.get(
-        consultaAgenda(
+        consultarAgenda(
           db,
           "pacienteUid",
           c,
-          horario.data
+          horario.data,
+          tx
+        ),
+
+        tx.get(
+          referenciaPendencia(
+            db,
+            "psicologo",
+            p
+          )
+        ),
+
+        tx.get(
+          referenciaPendencia(
+            db,
+            "paciente",
+            c
+          )
+        ),
+
+        ...travas.map(
+          ref => tx.get(ref)
+        ),
+      ]);
+
+      const agora = Date.now();
+
+      if (
+        statusEfetivo(s, agora) !== "pendente"
+      ) {
+        throw falha(
+          409,
+          "O prazo da solicitação terminou."
+        );
+      }
+
+      if (
+        ponteiroP.data()?.solicitacaoId !== ref.id ||
+
+        ponteiroC.data()?.solicitacaoId !== ref.id
+      ) {
+        throw falha(
+          409,
+          "A solicitação não está mais disponível."
+        );
+      }
+
+      const profissional = perfilValido(
+        usuario,
+        perfil
+      );
+
+      if (
+        !profissional ||
+
+        paciente.data()?.tipo !== "paciente" ||
+
+        !plantaoAtivo(
+          presenca,
+          p,
+          agora
+        ) ||
+
+        presenca.data()?.sessao !== s.sessaoPlantao
+      ) {
+        throw falha(
+          409,
+          "O plantão não está mais disponível."
+        );
+      }
+
+      const config = configuracaoValida(
+        disponibilidade,
+        p
+      );
+
+      if (
+        !config ||
+
+        config.revisao !== s.revisaoDisponibilidade ||
+
+        config.duracao !== s.duracao
+      ) {
+        throw falha(
+          409,
+          "A configuração do atendimento foi alterada."
+        );
+      }
+
+      const periodo = periodoImediato(
+        config,
+        agora
+      );
+
+      // ===============================================
+      // VALIDAR CONFLITOS ANTES DO ACEITE
+      // ===============================================
+
+      if (
+        !periodo ||
+
+        periodo.data !== horario.data ||
+
+        existeConflito(
+          agendaP,
+
+          periodo.inicioEm,
+
+          periodo.fimReserva,
+
+          agora
+        ) ||
+
+        existeConflito(
+          agendaC,
+
+          periodo.inicioEm,
+
+          periodo.fimReserva,
+
+          agora
         )
-      ),
+      ) {
+        throw falha(
+          409,
+          "Existe um conflito com outro atendimento."
+        );
+      }
 
-      tx.get(
-        referenciaPendencia(
-          db,
-          "psicologo",
-          p
-        )
-      ),
+      // ===============================================
+      // CRIAR ATENDIMENTO REAL NO FIRESTORE
+      // ===============================================
 
-      tx.get(
-        referenciaPendencia(
-          db,
-          "paciente",
-          c
-        )
-      ),
+      const atendimento = db
+        .collection("agendamentos")
+        .doc();
 
-      ...travas.map(ref => tx.get(ref)),
-    ]);
-
-    const agora = Date.now();
-
-    if (
-      statusEfetivo(s, agora) !== "pendente"
-    ) {
-      throw falha(
-        409,
-        "O prazo da solicitação terminou."
+      registrarTravas(
+        tx,
+        travas
       );
-    }
 
-    if (
-      ponteiroP.data()?.solicitacaoId !== ref.id ||
+      tx.create(atendimento, {
+        pacienteUid: c,
 
-      ponteiroC.data()?.solicitacaoId !== ref.id
-    ) {
-      throw falha(
-        409,
-        "A solicitação não está mais disponível."
-      );
-    }
+        psicologoUid: p,
 
-    const profissional = perfilValido(
-      usuario,
-      perfil
-    );
+        data: periodo.data,
 
-    if (
-      !profissional ||
+        hora: periodo.hora,
 
-      paciente.data()?.tipo !== "paciente" ||
+        inicioEm: Timestamp.fromMillis(
+          periodo.inicioEm
+        ),
 
-      !plantaoAtivo(presenca, p, agora) ||
+        duracao: periodo.duracao,
 
-      presenca.data()?.sessao !==
-        s.sessaoPlantao
-    ) {
-      throw falha(
-        409,
-        "O plantão não está mais disponível."
-      );
-    }
+        intervalo: periodo.intervalo,
 
-    const config = configuracaoValida(
-      disponibilidade,
-      p
-    );
+        intervaloPosAtendimento:
+          config.intervalo,
 
-    if (
-      !config ||
+        revisaoDisponibilidade:
+          config.revisao,
 
-      config.revisao !==
-        s.revisaoDisponibilidade ||
+        fusoHorario: FUSO,
 
-      config.duracao !== s.duracao
-    ) {
-      throw falha(
-        409,
-        "A configuração do atendimento foi alterada."
-      );
-    }
+        modalidade: "online",
 
-    const periodo = periodoImediato(
-      config,
-      agora
-    );
+        tipoAtendimento: "espontaneo",
 
-    // =================================================
-    // VALIDAR CONFLITOS ANTES DO ACEITE
-    // =================================================
+        solicitacaoPlantaoId: ref.id,
 
-    if (
-      !periodo ||
+        status: "confirmado",
 
-      periodo.data !== horario.data ||
+        criadoEm:
+          FieldValue.serverTimestamp(),
 
-      existeConflito(
-        agendaP,
-        periodo.inicioEm,
-        periodo.fimReserva
-      ) ||
+        confirmadoEm:
+          FieldValue.serverTimestamp(),
 
-      existeConflito(
-        agendaC,
-        periodo.inicioEm,
-        periodo.fimReserva
-      )
-    ) {
-      throw falha(
-        409,
-        "Existe um conflito com outro atendimento."
-      );
-    }
+        atualizadoEm:
+          FieldValue.serverTimestamp(),
+      });
 
-    // =================================================
-    // CRIAR ATENDIMENTO REAL NO FIRESTORE
-    // =================================================
+      // ===============================================
+      // ATUALIZAR SOLICITAÇÃO
+      // ===============================================
 
-    const atendimento = db
-      .collection("agendamentos")
-      .doc();
+      const mensagem =
+        "Atendimento aceito! A sala está disponível.";
 
-    registrarTravas(tx, travas);
-
-    tx.create(atendimento, {
-      pacienteUid: c,
-
-      psicologoUid: p,
-
-      data: periodo.data,
-
-      hora: periodo.hora,
-
-      inicioEm: Timestamp.fromMillis(
-        periodo.inicioEm
-      ),
-
-      duracao: periodo.duracao,
-
-      // Margem utilizada para a reserva.
-
-      intervalo: periodo.intervalo,
-
-      // NOVO:
-      // Intervalo de descanso realmente configurado
-      // pelo profissional.
-      //
-      // Se estiver configurado como zero,
-      // a conclusão libera a disponibilidade
-      // sem aguardar a margem de segurança.
-
-      intervaloPosAtendimento: config.intervalo,
-
-      revisaoDisponibilidade:
-        config.revisao,
-
-      fusoHorario: FUSO,
-
-      modalidade: "online",
-
-      tipoAtendimento: "espontaneo",
-
-      solicitacaoPlantaoId: ref.id,
-
-      status: "confirmado",
-
-      criadoEm:
-        FieldValue.serverTimestamp(),
-
-      confirmadoEm:
-        FieldValue.serverTimestamp(),
-
-      atualizadoEm:
-        FieldValue.serverTimestamp(),
-    });
-
-    // =================================================
-    // ATUALIZAR SOLICITAÇÃO
-    // =================================================
-
-    const mensagem =
-      "Atendimento aceito! A sala está disponível.";
-
-    tx.update(ref, {
-      status: "aceito",
-
-      agendamentoId: atendimento.id,
-
-      mensagem,
-
-      decididoEm:
-        FieldValue.serverTimestamp(),
-
-      atualizadoEm:
-        FieldValue.serverTimestamp(),
-    });
-
-    return respostaSolicitacao(
-      ref.id,
-      {
-        ...s,
-
+      tx.update(ref, {
         status: "aceito",
 
         agendamentoId: atendimento.id,
 
         mensagem,
-      }
-    );
-  });
+
+        decididoEm:
+          FieldValue.serverTimestamp(),
+
+        atualizadoEm:
+          FieldValue.serverTimestamp(),
+      });
+
+      return respostaSolicitacao(
+        ref.id,
+
+        {
+          ...s,
+
+          status: "aceito",
+
+          agendamentoId: atendimento.id,
+
+          mensagem,
+        }
+      );
+    }
+  );
 }
 
 // =====================================================
@@ -1487,7 +1599,9 @@ async function lerCorpo(req) {
   }
 
   try {
-    const dados = JSON.parse(texto || "{}");
+    const dados = JSON.parse(
+      texto || "{}"
+    );
 
     if (
       !dados ||
@@ -1500,7 +1614,10 @@ async function lerCorpo(req) {
     return dados;
 
   } catch {
-    throw falha(400, "JSON inválido.");
+    throw falha(
+      400,
+      "JSON inválido."
+    );
   }
 }
 
@@ -1525,7 +1642,9 @@ export async function processarPlantaoBeta(
         "nosniff",
     });
 
-    res.end(JSON.stringify(dados));
+    res.end(
+      JSON.stringify(dados)
+    );
   }
 
   try {
@@ -1535,9 +1654,9 @@ export async function processarPlantaoBeta(
       db
     );
 
-    // =================================================
+    // ===============================================
     // CATÁLOGO REAL
-    // =================================================
+    // ===============================================
 
     if (
       req.url === "/api/profissional/catalogo"
@@ -1560,9 +1679,9 @@ export async function processarPlantaoBeta(
       );
     }
 
-    // =================================================
+    // ===============================================
     // OPERAÇÕES DO PLANTÃO
-    // =================================================
+    // ===============================================
 
     if (req.method !== "POST") {
       throw falha(
@@ -1580,9 +1699,9 @@ export async function processarPlantaoBeta(
       prefixo.length
     );
 
-    // =================================================
+    // ===============================================
     // SOLICITAR
-    // =================================================
+    // ===============================================
 
     if (acao === "solicitar") {
       return responder(
@@ -1597,9 +1716,9 @@ export async function processarPlantaoBeta(
       );
     }
 
-    // =================================================
+    // ===============================================
     // CONSULTAR ESTADO
-    // =================================================
+    // ===============================================
 
     if (acao === "estado") {
       return responder(
@@ -1613,12 +1732,16 @@ export async function processarPlantaoBeta(
       );
     }
 
-    // =================================================
+    // ===============================================
     // ACEITAR, RECUSAR OU CANCELAR
-    // =================================================
+    // ===============================================
 
     if (
-      ["aceitar", "recusar", "cancelar"].includes(acao)
+      [
+        "aceitar",
+        "recusar",
+        "cancelar",
+      ].includes(acao)
     ) {
       return responder(
         200,
@@ -1632,9 +1755,9 @@ export async function processarPlantaoBeta(
       );
     }
 
-    // =================================================
+    // ===============================================
     // ROTA NÃO ENCONTRADA
-    // =================================================
+    // ===============================================
 
     return responder(404, {
       erro: "Rota não encontrada.",
@@ -1654,7 +1777,9 @@ export async function processarPlantaoBeta(
 
       {
         erro: erro.status
+
           ? erro.message
+
           : "Não foi possível concluir a operação do plantão.",
       }
     );

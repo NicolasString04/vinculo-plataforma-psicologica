@@ -1,6 +1,6 @@
 /**
  * ELORA — Sinalização WebRTC e chat em tempo real.
- * BETA 0.1
+ * BETA 0.2.1 — SDP BIDIRECIONAL / MÍDIA INDEPENDENTE
  *
  * Controle de conexão, reconexão e encerramento.
  * Firestore: sinalização e mensagens.
@@ -269,9 +269,10 @@ export async function enviarMensagemSala(
 export function iniciarConexaoSala({
   agendamentoId,
   perfil,
-  streamLocal,
+  streamLocal = null,
   reconectar = false,
   aoRemoto,
+  aoMidiaRemota,
   aoEstado,
   aoErro,
 }) {
@@ -288,15 +289,11 @@ export function iniciarConexaoSala({
   }
 
   if (
-    !streamLocal
-      ?.getTracks?.()
-      .some(
-        (track) =>
-          track.readyState === "live"
-      )
+    streamLocal !== null &&
+    typeof streamLocal?.getTracks !== "function"
   ) {
     throw new Error(
-      "Ative seus dispositivos antes de conectar."
+      "A mídia local informada é inválida."
     );
   }
 
@@ -350,7 +347,15 @@ export function iniciarConexaoSala({
   let encerrada = false;
   let peer = null;
   let geracao = null;
+  let streamLocalAtual = streamLocal;
   let streamRemotoAtual = null;
+  let canalMidia = null;
+  let filaMidia = Promise.resolve();
+
+  let transceptoresAtuais = {
+    audio: null,
+    video: null,
+  };
 
   let unsubscribeSala = () => {};
   let unsubscribeReconexao = () => {};
@@ -389,7 +394,8 @@ export function iniciarConexaoSala({
       conexaoAtiva() &&
       peer === atual &&
       geracao === g &&
-      atual?.signalingState !== "closed"
+      Boolean(atual) &&
+      atual.signalingState !== "closed"
     );
   }
 
@@ -408,12 +414,17 @@ export function iniciarConexaoSala({
     const atual = peer;
 
     peer = null;
+    canalMidia = null;
+    filaMidia = Promise.resolve();
+    aoMidiaRemota?.(null);
 
     if (atual) {
       atual.ontrack = null;
       atual.onicecandidate = null;
       atual.onconnectionstatechange = null;
       atual.oniceconnectionstatechange = null;
+      atual.ondatachannel = null;
+      atual.onicecandidateerror = null;
 
       try {
         atual.close();
@@ -431,6 +442,11 @@ export function iniciarConexaoSala({
     }
 
     streamRemotoAtual = null;
+
+    transceptoresAtuais = {
+      audio: null,
+      video: null,
+    };
 
     pendentes = [];
 
@@ -669,9 +685,87 @@ export function iniciarConexaoSala({
 
   // ===================================================
   // CRIAR CONEXÃO WEBRTC
+  //
+  // A conexão é criada independentemente da câmera e
+  // do microfone. Os dois transceivers são negociados
+  // desde o início, permitindo ativar ou substituir as
+  // faixas locais posteriormente, sem nova oferta SDP.
   // ===================================================
 
-  function criarPeer(ice, g) {
+  function faixaLocal(tipo) {
+    return streamLocalAtual?.getTracks().find(t =>
+      t.kind === tipo && t.readyState === "live" && t.enabled
+    ) || null;
+  }
+
+  function publicarEstadoMidia() {
+    if (canalMidia?.readyState !== "open") return;
+    try {
+      canalMidia.send(JSON.stringify({
+        tipo: "midia",
+        audio: Boolean(transceptoresAtuais.audio?.sender.track?.readyState === "live" && transceptoresAtuais.audio.sender.track.enabled),
+        video: Boolean(transceptoresAtuais.video?.sender.track?.readyState === "live" && transceptoresAtuais.video.sender.track.enabled),
+      }));
+    } catch { /* canal em encerramento */ }
+  }
+
+  function configurarCanal(canal, atual, g) {
+    if (!peerAtivo(atual, g) || canal.label !== "elora-midia") {
+      canal.close();
+      return;
+    }
+    canalMidia = canal;
+    canal.onopen = () => { if (peerAtivo(atual, g)) publicarEstadoMidia(); };
+    if (canal.readyState === "open") publicarEstadoMidia();
+    canal.onmessage = ({ data }) => {
+      if (!peerAtivo(atual, g) || typeof data !== "string" || data.length > 200) return;
+      try {
+        const valor = JSON.parse(data);
+        if (valor.tipo === "midia" && typeof valor.audio === "boolean" && typeof valor.video === "boolean") {
+          aoMidiaRemota?.({ audio: valor.audio, video: valor.video });
+        }
+      } catch { /* mensagem inválida */ }
+    };
+    canal.onclose = () => {
+      if (peerAtivo(atual, g) && canalMidia === canal) {
+        canalMidia = null;
+        aoMidiaRemota?.(null);
+      }
+    };
+  }
+
+  function sincronizarFaixas(atual, g) {
+    const tarefa = filaMidia.catch(() => {}).then(async () => {
+      if (!peerAtivo(atual, g)) return false;
+      const { audio, video } = transceptoresAtuais;
+      // O paciente pode ativar a mídia antes da oferta chegar.
+      if (!audio || !video) return true;
+      for (const [tipo, transceptor] of [["audio", audio], ["video", video]]) {
+        if (!peerAtivo(atual, g)) return false;
+        const track = faixaLocal(tipo);
+        if (transceptor.sender.track !== track) await transceptor.sender.replaceTrack(track);
+      }
+      if (!peerAtivo(atual, g)) return false;
+      publicarEstadoMidia();
+      return true;
+    });
+    filaMidia = tarefa;
+    return tarefa;
+  }
+
+  async function associarOfertaRecebida(atual, g) {
+    if (!peerAtivo(atual, g)) return;
+    const negociados = atual.getTransceivers();
+    for (const tipo of ["audio", "video"]) {
+      const transceptor = negociados.find(t => t.receiver.track.kind === tipo && t.mid !== null);
+      if (!transceptor) throw new Error(`Oferta SDP sem canal de ${tipo}. Reconecte ambos os participantes.`);
+      transceptor.direction = "sendrecv";
+      transceptoresAtuais[tipo] = transceptor;
+    }
+    await sincronizarFaixas(atual, g);
+  }
+
+  async function criarPeer(ice, g) {
     if (!conexaoAtiva()) {
       throw new Error(
         "A conexão já foi encerrada."
@@ -695,21 +789,27 @@ export function iniciarConexaoSala({
     aoEstado?.("conectando");
 
     // =================================================
-    // ENVIAR FAIXAS LOCAIS
+    // RESERVAR CANAIS DE ÁUDIO E VÍDEO
     // =================================================
 
-    for (const track of streamLocal.getTracks()) {
-      if (track.readyState === "live") {
-        atual.addTrack(
-          track,
-          streamLocal
-        );
-      }
+    if (souPsicologo) {
+      transceptoresAtuais = {
+        audio: atual.addTransceiver("audio", { direction: "sendrecv" }),
+        video: atual.addTransceiver("video", { direction: "sendrecv" }),
+      };
+      configurarCanal(atual.createDataChannel("elora-midia"), atual, g);
+    } else {
+      // Nenhum addTransceiver antes de setRemoteDescription no paciente.
+      atual.ondatachannel = ({ channel }) => configurarCanal(channel, atual, g);
     }
 
     // =================================================
     // RECEBER MÍDIA REMOTA
     // =================================================
+
+    // Não dependemos de evento.streams[0], pois as faixas
+    // são associadas a transceivers sem MediaStream remoto
+    // obrigatório. Mantemos um único stream remoto estável.
 
     const remoto = new MediaStream();
 
@@ -718,84 +818,67 @@ export function iniciarConexaoSala({
         return;
       }
 
-      const stream =
-        evento.streams?.[0];
+      const track = evento.track;
 
-      if (stream) {
-        streamRemotoAtual = stream;
-
-      } else {
-        if (
-          !remoto
-            .getTracks()
-            .some(
-              (track) =>
-                track.id === evento.track.id
-            )
-        ) {
-          remoto.addTrack(
-            evento.track
-          );
-        }
-
-        streamRemotoAtual = remoto;
+      if (
+        track &&
+        !remoto
+          .getTracks()
+          .some((existente) => existente.id === track.id)
+      ) {
+        remoto.addTrack(track);
       }
 
-      aoRemoto?.(
-        streamRemotoAtual
-      );
+      streamRemotoAtual = remoto;
+
+      aoRemoto?.(new MediaStream(remoto.getTracks()));
+
+      // Atualizar a interface quando o navegador sinalizar
+      // que a faixa remota começou ou parou de receber mídia.
+      track.onmute = () => {
+        if (peerAtivo(atual, g)) {
+          aoRemoto?.(new MediaStream(remoto.getTracks()));
+        }
+      };
+
+      track.onunmute = () => {
+        if (peerAtivo(atual, g)) {
+          aoRemoto?.(new MediaStream(remoto.getTracks()));
+        }
+      };
+
+      track.onended = () => {
+        if (peerAtivo(atual, g)) {
+          aoRemoto?.(new MediaStream(remoto.getTracks()));
+        }
+      };
     };
 
     // =================================================
     // ESTADO DA CONEXÃO
     // =================================================
 
-    atual.onconnectionstatechange = () => {
-      if (!peerAtivo(atual, g)) {
-        return;
-      }
-
-      const estado =
-        atual.connectionState;
-
-      if (estado === "connected") {
+    function atualizarEstado() {
+      if (!peerAtivo(atual, g)) return;
+      const estado = atual.connectionState;
+      const iceEstado = atual.iceConnectionState;
+      if (estado === "failed" || iceEstado === "failed") {
+        aoEstado?.("desconectado");
+        aoErro?.("Falha na conexão de rede. Tente reconectar.");
+      } else if (estado === "closed" || estado === "disconnected" || iceEstado === "disconnected") {
+        aoEstado?.("desconectado");
+      } else if (estado === "connected" || (!estado && ["connected", "completed"].includes(iceEstado))) {
         aoEstado?.("conectado");
-
-        return;
+      } else {
+        aoEstado?.("conectando");
       }
-
-      if (
-        estado === "failed" ||
-        estado === "disconnected" ||
-        estado === "closed"
-      ) {
-        aoEstado?.("desconectado");
-
-        return;
-      }
-
-      aoEstado?.("conectando");
+    }
+    atual.onconnectionstatechange = atualizarEstado;
+    atual.oniceconnectionstatechange = atualizarEstado;
+    atual.onicecandidateerror = evento => {
+      if (peerAtivo(atual, g)) console.warn("[ELORA WebRTC] ICE:", evento.errorCode);
     };
-
-    // =================================================
-    // ESTADO ICE
-    // =================================================
-
-    atual.oniceconnectionstatechange = () => {
-      if (!peerAtivo(atual, g)) {
-        return;
-      }
-
-      if (
-        atual.iceConnectionState === "failed"
-      ) {
-        aoEstado?.("desconectado");
-
-        aoErro?.(
-          "A conexão de rede foi interrompida. Tente reconectar."
-        );
-      }
-    };
+    if (souPsicologo) await sincronizarFaixas(atual, g);
 
     // =================================================
     // PUBLICAR CANDIDATO LOCAL
@@ -1046,7 +1129,7 @@ export function iniciarConexaoSala({
 
     try {
       const criada =
-        criarPeer(ice, g);
+        await criarPeer(ice, g);
 
       atual = criada.atual;
 
@@ -1060,6 +1143,7 @@ export function iniciarConexaoSala({
       await atual.setRemoteDescription(
         dados.oferta
       );
+      await associarOfertaRecebida(atual, g);
 
       if (!peerAtivo(atual, g)) {
         return;
@@ -1278,7 +1362,7 @@ export function iniciarConexaoSala({
     const {
       atual,
       publicarPendentes,
-    } = criarPeer(ice, g);
+    } = await criarPeer(ice, g);
 
     escutarCandidatos(
       atual,
@@ -1363,12 +1447,6 @@ export function iniciarConexaoSala({
 
   // ===================================================
   // PSICÓLOGO — ATENDER PEDIDOS DE RECONEXÃO
-  //
-  // O profissional continua sendo o único
-  // participante autorizado a criar novas ofertas.
-  //
-  // Os pedidos do paciente são processados
-  // automaticamente e de forma sequencial.
   // ===================================================
 
   async function processarReconexoes(ice) {
@@ -1390,8 +1468,6 @@ export function iniciarConexaoSala({
           pedidoReconexaoPendente;
 
         pedidoReconexaoPendente = null;
-
-        // Ignorar solicitações de gerações antigas.
 
         if (pedido.geracao !== geracao) {
           continue;
@@ -1486,9 +1562,6 @@ export function iniciarConexaoSala({
           return;
         }
 
-        // Não negociar utilizando somente
-        // ofertas armazenadas no cache local.
-
         if (
           snapshot.metadata.fromCache ||
           snapshot.metadata.hasPendingWrites
@@ -1497,9 +1570,6 @@ export function iniciarConexaoSala({
         }
 
         if (!snapshot.exists()) {
-          // Não há oferta para renovar.
-          // Aguardar a primeira oferta do profissional.
-
           pedirOfertaInicial = false;
 
           return;
@@ -1552,9 +1622,6 @@ export function iniciarConexaoSala({
 
       aoEstado?.("aguardando");
 
-      // O profissional sempre inicia
-      // uma nova geração.
-
       if (souPsicologo) {
         await criarOfertaPsicologo(
           ice
@@ -1581,11 +1648,148 @@ export function iniciarConexaoSala({
   void iniciar();
 
   // ===================================================
+  // ATUALIZAR MÍDIA LOCAL
+  //
+  // Pode ser chamado antes ou depois da conexão WebRTC.
+  // Se o PeerConnection ainda não existir, guardamos o
+  // stream para associá-lo quando os transceivers forem
+  // criados. Se já existir, substituímos as faixas sem
+  // renegociar a sessão.
+  // ===================================================
+
+  async function definirMidiaLocal(novoStream) {
+    if (!conexaoAtiva()) {
+      throw new Error(
+        "A conexão não está mais ativa."
+      );
+    }
+
+    if (
+      novoStream !== null &&
+      typeof novoStream?.getTracks !== "function"
+    ) {
+      throw new Error(
+        "O stream de mídia informado é inválido."
+      );
+    }
+
+    streamLocalAtual = novoStream;
+
+    const atual = peer;
+    const g = geracao;
+    if (!peerAtivo(atual, g)) return true;
+    return sincronizarFaixas(atual, g);
+  }
+
+  // ===================================================
+  // DIAGNÓSTICO DA CONEXÃO
+  // ===================================================
+
+  async function obterDiagnostico() {
+    const atual = peer;
+
+    if (!atual || atual.signalingState === "closed") {
+      return {
+        disponivel: false,
+        connectionState: "closed",
+        iceConnectionState: "closed",
+        signalingState: "closed",
+        tipoCandidatoLocal: null,
+        tipoCandidatoRemoto: null,
+        rttMs: null,
+        perdaPacotes: null,
+      };
+    }
+
+    const relatorio = await atual.getStats();
+
+    let parSelecionado = null;
+    let candidatoLocal = null;
+    let candidatoRemoto = null;
+    let pacotesRecebidos = 0;
+    let pacotesPerdidos = 0;
+
+    relatorio.forEach((item) => {
+      if (
+        item.type === "candidate-pair" &&
+        item.state === "succeeded" &&
+        (item.nominated || item.selected)
+      ) {
+        parSelecionado = item;
+      }
+    });
+
+    relatorio.forEach(item => {
+      if (item.type === "transport" && item.selectedCandidatePairId) {
+        parSelecionado = relatorio.get(item.selectedCandidatePairId) || parSelecionado;
+      }
+    });
+
+    if (parSelecionado) {
+      candidatoLocal = relatorio.get(
+        parSelecionado.localCandidateId
+      );
+
+      candidatoRemoto = relatorio.get(
+        parSelecionado.remoteCandidateId
+      );
+    }
+
+    relatorio.forEach((item) => {
+      if (
+        item.type === "inbound-rtp" &&
+        !item.isRemote
+      ) {
+        pacotesRecebidos += item.packetsReceived || 0;
+        pacotesPerdidos += item.packetsLost || 0;
+      }
+    });
+
+    const totalPacotes =
+      pacotesRecebidos + pacotesPerdidos;
+
+    return {
+      disponivel: true,
+      connectionState: atual.connectionState,
+      iceConnectionState: atual.iceConnectionState,
+      iceGatheringState: atual.iceGatheringState,
+      signalingState: atual.signalingState,
+      canais: atual.getTransceivers().map(t => ({ tipo: t.receiver.track.kind, mid: t.mid, direction: t.direction, currentDirection: t.currentDirection, enviando: Boolean(t.sender.track), recebendo: !t.receiver.track.muted })),
+      tipoCandidatoLocal:
+        candidatoLocal?.candidateType || null,
+      tipoCandidatoRemoto:
+        candidatoRemoto?.candidateType || null,
+      protocoloLocal:
+        candidatoLocal?.protocol || null,
+      rttMs: Number.isFinite(
+        parSelecionado?.currentRoundTripTime
+      )
+        ? Math.round(
+            parSelecionado.currentRoundTripTime * 1000
+          )
+        : null,
+      bitrateSaida:
+        parSelecionado?.availableOutgoingBitrate || null,
+      pacotesRecebidos,
+      pacotesPerdidos,
+      percentualPerda: totalPacotes > 0
+        ? Number(
+            (pacotesPerdidos / totalPacotes * 100).toFixed(2)
+          )
+        : null,
+    };
+  }
+
+  // ===================================================
   // CONTROLADOR PÚBLICO
   // ===================================================
 
   return {
     encerrar,
+
+    definirMidiaLocal,
+
+    obterDiagnostico,
 
     estaEncerrada() {
       return encerrada;

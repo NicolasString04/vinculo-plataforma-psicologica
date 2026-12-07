@@ -1,17 +1,19 @@
-
-import { useEffect, useMemo, useState } from "react";
-import { onAuthStateChanged } from "firebase/auth";
 import {
-  collection,
-  endAt,
-  getDocs,
-  limit,
-  orderBy,
-  query,
-  startAt,
-} from "firebase/firestore";
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 
-import { auth, db } from "../../firebase";
+import {
+  onAuthStateChanged,
+} from "firebase/auth";
+
+import { auth } from "../../firebase";
+
+import {
+  buscarPacientesVinculados,
+} from "../../services/acessosPacientesBeta";
+
 import "./PacientesPsicologo.css";
 
 const ABAS = [
@@ -35,6 +37,10 @@ const ABAS = [
   },
 ];
 
+// =====================================================
+// FUNÇÕES AUXILIARES
+// =====================================================
+
 function normalizar(valor = "") {
   return String(valor)
     .normalize("NFD")
@@ -56,7 +62,10 @@ function iniciais(nome = "") {
   );
 }
 
-// Ícones próprios da página.
+// =====================================================
+// ÍCONES
+// =====================================================
+
 function IconePP({ nome, tamanho = 20 }) {
   const base = {
     width: tamanho,
@@ -77,6 +86,7 @@ function IconePP({ nome, tamanho = 20 }) {
         <path d="m16 16 5 5" />
       </>
     ),
+
     users: (
       <>
         <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
@@ -84,22 +94,26 @@ function IconePP({ nome, tamanho = 20 }) {
         <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
       </>
     ),
+
     clock: (
       <>
         <circle cx="12" cy="12" r="9" />
         <path d="M12 7v5l3 2" />
       </>
     ),
+
     layers: (
       <>
         <path d="m12 2 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 17l9 5 9-5" />
       </>
     ),
+
     bell: (
       <>
         <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" />
       </>
     ),
+
     clipboard: (
       <>
         <rect x="5" y="4" width="14" height="18" rx="2" />
@@ -107,20 +121,25 @@ function IconePP({ nome, tamanho = 20 }) {
         <path d="M9 11h6M9 15h6" />
       </>
     ),
+
     calendar: (
       <>
         <rect x="3" y="5" width="18" height="16" rx="2" />
         <path d="M7 3v4M17 3v4M3 10h18" />
       </>
     ),
+
     lock: (
       <>
         <rect x="5" y="10" width="14" height="11" rx="2" />
         <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" />
       </>
     ),
+
     arrow: <path d="m9 18 6-6-6-6" />,
+
     check: <path d="m5 12 4 4L19 6" />,
+
     info: (
       <>
         <circle cx="12" cy="12" r="9" />
@@ -136,11 +155,16 @@ function IconePP({ nome, tamanho = 20 }) {
   );
 }
 
-// Avatar sem fotografia fixa.
+// =====================================================
+// COMPONENTES AUXILIARES
+// =====================================================
+
 function Avatar({ nome, grande = false }) {
   return (
     <span
-      className={`pp-avatar ${grande ? "pp-avatar--grande" : ""}`}
+      className={`pp-avatar ${
+        grande ? "pp-avatar--grande" : ""
+      }`}
       aria-hidden="true"
     >
       {iniciais(nome)}
@@ -209,9 +233,9 @@ function CartaoRecurso({
   );
 }
 
-// Página de pacientes do psicólogo.
-// Consulta apenas o índice pacientesBusca.
-// O acesso a dados clínicos deverá ser validado no backend.
+// =====================================================
+// PÁGINA PRINCIPAL
+// =====================================================
 
 export default function PacientesPsicologo({
   pacientesRelacionados = [],
@@ -219,15 +243,26 @@ export default function PacientesPsicologo({
   onAbrirHistorico,
   onAbrirProntuario,
 }) {
-  const [usuario, setUsuario] = useState(undefined);
+  const [usuario, setUsuario] =
+    useState(undefined);
 
-  const [buscaGeral, setBuscaGeral] = useState("");
-  const [resultados, setResultados] = useState([]);
-  const [buscando, setBuscando] = useState(false);
-  const [erroBusca, setErroBusca] = useState("");
+  const [buscaGeral, setBuscaGeral] =
+    useState("");
 
-  const [aba, setAba] = useState("recentes");
-  const [buscaLocal, setBuscaLocal] = useState("");
+  const [resultados, setResultados] =
+    useState([]);
+
+  const [buscando, setBuscando] =
+    useState(false);
+
+  const [erroBusca, setErroBusca] =
+    useState("");
+
+  const [aba, setAba] =
+    useState("recentes");
+
+  const [buscaLocal, setBuscaLocal] =
+    useState("");
 
   const [selecionadoBusca, setSelecionadoBusca] =
     useState(null);
@@ -236,6 +271,7 @@ export default function PacientesPsicologo({
     useState(null);
 
   // Autenticação Firebase.
+
   useEffect(() => {
     return onAuthStateChanged(
       auth,
@@ -244,70 +280,62 @@ export default function PacientesPsicologo({
     );
   }, []);
 
-  // Busca geral de pacientes cadastrados.
+  // ===================================================
+  // BUSCAR SOMENTE PACIENTES VINCULADOS
+  // ===================================================
+
   useEffect(() => {
     const termo = normalizar(buscaGeral);
 
     setResultados([]);
     setErroBusca("");
 
-    if (!usuario || termo.length < 2) {
+    if (
+      !usuario ||
+      !usuario.emailVerified ||
+      termo.length < 2
+    ) {
       setBuscando(false);
       return;
     }
 
     let cancelado = false;
+
     setBuscando(true);
 
-    const temporizador = setTimeout(async () => {
-      try {
-        const consulta = query(
-          collection(db, "pacientesBusca"),
-          orderBy("nomeBusca"),
-          startAt(termo),
-          endAt(`${termo}\uf8ff`),
-          limit(10)
-        );
+    const temporizador = setTimeout(
+      async () => {
+        try {
+          const encontrados =
+            await buscarPacientesVinculados(
+              termo
+            );
 
-        const resposta = await getDocs(consulta);
+          if (cancelado) return;
 
-        if (cancelado) return;
+          setResultados(encontrados);
 
-        const encontrados = resposta.docs
-          .map((documento) => ({
-            id: documento.id,
-            uid: documento.data().uid || documento.id,
-            nome: documento.data().nome || "Paciente",
-            status: "novo",
-          }))
-          .filter(
-            (paciente) => paciente.uid !== usuario.uid
-          );
+        } catch {
+          if (!cancelado) {
+            setErroBusca(
+              "Não foi possível consultar seus pacientes."
+            );
+          }
 
-        setResultados(encontrados);
-      } catch (erro) {
-        console.error(
-          "Erro na busca de pacientes:",
-          erro
-        );
-
-        if (!cancelado) {
-          setErroBusca(
-            "Não foi possível consultar pacientesBusca. " +
-            "Confira as regras do Firestore."
-          );
+        } finally {
+          if (!cancelado) {
+            setBuscando(false);
+          }
         }
-      } finally {
-        if (!cancelado) {
-          setBuscando(false);
-        }
-      }
-    }, 350);
+      },
+      350
+    );
 
     return () => {
       cancelado = true;
       clearTimeout(temporizador);
     };
+
   }, [buscaGeral, usuario]);
 
   const relacionados = useMemo(
@@ -319,9 +347,11 @@ export default function PacientesPsicologo({
   );
 
   const abaAtual =
-    ABAS.find((item) => item.id === aba) || ABAS[0];
+    ABAS.find((item) => item.id === aba) ||
+    ABAS[0];
 
   // Filtro específico para cada aba.
+
   const listaDaAba = useMemo(() => {
     const termo = normalizar(buscaLocal);
 
@@ -344,7 +374,6 @@ export default function PacientesPsicologo({
   const pacienteAtual =
     selecionadoBusca || pacienteDaLista;
 
-  // Localizar um paciente não cria vínculo.
   function escolherDaBusca(paciente) {
     setSelecionadoBusca(paciente);
     setSelecionadoLista(null);
@@ -360,7 +389,8 @@ export default function PacientesPsicologo({
   }
 
   // Permissões visuais.
-  // O Firebase deverá validar a autorização real.
+  // A autorização efetiva depende das regras do Firestore.
+
   const temVinculo = Boolean(
     pacienteAtual?.vinculoAtivo === true ||
     pacienteAtual?.atendimentoAceito === true
@@ -387,7 +417,6 @@ export default function PacientesPsicologo({
       className="pp-pagina"
       aria-label="Meus Pacientes"
     >
-      {/* CABEÇALHO */}
       <header className="pp-topo">
         <h2>Meus Pacientes</h2>
 
@@ -397,13 +426,13 @@ export default function PacientesPsicologo({
         </p>
       </header>
 
-      {/* CONTAINER PRINCIPAL */}
       <div className="pp-painel">
 
-        {/* BUSCAR NOVO PACIENTE */}
+        {/* BUSCAR PACIENTE VINCULADO */}
+
         <section
           className="pp-busca-global"
-          aria-label="Buscar novo paciente"
+          aria-label="Buscar paciente vinculado"
         >
           <div className="pp-busca-apresentacao">
             <span className="pp-busca-simbolo">
@@ -414,10 +443,11 @@ export default function PacientesPsicologo({
             </span>
 
             <div>
-              <h3>Buscar novo paciente</h3>
+              <h3>Buscar paciente vinculado</h3>
+
               <p>
-                Pesquise pelo nome para localizar
-                um paciente na Elora.
+                Pesquise pelo nome entre pacientes
+                com atendimento confirmado ou concluído.
               </p>
             </div>
           </div>
@@ -431,8 +461,8 @@ export default function PacientesPsicologo({
 
               <input
                 type="search"
-                aria-label="Buscar novo paciente por nome"
-                placeholder="Buscar paciente na plataforma..."
+                aria-label="Buscar paciente vinculado por nome"
+                placeholder="Buscar entre seus pacientes..."
                 value={buscaGeral}
                 onChange={(e) =>
                   setBuscaGeral(e.target.value)
@@ -508,16 +538,19 @@ export default function PacientesPsicologo({
         </section>
 
         {/* CONTEÚDO */}
+
         <div className="pp-conteudo">
           <div className="pp-secao-titulo">
             <IconePP
               nome="users"
               tamanho={21}
             />
+
             <h3>Meus Pacientes</h3>
           </div>
 
           {/* ABAS */}
+
           <div
             className="pp-abas"
             role="tablist"
@@ -558,6 +591,7 @@ export default function PacientesPsicologo({
           </div>
 
           {/* BUSCA DA ABA SELECIONADA */}
+
           <div className="pp-barra-aba">
             <div>
               <h4>{abaAtual.titulo}</h4>
@@ -583,9 +617,11 @@ export default function PacientesPsicologo({
           </div>
 
           {/* COLUNAS */}
+
           <div className="pp-colunas">
 
             {/* LISTA DE PACIENTES */}
+
             <div
               className="pp-lista"
               aria-label="Lista da categoria"
@@ -645,8 +681,10 @@ export default function PacientesPsicologo({
                   const ativo =
                     !selecionadoBusca &&
                     pacienteAtual &&
-                    (pacienteAtual.uid ||
-                      pacienteAtual.id) === id;
+                    (
+                      pacienteAtual.uid ||
+                      pacienteAtual.id
+                    ) === id;
 
                   return (
                     <button
@@ -706,6 +744,7 @@ export default function PacientesPsicologo({
             </div>
 
             {/* PERFIL DO PACIENTE */}
+
             <aside
               className="pp-perfil"
               aria-label="Perfil do paciente selecionado"
@@ -730,7 +769,6 @@ export default function PacientesPsicologo({
                 </div>
               ) : (
                 <>
-                  {/* CABEÇALHO DO PERFIL */}
                   <div className="pp-perfil-cabecalho">
                     <Avatar
                       nome={pacienteAtual.nome}
@@ -751,6 +789,7 @@ export default function PacientesPsicologo({
                   </div>
 
                   {/* INFORMAÇÕES */}
+
                   <div className="pp-dados">
                     <InfoPerfil
                       icone="users"
@@ -790,6 +829,7 @@ export default function PacientesPsicologo({
                   </div>
 
                   {/* FUNCIONALIDADES */}
+
                   <div className="pp-recursos">
                     <CartaoRecurso
                       icone="clipboard"
@@ -820,10 +860,10 @@ export default function PacientesPsicologo({
                         onAbrirProntuario(pacienteAtual)
                       }
                     />
-
                   </div>
 
                   {/* SOLICITAR ACOMPANHAMENTO */}
+
                   <div className="pp-acompanhamento">
                     <button
                       type="button"
@@ -835,13 +875,12 @@ export default function PacientesPsicologo({
                         nome="users"
                         tamanho={18}
                       />
+
                       Solicitar acompanhamento
                     </button>
                   </div>
 
-                  {/* AVISO */}
                   <div className="pp-aviso">
-
                     <IconePP
                       nome="info"
                       tamanho={16}

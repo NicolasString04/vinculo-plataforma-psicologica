@@ -1,16 +1,14 @@
-/**
- * ELORA — HOME PROFISSIONAL
- * Autor: Nicolas Stringari da Silva
- * BETA 0.1
- */
-
 import {
   useEffect,
   useMemo,
   useState,
 } from "react";
 
-import { Link, useNavigate } from "react-router-dom";
+import {
+  Link,
+  useNavigate,
+} from "react-router-dom";
+
 import { createPortal } from "react-dom";
 
 import {
@@ -18,7 +16,10 @@ import {
   signOut,
 } from "firebase/auth";
 
-import { doc, getDoc } from "firebase/firestore";
+import {
+  doc,
+  getDoc,
+} from "firebase/firestore";
 
 import {
   escutarAgendamentosPsicologo,
@@ -28,6 +29,10 @@ import {
 } from "../../services/agendamentosFirebase";
 
 import { auth, db } from "../../firebase";
+
+import {
+  lerPacienteDoAtendimento,
+} from "../../services/acessosPacientesBeta";
 
 import FeedbackElora from "../../components/FeedbackElora";
 import AvaliacaoAtendimento from "../../components/AvaliacaoAtendimento";
@@ -44,7 +49,8 @@ import RelatoriosPsicologo from "./RelatoriosPsicologo";
 import "./PsicologoHome.css";
 
 // =====================================================
-// CONFIGURAÇÕES
+// ELORA — HOME PROFISSIONAL
+// BETA 0.1
 // =====================================================
 
 const FUSO = "America/Sao_Paulo";
@@ -65,7 +71,11 @@ const MENU = [
 // ÍCONES
 // =====================================================
 
-function Icone({ nome, tamanho = 21, className = "" }) {
+function Icone({
+  nome,
+  tamanho = 21,
+  className = "",
+}) {
   const desenhos = {
     home: (
       <>
@@ -339,7 +349,6 @@ function CardMetrica({
 
       <div className="ps-metrica-texto">
         <strong>{valor}</strong>
-
         <span>{titulo}</span>
 
         {detalhe && (
@@ -350,10 +359,7 @@ function CardMetrica({
   );
 }
 
-function CartaoVazio({
-  titulo,
-  texto,
-}) {
+function CartaoVazio({ titulo, texto }) {
   return (
     <div className="ps-vazio">
       <Icone nome="calendar" tamanho={30} />
@@ -401,7 +407,6 @@ function ResumoAgenda({ atendimentos }) {
           >
             <div className="ps-dia-caixa">
               <span>{dia.semana}</span>
-
               <strong>{dia.numero}</strong>
             </div>
 
@@ -631,9 +636,13 @@ export default function PsicologoHome() {
         try {
           const [cadastro, perfil] =
             await Promise.all([
-              getDoc(doc(db, "usuarios", conta.uid)),
+              getDoc(
+                doc(db, "usuarios", conta.uid)
+              ),
 
-              getDoc(doc(db, "psicologos", conta.uid)),
+              getDoc(
+                doc(db, "psicologos", conta.uid)
+              ),
             ]);
 
           if (
@@ -782,7 +791,7 @@ export default function PsicologoHome() {
     profissional?.contaTeste === true;
 
   // ===================================================
-  // IDENTIFICAR PACIENTES
+  // IDENTIFICAR PACIENTES AUTORIZADOS
   // ===================================================
 
   const uidsPacientes = useMemo(() => {
@@ -795,36 +804,81 @@ export default function PsicologoHome() {
     ];
   }, [agendamentosReais]);
 
+  // ===================================================
+  // RECUPERAR NOMES MEDIANTE PROVA DE VÍNCULO
+  // ===================================================
+
   useEffect(() => {
-    if (!usuario?.uid || !contaTeste) {
+    if (
+      !usuario?.uid ||
+      !contaTeste
+    ) {
       return;
     }
 
     let ativo = true;
 
-    const pendentes = uidsPacientes.filter(
-      (uid) =>
-        !Object.prototype.hasOwnProperty.call(
-          nomesPacientes,
-          uid
-        )
-    );
+    const pendentes =
+      uidsPacientes.filter(
+        uid =>
+          agendamentosReais.some(
+            atendimento =>
+              atendimento.pacienteUid === uid &&
+
+              [
+                "solicitado",
+                "confirmado",
+                "concluido",
+              ].includes(atendimento.status)
+          )
+      );
 
     if (!pendentes.length) return;
 
     async function carregarNomes() {
       const resultados =
         await Promise.allSettled(
-          pendentes.map(async (uid) => {
-            const registro = await getDoc(
-              doc(db, "pacientesBusca", uid)
-            );
+          pendentes.map(async uid => {
+            const candidatos =
+              agendamentosReais.filter(
+                atendimento =>
+                  atendimento.pacienteUid === uid
+              );
+
+            const atendimento =
+              candidatos.find(
+                item =>
+                  [
+                    "confirmado",
+                    "concluido",
+                  ].includes(item.status)
+              ) ||
+
+              candidatos.find(
+                item =>
+                  item.status === "solicitado"
+              );
+
+            if (!atendimento) {
+              return {
+                uid,
+
+                nome: "Paciente da Elora",
+              };
+            }
+
+            const registro =
+              await lerPacienteDoAtendimento(
+                atendimento
+              );
 
             return {
               uid,
 
               nome: registro.exists()
+
                 ? registro.data().nome
+
                 : "Paciente da Elora",
             };
           })
@@ -832,18 +886,25 @@ export default function PsicologoHome() {
 
       if (!ativo) return;
 
-      setNomesPacientes((atual) => {
-        const proximo = { ...atual };
+      setNomesPacientes(atual => {
+        const proximo = {
+          ...atual,
+        };
 
-        resultados.forEach((resultado, indice) => {
-          const uid = pendentes[indice];
+        resultados.forEach(
+          (resultado, indice) => {
+            const uid =
+              pendentes[indice];
 
-          proximo[uid] =
-            resultado.status === "fulfilled"
-              ? resultado.value.nome ||
-                "Paciente da Elora"
-              : "Paciente da Elora";
-        });
+            proximo[uid] =
+              resultado.status === "fulfilled"
+
+                ? resultado.value.nome ||
+                  "Paciente da Elora"
+
+                : "Paciente da Elora";
+          }
+        );
 
         return proximo;
       });
@@ -854,10 +915,12 @@ export default function PsicologoHome() {
     return () => {
       ativo = false;
     };
+
   }, [
     usuario?.uid,
     contaTeste,
     uidsPacientes,
+    agendamentosReais,
   ]);
 
   // ===================================================
@@ -885,14 +948,14 @@ export default function PsicologoHome() {
   const solicitacoes = useMemo(() => {
     return agendamentosReais
       .filter(
-        (item) => item.status === "solicitado"
+        item => item.status === "solicitado"
       )
       .sort((a, b) =>
         `${a.data}T${a.hora}`.localeCompare(
           `${b.data}T${b.hora}`
         )
       )
-      .map((item) => ({
+      .map(item => ({
         ...item,
 
         nome:
@@ -913,9 +976,9 @@ export default function PsicologoHome() {
 
     return agendamentosReais
       .filter(
-        (item) => item.status === "confirmado"
+        item => item.status === "confirmado"
       )
-      .filter((item) => {
+      .filter(item => {
         const diferenca = diferencaDias(
           item.data,
           hoje
@@ -924,7 +987,7 @@ export default function PsicologoHome() {
         return diferenca >= 0 &&
           diferenca < 7;
       })
-      .map((item) => ({
+      .map(item => ({
         ...item,
 
         paciente:
@@ -947,6 +1010,65 @@ export default function PsicologoHome() {
   ]);
 
   // ===================================================
+  // PACIENTES RELACIONADOS AO PROFISSIONAL
+  // ===================================================
+
+  const pacientesRelacionados = useMemo(() => {
+    return Array.from(
+      new Map(
+        agendamentosReais
+
+          .filter(
+            atendimento =>
+              [
+                "solicitado",
+                "confirmado",
+                "concluido",
+              ].includes(atendimento.status)
+          )
+
+          .sort(
+            (a, b) =>
+              Number(a.status !== "solicitado") -
+              Number(b.status !== "solicitado")
+          )
+
+          .map(
+            atendimento => [
+              atendimento.pacienteUid,
+
+              {
+                id:
+                  atendimento.pacienteUid,
+
+                uid:
+                  atendimento.pacienteUid,
+
+                nome:
+                  nomesPacientes[
+                    atendimento.pacienteUid
+                  ] || "Paciente da Elora",
+
+                status:
+                  atendimento.status === "solicitado"
+
+                    ? "solicitacoes"
+
+                    : "recentes",
+
+                atendimentoAceito:
+                  atendimento.status !== "solicitado",
+              },
+            ]
+          )
+      ).values()
+    );
+  }, [
+    agendamentosReais,
+    nomesPacientes,
+  ]);
+
+  // ===================================================
   // AUTORIZAÇÃO DAS FUNCIONALIDADES DA BETA
   // ===================================================
 
@@ -959,7 +1081,7 @@ export default function PsicologoHome() {
   );
 
   // ===================================================
-  // NOVO — AVALIAÇÃO MÉDIA REAL
+  // AVALIAÇÃO MÉDIA REAL
   // ===================================================
 
   const avaliacaoMedia = useAvaliacaoMedia(
@@ -1010,7 +1132,7 @@ export default function PsicologoHome() {
   const concluidos = useMemo(() => {
     return agendamentosReais
       .filter(
-        (item) =>
+        item =>
           item.status === "concluido" &&
           item.psicologoUid === usuario?.uid
       )
@@ -1031,9 +1153,11 @@ export default function PsicologoHome() {
   );
 
   const atendimentoAvaliacao = podeRegistrar
+
     ? concluidos.find(
-        (item) => item.id === avaliacaoId
+        item => item.id === avaliacaoId
       )
+
     : null;
 
   // ===================================================
@@ -1042,15 +1166,15 @@ export default function PsicologoHome() {
 
   const registrosEnviados = concluidos
     .map(
-      (item) => avaliacoes.porId[item.id]
+      item => avaliacoes.porId[item.id]
     )
     .filter(
-      (item) => item?.estado === "enviado"
+      item => item?.estado === "enviado"
     );
 
   const comparecimentos =
     registrosEnviados.filter(
-      (item) =>
+      item =>
         [
           "presente",
           "atraso",
@@ -1064,7 +1188,7 @@ export default function PsicologoHome() {
       ? Math.round(
           (
             comparecimentos.filter(
-              (item) =>
+              item =>
                 item.comparecimento !== "ausente"
             ).length /
             comparecimentos.length
@@ -1074,7 +1198,7 @@ export default function PsicologoHome() {
       : null;
 
   const realizados = registrosEnviados.filter(
-    (item) =>
+    item =>
       ["normal", "parcial"].includes(
         item.resultadoSessao
       )
@@ -1253,7 +1377,6 @@ export default function PsicologoHome() {
       {/* BARRA SUPERIOR */}
 
       <header className="ps-topbar">
-
         <Link
           to="/psicologo"
           className="ps-marca"
@@ -1308,7 +1431,7 @@ export default function PsicologoHome() {
               aria-expanded={notificacoesAbertas}
               onClick={() => {
                 setNotificacoesAbertas(
-                  (valor) => !valor
+                  valor => !valor
                 );
 
                 setMenuContaAberto(false);
@@ -1355,7 +1478,7 @@ export default function PsicologoHome() {
               aria-expanded={menuContaAberto}
               onClick={() => {
                 setMenuContaAberto(
-                  (valor) => !valor
+                  valor => !valor
                 );
 
                 setNotificacoesAbertas(false);
@@ -1397,7 +1520,6 @@ export default function PsicologoHome() {
               </div>
             )}
           </div>
-
         </div>
       </header>
 
@@ -1489,7 +1611,7 @@ export default function PsicologoHome() {
             className="ps-menu-lateral"
             aria-label="Menu do psicólogo"
           >
-            {MENU.map((item) => (
+            {MENU.map(item => (
               <button
                 key={item.id}
                 type="button"
@@ -1541,9 +1663,7 @@ export default function PsicologoHome() {
 
         <main className="ps-main">
 
-          {/* ===========================================
-              CABEÇALHO E PRONTO SOCORRO PSICOLÓGICO
-          =========================================== */}
+          {/* CABEÇALHO E PLANTÃO */}
 
           <section
             className={`ps-bem-vindo ${
@@ -1567,7 +1687,7 @@ export default function PsicologoHome() {
                   </>
                 ) : (
                   MENU.find(
-                    (item) => item.id === secao
+                    item => item.id === secao
                   )?.titulo || "Suporte"
                 )}
               </h1>
@@ -1636,7 +1756,7 @@ export default function PsicologoHome() {
               )}
             </div>
 
-            {/* NOVO — SELETOR DO PLANTÃO */}
+            {/* SELETOR DO PLANTÃO */}
 
             {podeRegistrar && (
               <PlantaoPsicologico
@@ -1645,7 +1765,6 @@ export default function PsicologoHome() {
                 visivel={secao === "painel"}
               />
             )}
-
           </section>
 
           {/* AVISO DA BETA */}
@@ -1720,8 +1839,6 @@ export default function PsicologoHome() {
                   titulo="Atendimentos na semana"
                 />
 
-                {/* NOVO — NOTA REAL DO PROFISSIONAL */}
-
                 <CardMetrica
                   icone="star"
                   valor={notaProfissional}
@@ -1769,7 +1886,6 @@ export default function PsicologoHome() {
               {/* AGENDA E SOLICITAÇÕES */}
 
               <div className="ps-dois-paineis">
-
                 <section
                   className="ps-card ps-card-agenda"
                   id="ps-agenda"
@@ -1839,7 +1955,6 @@ export default function PsicologoHome() {
                     onDecisao={tratarSolicitacao}
                   />
                 </section>
-
               </div>
 
               {/* PROGRESSO DO PERFIL */}
@@ -1908,16 +2023,19 @@ export default function PsicologoHome() {
                       "Visualizar agenda",
                       "calendar",
                     ],
+
                     [
                       "pacientes",
                       "Buscar paciente",
                       "userPlus",
                     ],
+
                     [
                       "relatorios",
                       "Criar relatório",
                       "file",
                     ],
+
                     [
                       "perfil",
                       "Ver perfil profissional",
@@ -1949,13 +2067,12 @@ export default function PsicologoHome() {
                   ))}
                 </div>
               </section>
-
             </>
 
           ) : secao === "agenda" ? (
 
             /* =========================================
-               MINHA AGENDA — DUAS SUBABAS
+               MINHA AGENDA
             ========================================= */
 
             <>
@@ -1972,10 +2089,10 @@ export default function PsicologoHome() {
                 <AgendaPsicologo
                   atendimentos={agendamentosReais}
                   nomesPacientes={nomesPacientes}
-                  aoAceitar={(id) =>
+                  aoAceitar={id =>
                     tratarSolicitacao(id, "aceita")
                   }
-                  aoRecusar={(id) =>
+                  aoRecusar={id =>
                     tratarSolicitacao(id, "recusada")
                   }
                   emAcao={acaoId}
@@ -2012,7 +2129,6 @@ export default function PsicologoHome() {
                   </div>
                 )}
               </div>
-
             </>
 
           ) : secao === "solicitacoes" ? (
@@ -2089,7 +2205,6 @@ export default function PsicologoHome() {
 
               ) : (
                 <>
-
                   <p
                     className="ps-nota-interna"
                     role="status"
@@ -2108,7 +2223,7 @@ export default function PsicologoHome() {
                   {/* HISTÓRICO */}
 
                   <div className="ps-solicitacoes-lista">
-                    {concluidos.map((item) => {
+                    {concluidos.map(item => {
                       const registro =
                         avaliacoes.porId[item.id];
 
@@ -2212,7 +2327,6 @@ export default function PsicologoHome() {
                       );
                     })}
                   </div>
-
                 </>
               )}
             </section>
@@ -2223,7 +2337,11 @@ export default function PsicologoHome() {
                MEUS PACIENTES
             ========================================= */
 
-            <PacientesPsicologo />
+            <PacientesPsicologo
+              pacientesRelacionados={
+                pacientesRelacionados
+              }
+            />
 
           ) : secao === "perfil" ? (
 
@@ -2368,12 +2486,11 @@ export default function PsicologoHome() {
               <p>
                 {secao === "prontuarios"
 
-                  ? "Área reservada para a futura gestão segura de prontuários. Nenhum dado clínico é criado ou armazenado nesta demonstração."
+                  ? "Área reservada para a futura gestão segura de prontuários. Nenhum dado clínico deve ser criado ou armazenado nesta demonstração."
 
                   : "O canal de suporte será configurado futuramente."}
               </p>
             </section>
-
           )}
 
           {/* RODAPÉ */}
@@ -2388,7 +2505,6 @@ export default function PsicologoHome() {
 
             <FeedbackElora />
           </footer>
-
         </main>
       </div>
 
@@ -2414,7 +2530,6 @@ export default function PsicologoHome() {
 
           document.body
         )}
-
     </div>
   );
 }

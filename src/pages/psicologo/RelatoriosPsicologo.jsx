@@ -12,30 +12,26 @@ import {
   getDocs,
   limit,
   onSnapshot,
-  orderBy,
   query,
   runTransaction,
   serverTimestamp,
-  startAt,
-  endAt,
   where,
 } from "firebase/firestore";
 
 import { auth, db } from "../../firebase";
 
+import {
+  buscarPacientesVinculados,
+} from "../../services/acessosPacientesBeta";
+
 import "./RelatoriosPsicologo.css";
 
 // ======================================================
 // ELORA — RELATÓRIOS DO PSICÓLOGO
-// Autor: Nicolas Stringari da Silva
 // BETA 0.1
 // ======================================================
 
 const MAX_ANOTACOES = 10000;
-
-// ======================================================
-// UTILITÁRIOS
-// ======================================================
 
 function normalizar(valor = "") {
   return String(valor)
@@ -50,7 +46,6 @@ function exibirData(valor) {
 
   if (/^\d{4}-\d{2}-\d{2}$/.test(valor)) {
     const [ano, mes, dia] = valor.split("-");
-
     return `${dia}/${mes}/${ano}`;
   }
 
@@ -130,16 +125,12 @@ function exibirStatus(status) {
   switch (status) {
     case "finalizado":
       return "Finalizado";
-
     case "rascunho":
       return "Rascunho";
-
     case "concluido":
       return "Concluído";
-
     case "confirmado":
       return "Confirmado";
-
     default:
       return status || "—";
   }
@@ -191,10 +182,7 @@ function mensagemErroRelatorio(erro) {
 // ÍCONES
 // ======================================================
 
-function Icone({
-  nome,
-  tamanho = 20,
-}) {
+function Icone({ nome, tamanho = 20 }) {
   const desenhos = {
     arquivo: (
       <>
@@ -271,10 +259,7 @@ function Icone({
 // FOTO DO PACIENTE
 // ======================================================
 
-function MiniFoto({
-  pessoa,
-  tamanho = 40,
-}) {
+function MiniFoto({ pessoa, tamanho = 40 }) {
   const [fotoComErro, setFotoComErro] =
     useState(null);
 
@@ -329,7 +314,7 @@ function MiniFoto({
 }
 
 // ======================================================
-// NOVO — MODAL DE VISUALIZAÇÃO DO RELATÓRIO
+// MODAL DE VISUALIZAÇÃO
 // ======================================================
 
 function VisualizarRelatorio({
@@ -343,8 +328,6 @@ function VisualizarRelatorio({
   const finalizado =
     relatorio.status === "finalizado";
 
-  // Controle de foco e fechamento pelo Escape.
-
   useEffect(() => {
     const focoAnterior = document.activeElement;
 
@@ -354,7 +337,6 @@ function VisualizarRelatorio({
       if (evento.key === "Escape") {
         evento.preventDefault();
         evento.stopPropagation();
-
         onFechar();
         return;
       }
@@ -379,9 +361,11 @@ function VisualizarRelatorio({
       const ultimo =
         elementos[elementos.length - 1];
 
-      if (!modalRef.current.contains(
-        document.activeElement
-      )) {
+      if (
+        !modalRef.current.contains(
+          document.activeElement
+        )
+      ) {
         evento.preventDefault();
         primeiro.focus();
         return;
@@ -438,15 +422,10 @@ function VisualizarRelatorio({
         aria-modal="true"
         aria-labelledby="rp-detalhe-titulo"
       >
-        {/* CABEÇALHO */}
-
         <header className="rp-detalhe-cabecalho">
           <div className="rp-detalhe-marca">
             <span className="rp-detalhe-icone">
-              <Icone
-                nome="arquivo"
-                tamanho={27}
-              />
+              <Icone nome="arquivo" tamanho={27} />
             </span>
 
             <div>
@@ -468,19 +447,11 @@ function VisualizarRelatorio({
             title="Fechar"
             onClick={onFechar}
           >
-            <Icone
-              nome="fechar"
-              tamanho={21}
-            />
+            <Icone nome="fechar" tamanho={21} />
           </button>
         </header>
 
-        {/* CONTEÚDO COM ROLAGEM INTERNA */}
-
         <div className="rp-detalhe-corpo">
-
-          {/* IDENTIFICAÇÃO DO PACIENTE */}
-
           <section className="rp-detalhe-paciente">
             <div className="rp-detalhe-avatar">
               <MiniFoto
@@ -504,10 +475,7 @@ function VisualizarRelatorio({
 
               <div className="rp-detalhe-metadados">
                 <span>
-                  <Icone
-                    nome="calendario"
-                    tamanho={16}
-                  />
+                  <Icone nome="calendario" tamanho={16} />
 
                   {exibirData(
                     relatorio.dataAtendimento
@@ -516,10 +484,7 @@ function VisualizarRelatorio({
 
                 {relatorio.horaAtendimento && (
                   <span>
-                    <Icone
-                      nome="relogio"
-                      tamanho={16}
-                    />
+                    <Icone nome="relogio" tamanho={16} />
 
                     {relatorio.horaAtendimento}
                   </span>
@@ -545,15 +510,9 @@ function VisualizarRelatorio({
             </span>
           </section>
 
-          {/* ANOTAÇÕES */}
-
           <section className="rp-detalhe-anotacoes">
             <div className="rp-detalhe-secao-titulo">
-              <Icone
-                nome="caneta"
-                tamanho={21}
-              />
-
+              <Icone nome="caneta" tamanho={21} />
               <h3>Anotações</h3>
             </div>
 
@@ -566,8 +525,6 @@ function VisualizarRelatorio({
                 "Nenhuma anotação registrada."}
             </div>
           </section>
-
-          {/* PROFISSIONAL RESPONSÁVEL */}
 
           <section className="rp-detalhe-profissional">
             <span className="rp-detalhe-profissional-icone">
@@ -591,8 +548,6 @@ function VisualizarRelatorio({
             </div>
           </section>
         </div>
-
-        {/* RODAPÉ */}
 
         <footer className="rp-detalhe-rodape">
           <div
@@ -632,11 +587,7 @@ function VisualizarRelatorio({
                   className="rp-primario"
                   onClick={() => onEditar(relatorio)}
                 >
-                  <Icone
-                    nome="caneta"
-                    tamanho={17}
-                  />
-
+                  <Icone nome="caneta" tamanho={17} />
                   Editar rascunho
                 </button>
               )}
@@ -656,7 +607,7 @@ function VisualizarRelatorio({
 }
 
 // ======================================================
-// SELETOR DE PACIENTES
+// SELETOR DE PACIENTES VINCULADOS
 // ======================================================
 
 function SeletorPaciente({
@@ -669,12 +620,20 @@ function SeletorPaciente({
   bloqueado = false,
 }) {
   const [opcoes, setOpcoes] = useState([]);
-  const [carregando, setCarregando] = useState(false);
+
+  const [carregando, setCarregando] =
+    useState(false);
+
   const [erro, setErro] = useState("");
+
   const [aberto, setAberto] = useState(false);
 
   useEffect(() => {
-    if (selecionado || !aberto || bloqueado) {
+    if (
+      selecionado ||
+      !aberto ||
+      bloqueado
+    ) {
       return;
     }
 
@@ -686,42 +645,21 @@ function SeletorPaciente({
       setOpcoes([]);
 
       try {
-        const termo = normalizar(valor);
-
-        const referencia =
-          collection(db, "pacientesBusca");
-
-        const consulta = termo
-          ? query(
-              referencia,
-              orderBy("nomeBusca"),
-              startAt(termo),
-              endAt(`${termo}\uf8ff`),
-              limit(15)
-            )
-          : query(
-              referencia,
-              orderBy("nomeBusca"),
-              limit(15)
-            );
-
-        const resultado = await getDocs(consulta);
+        const encontrados =
+          await buscarPacientesVinculados(
+            valor
+          );
 
         if (!ativo) return;
 
-        setOpcoes(
-          resultado.docs.map((documento) => ({
-            ...documento.data(),
-            uid: documento.id,
-          }))
-        );
+        setOpcoes(encontrados);
 
       } catch (falha) {
         if (!ativo) return;
 
         setErro(
           falha.code === "permission-denied"
-            ? "Sem permissão para pesquisar pacientes."
+            ? "Sem permissão para consultar pacientes."
             : "Não foi possível realizar a pesquisa."
         );
 
@@ -758,9 +696,7 @@ function SeletorPaciente({
             tamanho={42}
           />
 
-          <strong>
-            {selecionado.nome}
-          </strong>
+          <strong>{selecionado.nome}</strong>
 
           {!bloqueado && (
             <button
@@ -879,10 +815,6 @@ function RelatoriosConteudo({
   nomeProfissional = "Psicólogo",
   crp = "",
 }) {
-  // ====================================================
-  // ESTADOS
-  // ====================================================
-
   const [relatorios, setRelatorios] = useState([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
@@ -911,16 +843,20 @@ function RelatoriosConteudo({
   const [visualizando, setVisualizando] =
     useState(null);
 
-  const [agendamentos, setAgendamentos] = useState([]);
-  const [agendamentoId, setAgendamentoId] = useState("");
+  const [agendamentos, setAgendamentos] =
+    useState([]);
+
+  const [agendamentoId, setAgendamentoId] =
+    useState("");
 
   const [carregandoAgenda, setCarregandoAgenda] =
     useState(false);
 
-  const [erroAgenda, setErroAgenda] = useState("");
+  const [erroAgenda, setErroAgenda] =
+    useState("");
 
   // ====================================================
-  // CONTROLE DO MODO DE EDIÇÃO
+  // CONTROLE DE EDIÇÃO
   // ====================================================
 
   const modoEdicao = Boolean(editando);
@@ -1015,7 +951,6 @@ function RelatoriosConteudo({
       setAgendamentos([]);
       setCarregandoAgenda(false);
       setErroAgenda("");
-
       return;
     }
 
@@ -1046,11 +981,9 @@ function RelatoriosConteudo({
             return (
               agendamento.pacienteUid ===
                 pacienteModal.uid &&
-
               ["confirmado", "concluido"].includes(
                 agendamento.status
               ) &&
-
               Boolean(
                 lerDataAgendamento(agendamento)
               )
@@ -1213,7 +1146,7 @@ function RelatoriosConteudo({
   }
 
   // ====================================================
-  // EDITAR RASCUNHO EXISTENTE
+  // EDITAR RASCUNHO
   // ====================================================
 
   function abrirEdicao(relatorio) {
@@ -1292,11 +1225,12 @@ function RelatoriosConteudo({
       setErroModal(
         "Sua sessão não está autorizada."
       );
-
       return;
     }
 
-    if (!["rascunho", "finalizado"].includes(status)) {
+    if (
+      !["rascunho", "finalizado"].includes(status)
+    ) {
       return;
     }
 
@@ -1311,7 +1245,6 @@ function RelatoriosConteudo({
       setErroModal(
         "O limite de 10.000 caracteres foi ultrapassado."
       );
-
       return;
     }
 
@@ -1319,7 +1252,6 @@ function RelatoriosConteudo({
       setErroModal(
         "Os dados do atendimento selecionado são inválidos."
       );
-
       return;
     }
 
@@ -1328,7 +1260,6 @@ function RelatoriosConteudo({
         setErroModal(
           "Preencha as anotações antes de finalizar."
         );
-
         return;
       }
 
@@ -1336,7 +1267,6 @@ function RelatoriosConteudo({
         setErroModal(
           "Selecione um atendimento antes de finalizar."
         );
-
         return;
       }
 
@@ -1351,10 +1281,6 @@ function RelatoriosConteudo({
     setSalvando(true);
 
     try {
-      // ================================================
-      // ATUALIZAR DOCUMENTO EXISTENTE
-      // ================================================
-
       if (modoEdicao) {
         const referencia = doc(
           db,
@@ -1430,10 +1356,6 @@ function RelatoriosConteudo({
         );
 
       } else {
-        // ==============================================
-        // CRIAR NOVO RELATÓRIO MANUAL
-        // ==============================================
-
         await addDoc(
           collection(db, "relatorios"),
 
@@ -1502,8 +1424,6 @@ function RelatoriosConteudo({
   return (
     <div className="rp-pagina">
 
-      {/* CABEÇALHO */}
-
       <div className="rp-topo">
         <p>
           Consulte e organize os registros vinculados
@@ -1518,8 +1438,6 @@ function RelatoriosConteudo({
           ＋ Novo relatório
         </button>
       </div>
-
-      {/* BUSCA DE PACIENTES */}
 
       <div className="rp-barra-pesquisa">
         <SeletorPaciente
@@ -1538,8 +1456,6 @@ function RelatoriosConteudo({
         />
       </div>
 
-      {/* LISTAGEM DE RELATÓRIOS */}
-
       <section className="rp-painel">
         <h2>
           {pacienteBusca
@@ -1554,8 +1470,6 @@ function RelatoriosConteudo({
           Registros finalizados ficam disponíveis
           para consulta.
         </p>
-
-        {/* FILTROS */}
 
         <div
           className="rp-filtros"
@@ -1639,8 +1553,7 @@ function RelatoriosConteudo({
                         <MiniFoto
                           pessoa={{
                             nome: relatorio.pacienteNome,
-                            fotoURL:
-                              relatorio.pacienteFotoURL,
+                            fotoURL: relatorio.pacienteFotoURL,
                           }}
                           tamanho={34}
                         />
@@ -1716,9 +1629,7 @@ function RelatoriosConteudo({
         )}
       </section>
 
-      {/* ==============================================
-          MODAL DE CRIAÇÃO E EDIÇÃO
-      ============================================== */}
+      {/* MODAL DE CRIAÇÃO E EDIÇÃO */}
 
       {aberto && (
         <div
@@ -1765,15 +1676,12 @@ function RelatoriosConteudo({
             </div>
 
             <div className="rp-modal-scroll">
-
               {rascunhoDaSala(editando) && (
                 <p className="rp-aviso" role="status">
                   Rascunho gerado automaticamente
                   no encerramento do atendimento online.
                 </p>
               )}
-
-              {/* INFORMAÇÕES INICIAIS */}
 
               <div className="rp-dados">
                 <SeletorPaciente
@@ -2020,9 +1928,7 @@ function RelatoriosConteudo({
         </div>
       )}
 
-      {/* ==============================================
-          NOVO MODAL DE VISUALIZAÇÃO
-      ============================================== */}
+      {/* VISUALIZAÇÃO DO RELATÓRIO */}
 
       {visualizando && (
         <VisualizarRelatorio

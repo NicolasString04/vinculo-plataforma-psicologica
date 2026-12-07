@@ -1361,3 +1361,18 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* ===================================================
+   CORREÇÃO DAS FOTOS DE PERFIL
+=================================================== */
+
+.mc-avatar-grande img,
+.mc-avatar-topo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  object-position: center;
+  border-radius: 50%;
+}

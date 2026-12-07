@@ -1,0 +1,13 @@
+.gcloudignore
+.git/
+.gitignore
+
+#!include:.gitignore
+
+.venv/
+public/
+backend/tests/
+backend/testeFeedback.mjs
+
+*.pdf
+*.docx

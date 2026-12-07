@@ -18,9 +18,13 @@ import { auth, db } from "../../firebase";
 import FeedbackElora from "../../components/FeedbackElora";
 
 import "./ClienteHome.css";
+
 import useCatalogoBeta from "../../hooks/useCatalogoBeta";
 import usePlantaoPaciente from "../../hooks/usePlantaoPaciente";
-import PlantaoPaciente, { tituloPlantao } from "./PlantaoPaciente";
+
+import PlantaoPaciente, {
+  tituloPlantao,
+} from "./PlantaoPaciente";
 
 import AgendamentoPaciente, {
   ResumoAgendamentosHome,
@@ -91,7 +95,6 @@ function Icone({ tipo, tamanho = 20 }) {
           height="16"
           rx="2"
         />
-
         <path d="M16 3v4M8 3v4M3 10h18" />
       </>
     ),
@@ -138,7 +141,6 @@ function Icone({ tipo, tamanho = 20 }) {
           height="14"
           rx="2"
         />
-
         <path d="M8 22h8M12 18v4" />
       </>
     ),
@@ -205,13 +207,10 @@ export default function ClienteHome() {
   // ESTADOS DA CONTA
   // ===================================================
 
-  const [usuario, setUsuario] =
-    useState(null);
+  const [usuario, setUsuario] = useState(null);
 
-  const [
-    carregandoConta,
-    setCarregandoConta,
-  ] = useState(true);
+  const [carregandoConta, setCarregandoConta] =
+    useState(true);
 
   const [erroConta, setErroConta] =
     useState("");
@@ -251,29 +250,44 @@ export default function ClienteHome() {
   // BUSCA E ORDENAÇÃO
   // ===================================================
 
-  const [busca, setBusca] =
-    useState("");
+  const [busca, setBusca] = useState("");
 
   const [ordenacao, setOrdenacao] =
     useState("relevantes");
 
-  const [
-    tipoAtendimento,
-    setTipoAtendimento,
-  ] = useState("agendamento");
+  const [tipoAtendimento, setTipoAtendimento] =
+    useState("agendamento");
 
-  const plantao = usePlantaoPaciente(usuario?.uid);
-  const [profissionalPlantao, setProfissionalPlantao] = useState(null);
-  const [estadoPlantaoAberto, setEstadoPlantaoAberto] = useState(false);
-  const { profissionais: profissionaisVisiveis, carregandoProfissionais, erroProfissionais } = useCatalogoBeta(
-    usuario?.uid, tipoAtendimento, `${atualizacao}:${plantao.pedido?.id || ""}:${plantao.pedido?.status || ""}`
+  // ===================================================
+  // PLANTÃO PSICOLÓGICO
+  // ===================================================
+
+  const plantao = usePlantaoPaciente(
+    usuario?.uid
   );
 
+  const [profissionalPlantao, setProfissionalPlantao] =
+    useState(null);
 
-  const [
-    perfilAberto,
-    setPerfilAberto,
-  ] = useState(null);
+  const [estadoPlantaoAberto, setEstadoPlantaoAberto] =
+    useState(false);
+
+  // ===================================================
+  // CATÁLOGO REAL DA API PROFISSIONAL
+  // ===================================================
+
+  const {
+    profissionais: profissionaisVisiveis,
+    carregandoProfissionais,
+    erroProfissionais,
+  } = useCatalogoBeta(
+    usuario?.uid,
+    tipoAtendimento,
+    `${atualizacao}:${plantao.pedido?.id || ""}:${plantao.pedido?.status || ""}`
+  );
+
+  const [perfilAberto, setPerfilAberto] =
+    useState(null);
 
   const [
     profissionalAgendamento,
@@ -312,12 +326,15 @@ export default function ClienteHome() {
 
       async (conta) => {
         const atual = ++versao;
+
         if (!ativo) return;
+
         setUsuario(null);
         setProfissionalAgendamento(null);
         setProfissionalPlantao(null);
         setEstadoPlantaoAberto(false);
         setCarregandoConta(true);
+
         if (!conta) {
           if (ativo) {
             setCarregandoConta(false);
@@ -331,7 +348,12 @@ export default function ClienteHome() {
         }
 
         try {
-          if (!conta.emailVerified) throw new Error("Confirme seu e-mail antes de acessar a Elora.");
+          if (!conta.emailVerified) {
+            throw new Error(
+              "Confirme seu e-mail antes de acessar a Elora."
+            );
+          }
+
           const registro = await getDoc(
             doc(db, "usuarios", conta.uid)
           );
@@ -400,13 +422,25 @@ export default function ClienteHome() {
 
   }, [navigate]);
 
+  // ===================================================
+  // FILTRAGEM DOS PROFISSIONAIS
+  //
+  // ATUALIZAÇÃO:
+  // - Agendamento: exibir todos os profissionais
+  //   elegíveis retornados pela API.
+  // - Profissionais sem agenda continuam visíveis.
+  // - Plantão: somente profissionais disponíveis.
+  // ===================================================
+
   const resultados = useMemo(() => {
     const termo = normalizar(busca);
 
     const lista = profissionaisVisiveis.filter(
       (profissional) => {
 
+        // =============================================
         // TIPO DE ATENDIMENTO
+        // =============================================
 
         if (
           tipoAtendimento === "espontaneo" &&
@@ -415,14 +449,17 @@ export default function ClienteHome() {
           return false;
         }
 
-        if (
-          tipoAtendimento === "agendamento" &&
-          !profissional.aceitaAgendamentos
-        ) {
-          return false;
-        }
+        // IMPORTANTE:
+        // Não excluir profissionais do agendamento
+        // somente porque ainda não configuraram
+        // sua disponibilidade.
+        //
+        // O botão de agendamento será controlado
+        // individualmente no card do profissional.
 
+        // =============================================
         // SEXO DO PROFISSIONAL
+        // =============================================
 
         if (
           filtros.sexo &&
@@ -431,45 +468,44 @@ export default function ClienteHome() {
           return false;
         }
 
+        // =============================================
         // ESPECIALIDADES
+        // =============================================
 
         if (
           filtros.especialidade &&
-
           !profissional.especialidades.some(
             (item) =>
               normalizar(item).includes(
-                normalizar(
-                  filtros.especialidade
-                )
+                normalizar(filtros.especialidade)
               )
           )
         ) {
           return false;
         }
 
+        // =============================================
         // ABORDAGEM
+        // =============================================
 
         if (
           filtros.abordagem &&
-
           !profissional.abordagens.some(
             (item) =>
               normalizar(item).includes(
-                normalizar(
-                  filtros.abordagem
-                )
+                normalizar(filtros.abordagem)
               )
           )
         ) {
           return false;
         }
 
+        // =============================================
         // FORMATOS DE ATENDIMENTO
+        // =============================================
 
         if (
           filtros.formatos.length &&
-
           !filtros.formatos.some(
             (formato) =>
               profissional.formatos.some(
@@ -483,7 +519,9 @@ export default function ClienteHome() {
           return false;
         }
 
+        // =============================================
         // BUSCA TEXTUAL
+        // =============================================
 
         if (termo) {
           const textoBusca = normalizar(
@@ -505,7 +543,9 @@ export default function ClienteHome() {
       }
     );
 
+    // =================================================
     // ORDENAÇÃO POR NOME
+    // =================================================
 
     if (ordenacao === "nome") {
       lista.sort((a, b) =>
@@ -516,7 +556,9 @@ export default function ClienteHome() {
       );
     }
 
+    // =================================================
     // ORDENAÇÃO POR DISPONIBILIDADE
+    // =================================================
 
     if (ordenacao === "online") {
       lista.sort(
@@ -544,9 +586,7 @@ export default function ClienteHome() {
     setRascunho((atual) => ({
       ...atual,
 
-      formatos: atual.formatos.includes(
-        formato
-      )
+      formatos: atual.formatos.includes(formato)
         ? atual.formatos.filter(
             (item) => item !== formato
           )
@@ -611,9 +651,7 @@ export default function ClienteHome() {
   if (carregandoConta) {
     return (
       <main className="eh-pagina-estado">
-
         Preparando seu espaço na Elora...
-
       </main>
     );
   }
@@ -653,9 +691,9 @@ export default function ClienteHome() {
   return (
     <div className="eh-page eh-cliente">
 
-      {/* =================================================
+      {/* ===============================================
           CABEÇALHO E BANNER
-          ================================================= */}
+          =============================================== */}
 
       <div className="eh-topo">
 
@@ -670,14 +708,12 @@ export default function ClienteHome() {
               to="/cliente"
               aria-label="Elora — início"
             >
-
               <img
                 src="/images/logo-elora.png"
                 alt=""
               />
 
               <span>elora</span>
-
             </Link>
 
             {/* MENU MOBILE */}
@@ -700,9 +736,7 @@ export default function ClienteHome() {
                 )
               }
             >
-
               <Icone tipo="menu" />
-
             </button>
 
             {/* NAVEGAÇÃO PRINCIPAL */}
@@ -727,11 +761,8 @@ export default function ClienteHome() {
                   setMenuMobileAberto(false)
                 }
               >
-
                 <Icone tipo="inicio" />
-
                 Início
-
               </Link>
 
               {/* BUSCAR PSICÓLOGO */}
@@ -743,11 +774,8 @@ export default function ClienteHome() {
                   setMenuMobileAberto(false)
                 }
               >
-
                 <Icone tipo="busca" />
-
                 Buscar Psicólogo(a)
-
               </a>
 
               {/* MEUS ATENDIMENTOS */}
@@ -759,11 +787,8 @@ export default function ClienteHome() {
                   setMenuMobileAberto(false)
                 }
               >
-
                 <Icone tipo="calendario" />
-
                 Meus Atendimentos
-
               </Link>
 
               {/* TRIAGEM */}
@@ -775,11 +800,8 @@ export default function ClienteHome() {
                   setMenuMobileAberto(false)
                 }
               >
-
                 <Icone tipo="coracao" />
-
                 Triagem
-
               </Link>
 
               {/* MINHA CONTA */}
@@ -791,11 +813,8 @@ export default function ClienteHome() {
                   setMenuMobileAberto(false)
                 }
               >
-
                 <Icone tipo="usuario" />
-
                 Minha Conta
-
               </Link>
 
             </nav>
@@ -825,9 +844,7 @@ export default function ClienteHome() {
                     setMenuContaAberto(false);
                   }}
                 >
-
                   <Icone tipo="sino" />
-
                 </button>
 
                 {notificacoesAbertas && (
@@ -840,17 +857,32 @@ export default function ClienteHome() {
 
                     {plantao.pedido ? (
                       <>
-                        <p>{tituloPlantao(plantao.pedido)} · {plantao.pedido.psicologoNome || "Plantão"}</p>
-                        <button type="button" className="eh-botao-contorno" onClick={() => {
-                          setProfissionalPlantao(null);
-                          setEstadoPlantaoAberto(true);
-                          setNotificacoesAbertas(false);
-                        }}>Ver solicitação</button>
+                        <p>
+                          {tituloPlantao(plantao.pedido)} ·{" "}
+                          {plantao.pedido.psicologoNome || "Plantão"}
+                        </p>
+
+                        <button
+                          type="button"
+                          className="eh-botao-contorno"
+
+                          onClick={() => {
+                            setProfissionalPlantao(null);
+                            setEstadoPlantaoAberto(true);
+                            setNotificacoesAbertas(false);
+                          }}
+                        >
+                          Ver solicitação
+                        </button>
                       </>
-                    ) : <p>{plantao.erro || "Nenhuma notificação de plantão no momento."}</p>}
+                    ) : (
+                      <p>
+                        {plantao.erro ||
+                          "Nenhuma notificação de plantão no momento."}
+                      </p>
+                    )}
 
                   </div>
-
                 )}
 
               </div>
@@ -878,12 +910,10 @@ export default function ClienteHome() {
                 >
 
                   <span className="eh-avatar-header">
-
                     {iniciais(
                       usuario.nome ||
                       usuario.email
                     )}
-
                   </span>
 
                   <span aria-hidden="true">
@@ -905,26 +935,19 @@ export default function ClienteHome() {
                     </small>
 
                     <Link to="/minha-conta">
-
                       <Icone tipo="usuario" />
-
                       Minha conta
-
                     </Link>
 
                     <button
                       type="button"
                       onClick={sair}
                     >
-
                       <Icone tipo="sair" />
-
                       Sair da conta
-
                     </button>
 
                   </div>
-
                 )}
 
               </div>
@@ -935,9 +958,9 @@ export default function ClienteHome() {
 
         </header>
 
-        {/* =================================================
+        {/* =============================================
             BANNER PRINCIPAL
-            ================================================= */}
+            ============================================= */}
 
         <section
           className="eh-hero"
@@ -980,17 +1003,17 @@ export default function ClienteHome() {
 
       </div>
 
-      {/* ===================================================
+      {/* ===============================================
           CONTEÚDO PRINCIPAL
-          =================================================== */}
+          =============================================== */}
 
       <main className="eh-container">
 
         <div className="eh-discovery-layout">
 
-          {/* =================================================
+          {/* ===========================================
               FILTROS
-              ================================================= */}
+              =========================================== */}
 
           <aside className="eh-sidebar">
 
@@ -999,11 +1022,8 @@ export default function ClienteHome() {
               <div className="eh-sidebar-top">
 
                 <h2>
-
                   <Icone tipo="filtro" />
-
                   Filtros
-
                 </h2>
 
                 <button
@@ -1011,9 +1031,7 @@ export default function ClienteHome() {
                   className="eh-limpar"
                   onClick={limparFiltros}
                 >
-
                   Limpar filtros
-
                 </button>
 
               </div>
@@ -1034,7 +1052,12 @@ export default function ClienteHome() {
                       <button
                         type="button"
                         key={sexo}
-                        disabled={!profissionaisVisiveis.some(p => p.sexo)}
+
+                        disabled={
+                          !profissionaisVisiveis.some(
+                            (p) => p.sexo
+                          )
+                        }
 
                         className={`eh-sexo-opcao ${
                           rascunho.sexo === sexo
@@ -1059,18 +1082,24 @@ export default function ClienteHome() {
                           )
                         }
                       >
-
                         <Icone tipo="usuario" />
 
                         {sexo}
 
                       </button>
-
                     )
                   )}
 
                 </div>
-                {!profissionaisVisiveis.some(p => p.sexo) && <small>Não informado no catálogo atual.</small>}
+
+                {!profissionaisVisiveis.some(
+                  (p) => p.sexo
+                ) && (
+                  <small>
+                    Não informado no catálogo atual.
+                  </small>
+                )}
+
               </fieldset>
 
               {/* ESPECIALIDADES */}
@@ -1105,11 +1134,8 @@ export default function ClienteHome() {
                         key={especialidade}
                         value={especialidade}
                       >
-
                         {especialidade}
-
                       </option>
-
                     )
                   )}
 
@@ -1149,11 +1175,8 @@ export default function ClienteHome() {
                         key={abordagem}
                         value={abordagem}
                       >
-
                         {abordagem}
-
                       </option>
-
                     )
                   )}
 
@@ -1192,7 +1215,6 @@ export default function ClienteHome() {
                       {formato}
 
                     </label>
-
                   ))}
 
                 </div>
@@ -1205,7 +1227,6 @@ export default function ClienteHome() {
                 className="eh-botao-roxo eh-aplicar"
                 type="submit"
               >
-
                 <Icone tipo="filtro" />
 
                 Aplicar filtros
@@ -1216,9 +1237,9 @@ export default function ClienteHome() {
 
           </aside>
 
-          {/* =================================================
+          {/* ===========================================
               RESULTADOS
-              ================================================= */}
+              =========================================== */}
 
           <section
             className="eh-resultados"
@@ -1306,7 +1327,6 @@ export default function ClienteHome() {
                   setTipoAtendimento("agendamento")
                 }
               >
-
                 <Icone tipo="calendario" />
 
                 Agendamento
@@ -1330,7 +1350,6 @@ export default function ClienteHome() {
                   setTipoAtendimento("espontaneo")
                 }
               >
-
                 <Icone tipo="raio" />
 
                 Plantão Psicológico
@@ -1348,20 +1367,16 @@ export default function ClienteHome() {
               </h2>
 
               <p role="status">
-
                 {carregandoProfissionais
-
                   ? "Buscando profissionais..."
-
                   : `${resultados.length} profissional(is) encontrado(s)`}
-
               </p>
 
             </div>
 
-            {/* =================================================
+            {/* =========================================
                 ESTADOS DA BUSCA
-                ================================================= */}
+                ========================================= */}
 
             {erroProfissionais ? (
 
@@ -1389,9 +1404,7 @@ export default function ClienteHome() {
                     )
                   }
                 >
-
                   Tentar novamente
-
                 </button>
 
               </div>
@@ -1445,7 +1458,10 @@ export default function ClienteHome() {
                   <p>
                     Experimente outros filtros
                     ou volte mais tarde.
-                    São exibidos perfis cadastrados na BETA com e-mail confirmado e disponibilidade compatível.
+
+                    {tipoAtendimento === "espontaneo"
+                      ? "São exibidos apenas profissionais disponíveis para atendimento imediato."
+                      : "São exibidos perfis cadastrados na BETA com e-mail confirmado."}
                   </p>
 
                   <button
@@ -1453,9 +1469,7 @@ export default function ClienteHome() {
                     className="eh-botao-contorno"
                     onClick={limparFiltros}
                   >
-
                     Limpar filtros
-
                   </button>
 
                 </div>
@@ -1464,9 +1478,9 @@ export default function ClienteHome() {
 
             ) : (
 
-              /* =================================================
+              /* =======================================
                  LISTA DE PROFISSIONAIS
-                 ================================================= */
+                 ======================================= */
 
               <div className="eh-lista">
 
@@ -1490,7 +1504,8 @@ export default function ClienteHome() {
 
                         <div className="eh-avatar-profissional">
 
-                          {typeof profissional.fotoURL === "string" && profissional.fotoURL.startsWith("https://") ? (
+                          {typeof profissional.fotoURL === "string" &&
+                          profissional.fotoURL.startsWith("https://") ? (
 
                             <img
                               src={profissional.fotoURL}
@@ -1504,11 +1519,9 @@ export default function ClienteHome() {
                           ) : (
 
                             <span>
-
                               {iniciais(
                                 profissional.nome
                               )}
-
                             </span>
 
                           )}
@@ -1528,9 +1541,7 @@ export default function ClienteHome() {
                             {profissional.contaTeste ? (
 
                               <span className="ap-tag">
-
                                 Participante da BETA
-
                               </span>
 
                             ) : (
@@ -1556,9 +1567,7 @@ export default function ClienteHome() {
                           <p className="eh-crp">
 
                             {profissional.contaTeste
-
                               ? `CRP ${profissional.crp || "não informado"} · não verificado na BETA`
-
                               : `CRP ${profissional.crp}`}
 
                           </p>
@@ -1600,9 +1609,7 @@ export default function ClienteHome() {
                               .map((tema) => (
 
                                 <span key={tema}>
-
                                   {tema}
-
                                 </span>
 
                               ))}
@@ -1613,9 +1620,13 @@ export default function ClienteHome() {
 
                       </div>
 
-                      {/* =================================================
+                      {/* =================================
                           DISPONIBILIDADE E AGENDA
-                          ================================================= */}
+
+                          ATUALIZADO:
+                          Profissionais sem agenda ativa
+                          continuam visíveis no catálogo.
+                          ================================= */}
 
                       <div className="eh-perfil-agenda">
 
@@ -1630,16 +1641,20 @@ export default function ClienteHome() {
                           />
 
                           {tipoAtendimento === "agendamento"
-
                             ? "Próximas disponibilidades"
-
                             : "Atendimento espontâneo"}
 
                         </strong>
 
                         {tipoAtendimento === "agendamento" ? (
 
-                          profissional.proximosHorarios.length > 0 ? (
+                          !profissional.aceitaAgendamentos ? (
+
+                            <p>
+                              Agendamento indisponível no momento.
+                            </p>
+
+                          ) : profissional.proximosHorarios.length > 0 ? (
 
                             <div className="eh-horarios">
 
@@ -1647,9 +1662,7 @@ export default function ClienteHome() {
                                 (horario) => (
 
                                   <span key={horario}>
-
                                     {horario}
-
                                   </span>
 
                                 )
@@ -1704,9 +1717,9 @@ export default function ClienteHome() {
 
                       </div>
 
-                      {/* =================================================
+                      {/* =================================
                           AÇÕES DO PERFIL
-                          ================================================= */}
+                          ================================= */}
 
                       <div className="eh-perfil-acoes">
 
@@ -1727,37 +1740,72 @@ export default function ClienteHome() {
                         >
 
                           {aberto
-
                             ? "Fechar perfil"
-
                             : "Ver perfil"}
 
                         </button>
 
-                        {/* AGENDAR SESSÃO */}
+                        {/* ===============================
+                            AGENDAR SESSÃO
+
+                            ATUALIZADO:
+                            Bloquear o agendamento quando
+                            a agenda não estiver habilitada.
+
+                            Preservar todas as condições
+                            de segurança do plantão.
+                            =============================== */}
 
                         <button
                           type="button"
                           className="eh-botao-contorno"
 
-                          disabled={tipoAtendimento === "espontaneo" && (!profissional.disponivelAgora || !plantao.verificado || plantao.ocupado)}
+                          disabled={
+                            tipoAtendimento === "agendamento"
+
+                              ? !profissional.aceitaAgendamentos
+
+                              : !profissional.disponivelAgora ||
+                                !plantao.verificado ||
+                                plantao.ocupado
+                          }
 
                           title={
                             tipoAtendimento === "agendamento"
 
-                              ? "Solicitar horário com este profissional"
+                              ? profissional.aceitaAgendamentos
+
+                                ? "Solicitar horário com este profissional"
+
+                                : "Agendamento indisponível no momento"
 
                               : "Solicitar atendimento espontâneo"
                           }
 
                           onClick={() => {
 
-                            if (tipoAtendimento === "agendamento") {
+                            if (
+                              tipoAtendimento === "agendamento"
+                            ) {
 
-                              setProfissionalAgendamento(profissional);
+                              if (
+                                !profissional.aceitaAgendamentos
+                              ) {
+                                return;
+                              }
+
+                              setProfissionalAgendamento(
+                                profissional
+                              );
+
                             } else {
+
                               plantao.limparErro();
-                              setProfissionalPlantao(profissional);
+
+                              setProfissionalPlantao(
+                                profissional
+                              );
+
                             }
 
                           }}
@@ -1765,7 +1813,11 @@ export default function ClienteHome() {
 
                           {tipoAtendimento === "agendamento"
 
-                            ? "Agendar sessão"
+                            ? profissional.aceitaAgendamentos
+
+                              ? "Agendar sessão"
+
+                              : "Agenda indisponível"
 
                             : "Solicitar atendimento"}
 
@@ -1773,9 +1825,9 @@ export default function ClienteHome() {
 
                       </div>
 
-                      {/* =================================================
+                      {/* =================================
                           DETALHES DO PERFIL
-                          ================================================= */}
+                          ================================= */}
 
                       {aberto && (
 
@@ -1808,7 +1860,14 @@ export default function ClienteHome() {
 
                           </p>
 
-                          <p><strong>CRP:</strong> {profissional.crp || "Não informado"} · não verificado na BETA.</p>
+                          <p>
+
+                            <strong>CRP:</strong>{" "}
+
+                            {profissional.crp || "Não informado"} · não verificado na BETA.
+
+                          </p>
+
                           <p>
 
                             <strong>Modalidades:</strong>{" "}
@@ -1836,9 +1895,9 @@ export default function ClienteHome() {
 
         </div>
 
-        {/* ===================================================
+        {/* =============================================
             MEUS ATENDIMENTOS
-            =================================================== */}
+            ============================================= */}
 
         <section
           id="eh-atendimentos"
@@ -1871,7 +1930,9 @@ export default function ClienteHome() {
 
           </div>
 
-          <ResumoAgendamentosHome key={usuario.uid} />
+          <ResumoAgendamentosHome
+            key={usuario.uid}
+          />
 
         </section>
 
@@ -1883,18 +1944,16 @@ export default function ClienteHome() {
             className="eh-erro-acao"
             role="alert"
           >
-
             {erroAcao}
-
           </p>
 
         )}
 
       </main>
 
-      {/* ===================================================
+      {/* ===============================================
           RODAPÉ — CENTRAL DE FEEDBACK ELORA BETA
-          =================================================== */}
+          =============================================== */}
 
       <footer className="eh-footer">
 
@@ -1915,14 +1974,32 @@ export default function ClienteHome() {
 
       </footer>
 
-      {/* ===================================================
-          MODAL DE AGENDAMENTO
-          =================================================== */}
+      {/* ===============================================
+          MODAL DE PLANTÃO PSICOLÓGICO
+          =============================================== */}
 
-      <PlantaoPaciente key={usuario.uid} uid={usuario.uid} controle={plantao}
-        profissional={profissionalPlantao} abrirEstado={estadoPlantaoAberto}
-        bloqueado={Boolean(profissionalAgendamento)}
-        onFechar={() => { setProfissionalPlantao(null); setEstadoPlantaoAberto(false); }} />
+      <PlantaoPaciente
+        key={usuario.uid}
+        uid={usuario.uid}
+        controle={plantao}
+
+        profissional={profissionalPlantao}
+
+        abrirEstado={estadoPlantaoAberto}
+
+        bloqueado={
+          Boolean(profissionalAgendamento)
+        }
+
+        onFechar={() => {
+          setProfissionalPlantao(null);
+          setEstadoPlantaoAberto(false);
+        }}
+      />
+
+      {/* ===============================================
+          MODAL DE AGENDAMENTO
+          =============================================== */}
 
       {profissionalAgendamento && (
 

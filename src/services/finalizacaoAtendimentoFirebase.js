@@ -1,9 +1,3 @@
-/**
- * ELORA — PERSISTÊNCIA E FINALIZAÇÃO DE ATENDIMENTOS
- * Autor: Nicolas Stringari da Silva
- * BETA 0.1
- */
-
 import {
   doc,
   getDocFromServer,
@@ -14,6 +8,10 @@ import {
 import { auth, db } from "../firebase";
 
 import {
+  autorizarIndicePaciente,
+} from "./acessosPacientesBeta";
+
+import {
   avaliarFinalizacaoAtendimento,
   avaliarJanelaAtendimento,
 } from "../utils/janelaAtendimento";
@@ -21,7 +19,8 @@ import {
 const MAX_ANOTACOES = 10000;
 
 // =====================================================
-// VALIDADORES
+// ELORA — PERSISTÊNCIA E FINALIZAÇÃO DE ATENDIMENTOS
+// BETA 0.1
 // =====================================================
 
 function exigirConta() {
@@ -60,7 +59,9 @@ function validarRevisao(revisao) {
     !Number.isSafeInteger(revisao) ||
     revisao < 0
   ) {
-    throw new Error("Revisão do rascunho inválida.");
+    throw new Error(
+      "Revisão do rascunho inválida."
+    );
   }
 }
 
@@ -186,10 +187,7 @@ function validarResponsavel(atendimento, usuario) {
   }
 }
 
-async function validarProfissional(
-  transacao,
-  refs
-) {
+async function validarProfissional(transacao, refs) {
   const cadastro =
     await transacao.get(refs.usuario);
 
@@ -234,9 +232,6 @@ export async function carregarRascunhoAtendimento(
     agendamentoId,
     usuario.uid
   );
-
-  // Utilizar os dados confirmados pelo servidor.
-  // Não iniciar um editor vazio caso a consulta falhe.
 
   const agendamento =
     await getDocFromServer(refs.agendamento);
@@ -318,7 +313,6 @@ export async function salvarRascunhoAtendimento(
 
   return runTransaction(
     db,
-
     async (transacao) => {
       const registroAgendamento =
         await transacao.get(refs.agendamento);
@@ -342,9 +336,6 @@ export async function salvarRascunhoAtendimento(
           "O atendimento não está disponível para receber anotações."
         );
       }
-
-      // Permite salvar durante a chamada e após
-      // o término do horário, enquanto confirmado.
 
       const janela =
         avaliarJanelaAtendimento(atendimento);
@@ -406,7 +397,6 @@ export async function salvarRascunhoAtendimento(
 
       transacao.set(
         refs.rascunho,
-
         {
           agendamentoId,
 
@@ -417,7 +407,6 @@ export async function salvarRascunhoAtendimento(
             atendimento.pacienteUid,
 
           rascunho,
-
           observacoes,
 
           revisao:
@@ -435,10 +424,7 @@ export async function salvarRascunhoAtendimento(
 
       return {
         sucesso: true,
-
-        revisao:
-          novaRevisao,
-
+        revisao: novaRevisao,
         agendamentoId,
       };
     }
@@ -457,9 +443,8 @@ export async function finalizarAtendimento(
 
   validarId(agendamentoId);
 
-  const {
-    anotacoes,
-  } = validarNotas(notas);
+  const { anotacoes } =
+    validarNotas(notas);
 
   const revisaoEsperada =
     notas.revisao ?? 0;
@@ -471,14 +456,38 @@ export async function finalizarAtendimento(
     usuario.uid
   );
 
+  // Validar vínculo antes de acessar o índice
+  // cadastral do paciente.
+
+  const registroVinculo =
+    await getDocFromServer(
+      refs.agendamento
+    );
+
+  if (!registroVinculo.exists()) {
+    throw new Error(
+      "Atendimento não encontrado."
+    );
+  }
+
+  const atendimentoVinculo =
+    registroVinculo.data();
+
+  validarResponsavel(
+    atendimentoVinculo,
+    usuario
+  );
+
+  validarSessaoAtual(usuario);
+
+  await autorizarIndicePaciente({
+    ...atendimentoVinculo,
+    id: agendamentoId,
+  });
+
   return runTransaction(
     db,
-
     async (transacao) => {
-      // =============================================
-      // LEITURA DO AGENDAMENTO
-      // =============================================
-
       const registroAgendamento =
         await transacao.get(
           refs.agendamento
@@ -497,6 +506,8 @@ export async function finalizarAtendimento(
         atendimento,
         usuario
       );
+
+      // Finalização idempotente.
 
       if (atendimento.status === "concluido") {
         return {
@@ -519,10 +530,6 @@ export async function finalizarAtendimento(
         );
       }
 
-      // =============================================
-      // VALIDAR PERFIL PROFISSIONAL
-      // =============================================
-
       const cadastro =
         await validarProfissional(
           transacao,
@@ -538,9 +545,7 @@ export async function finalizarAtendimento(
         );
       }
 
-      // =============================================
-      // IDENTIFICAR PACIENTE
-      // =============================================
+      // Identificar o paciente autorizado.
 
       const referenciaPaciente = doc(
         db,
@@ -562,9 +567,7 @@ export async function finalizarAtendimento(
       const paciente =
         registroPaciente.data();
 
-      // =============================================
-      // CONFERIR ÚLTIMA REVISÃO DO RASCUNHO
-      // =============================================
+      // Conferir revisão do rascunho.
 
       const registroRascunho =
         await transacao.get(
@@ -600,13 +603,10 @@ export async function finalizarAtendimento(
 
       validarSessaoAtual(usuario);
 
-      // =============================================
-      // SALVAR NA ÁREA DE RELATÓRIOS
-      // =============================================
+      // Salvar na área de relatórios.
 
       transacao.set(
         refs.relatorio,
-
         {
           psicologoUid:
             usuario.uid,
@@ -641,13 +641,10 @@ export async function finalizarAtendimento(
         }
       );
 
-      // =============================================
-      // CONCLUIR ATENDIMENTO
-      // =============================================
+      // Concluir atendimento.
 
       transacao.update(
         refs.agendamento,
-
         {
           status: "concluido",
 
@@ -659,13 +656,8 @@ export async function finalizarAtendimento(
         }
       );
 
-      // =============================================
-      // REMOVER RASCUNHO TEMPORÁRIO
-      // =============================================
-      //
-      // A exclusão só ocorrerá se a transação inteira
-      // for aceita pelo Firestore.
-      // =============================================
+      // Remover rascunho temporário somente
+      // se a transação inteira for aceita.
 
       if (registroRascunho.exists()) {
         transacao.delete(
@@ -675,13 +667,9 @@ export async function finalizarAtendimento(
 
       return {
         sucesso: true,
-
         jaFinalizado: false,
-
         agendamentoId,
-
-        relatorioId:
-          `sala_${agendamentoId}`,
+        relatorioId: `sala_${agendamentoId}`,
       };
     }
   );

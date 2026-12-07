@@ -1,0 +1,41 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function usuarioAutorizado(uid) {
+      return request.auth != null
+        && request.auth.uid == uid
+        && request.auth.token.email_verified == true;
+    }
+
+    function imagemValida(nomeArquivo) {
+      return request.resource.size > 0
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType in [
+          'image/jpeg',
+          'image/png',
+          'image/webp'
+        ]
+        && nomeArquivo.matches(
+          'foto-[0-9]+[.](jpg|png|webp)'
+        );
+    }
+
+    // Fotos de perfil dos usuarios.
+    match /usuarios/{uid}/perfil/{nomeArquivo} {
+
+      allow get: if usuarioAutorizado(uid);
+
+      allow create: if usuarioAutorizado(uid)
+        && imagemValida(nomeArquivo);
+
+      allow list, update, delete: if false;
+    }
+
+    // Bloquear todos os demais caminhos.
+    match /{arquivo=**} {
+      allow read, write: if false;
+    }
+  }
+}
