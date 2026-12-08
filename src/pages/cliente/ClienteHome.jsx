@@ -1378,10 +1378,7 @@ export default function ClienteHome() {
                       <button
                         type="button"
                         key={sexo}
-                        disabled={
-                          !comoLista(profissionaisVisiveis)
-                            .some(p => p.sexo)
-                        }
+
                         className={`eh-sexo-opcao ${
                           rascunho.sexo === sexo
                             ? "eh-sexo-ativo"

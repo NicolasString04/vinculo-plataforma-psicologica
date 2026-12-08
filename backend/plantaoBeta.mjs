@@ -754,7 +754,14 @@ async function consultarCatalogo(
 
           formatos: ["Online"],
 
-          sexo: "",
+          sexo:
+  ["homem", "mulher"].includes(
+    String(p.sexo || "").trim().toLowerCase()
+  )
+    ? String(p.sexo).trim().toLowerCase() === "homem"
+      ? "Homem"
+      : "Mulher"
+    : "",
 
           contaTeste: true,
 
