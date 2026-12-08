@@ -31,50 +31,12 @@ import ControleSessaoElora
   from "./components/ControleSessaoElora";
 
 // =====================================================
-// ELORA — CONTROLE DE FUNCIONALIDADES BETA
+// ELORA — BETA 0.4
 //
-// Desenvolvimento local: triagem disponível.
-// Produção: triagem temporariamente desabilitada.
-// =====================================================
-
-const triagemHabilitada = !import.meta.env.PROD;
-
-// =====================================================
-// TRIAGEM TEMPORARIAMENTE INDISPONÍVEL
-// =====================================================
-
-function TriagemIndisponivel() {
-  return (
-    <main
-      style={{
-        padding: "60px 24px",
-        textAlign: "center",
-      }}
-    >
-      <h1>
-        Triagem em desenvolvimento
-      </h1>
-
-      <p>
-        A triagem com inteligência artificial
-        chegará em uma próxima atualização
-        da Elora BETA.
-      </p>
-
-      <p>
-        Este ambiente é um protótipo acadêmico.
-        Utilize somente dados fictícios.
-      </p>
-
-      <Link to="/cliente">
-        Continuar para a área do paciente
-      </Link>
-    </main>
-  );
-}
-
-// =====================================================
-// ROTAS PRINCIPAIS
+// Interface e histórico disponíveis em produção.
+//
+// A disponibilidade da geração por IA é controlada
+// pelo backend, através de /api/triagem/saude.
 // =====================================================
 
 export default function App() {
@@ -128,42 +90,30 @@ export default function App() {
             element={<PsicologoHome />}
           />
 
-          {/* TRIAGEM */}
+          {/* CENTRAL DE TRIAGEM */}
 
           <Route
             path="/triagem"
-            element={
-              triagemHabilitada
-                ? <Triagem />
-                : <TriagemIndisponivel />
-            }
+            element={<Triagem />}
           />
+
+          {/* ENTREVISTA COM IA */}
 
           <Route
             path="/triagem/perguntas"
-            element={
-              triagemHabilitada
-                ? <TriagemPerguntas />
-                : <TriagemIndisponivel />
-            }
+            element={<TriagemPerguntas />}
           />
+
+          {/* RESUMO E HISTÓRICO */}
 
           <Route
             path="/triagem/resumo"
-            element={
-              triagemHabilitada
-                ? <TriagemResumo />
-                : <TriagemIndisponivel />
-            }
+            element={<TriagemResumo />}
           />
 
           <Route
             path="/triagem/concluida"
-            element={
-              triagemHabilitada
-                ? <PosTriagem />
-                : <TriagemIndisponivel />
-            }
+            element={<PosTriagem />}
           />
 
           {/* SALA DEMONSTRATIVA */}
