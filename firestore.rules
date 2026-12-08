@@ -5,7 +5,7 @@ service cloud.firestore {
 
     // =================================================
     // ELORA — SECURITY RULES
-    // BETA 0.1
+    // BETA 0.3 — ACOMPANHAMENTO PSICOLÓGICO
     // =================================================
 
     function autenticado() {
@@ -736,6 +736,10 @@ service cloud.firestore {
         && relatorio.criadoEm == request.time;
     }
 
+    // =================================================
+    // VALIDAÇÃO DO ÍNDICE DE PACIENTES
+    // =================================================
+
     function pacienteBuscaValido(uid, dados) {
       return dados.keys().hasOnly([
         'uid',
@@ -817,6 +821,30 @@ service cloud.firestore {
     }
 
     // =================================================
+    // ACESSO AO ÍNDICE POR ACOMPANHAMENTO
+    // BETA 0.3
+    //
+    // Permite consultar a identidade básica do paciente
+    // quando existe solicitação ou acompanhamento ativo.
+    //
+    // NÃO concede acesso a informações clínicas.
+    // =================================================
+
+    function acessoIndiceAcompanhamento(pacienteUid) {
+      let caminho =
+        /databases/$(database)/documents/acompanhamentosAtuais/$(pacienteUid);
+
+      return profissionalTesteAtivo()
+        && exists(caminho)
+        && get(caminho).data.pacienteUid == pacienteUid
+        && get(caminho).data.psicologoUid == request.auth.uid
+        && get(caminho).data.status in [
+          'pendente',
+          'ativo'
+        ];
+    }
+
+    // =================================================
     // ÍNDICE PRIVADO DE PACIENTES
     // =================================================
 
@@ -825,6 +853,8 @@ service cloud.firestore {
         && (
           donoDoPerfil(uid)
           ||
+          acessoIndiceAcompanhamento(uid)
+          ||
           acessoIndicePaciente(
             uid,
             ['solicitado', 'confirmado', 'concluido']
@@ -832,6 +862,7 @@ service cloud.firestore {
         );
 
       // Proibir pesquisa indiscriminada.
+
       allow list: if false;
 
       allow create: if donoDoPerfil(uid)
@@ -1022,7 +1053,12 @@ service cloud.firestore {
         && request.query.limit != null
         && request.query.limit <= 100;
 
+      // Criação exclusivamente pelo backend.
+
       allow create: if false;
+
+      // Frontend pode apenas finalizar atendimento
+      // conforme as condições anteriores.
 
       allow update: if autenticado()
         && finalizacaoAgendamentoPermitida(
@@ -1032,6 +1068,10 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // =================================================
+    // HORÁRIOS RESERVADOS
+    // =================================================
+
     match /horariosReservados/{psicologoUid}/slots/{slotId} {
       allow get: if donoDoPerfil(
         psicologoUid
@@ -1040,11 +1080,19 @@ service cloud.firestore {
       allow list, create, update, delete: if false;
     }
 
+    // =================================================
+    // TRAVAS DE AGENDA
+    //
     // Exclusivamente pelo Firebase Admin no backend.
+    // =================================================
 
     match /agendaTravas/{id} {
       allow read, write: if false;
     }
+
+    // =================================================
+    // PLANTÃO PSICOLÓGICO
+    // =================================================
 
     match /plantoes/{psicologoUid} {
       allow read, write: if false;
@@ -1732,6 +1780,104 @@ service cloud.firestore {
         );
 
       allow list, delete: if false;
+    }
+
+    // =================================================
+    // ACOMPANHAMENTO PSICOLÓGICO — BETA 0.3
+    //
+    // Somente os participantes podem consultar o
+    // registro de acompanhamento.
+    //
+    // Operações de criação, aceite, recusa,
+    // cancelamento e encerramento são realizadas
+    // exclusivamente pelo backend.
+    // =================================================
+
+    function participanteAcompanhamento(dados) {
+      return emailVerificado()
+        && (
+          (
+            dados.pacienteUid == request.auth.uid
+            && usuarioTemTipo(
+              request.auth.uid,
+              'paciente'
+            )
+          )
+          ||
+          (
+            dados.psicologoUid == request.auth.uid
+            && profissionalTeste()
+          )
+        );
+    }
+
+    // =================================================
+    // COLEÇÃO DE ACOMPANHAMENTOS
+    //
+    // Armazena solicitações, vínculos ativos
+    // e histórico de vínculos encerrados.
+    // =================================================
+
+    match /acompanhamentos/{acompanhamentoId} {
+
+      // Consulta individual restrita aos participantes.
+
+      allow get: if participanteAcompanhamento(
+        resource.data
+      );
+
+      // Consultas precisam ser limitadas e
+      // restritas ao próprio participante.
+
+      allow list: if participanteAcompanhamento(
+        resource.data
+      )
+        && request.query.limit != null
+        && request.query.limit <= 100;
+
+      // O frontend não pode criar, aceitar,
+      // modificar ou encerrar vínculos diretamente.
+      //
+      // Essas operações são exclusivas do backend
+      // através do Firebase Admin SDK.
+
+      allow create, update, delete: if false;
+    }
+
+    // =================================================
+    // COLEÇÃO DE ACOMPANHAMENTOS ATUAIS
+    //
+    // Controle de exclusividade:
+    //
+    // Cada paciente possui no máximo um documento
+    // identificado pelo próprio UID.
+    //
+    // Status permitidos pelo backend:
+    // - pendente
+    // - ativo
+    //
+    // O paciente consulta apenas o próprio vínculo.
+    //
+    // O psicólogo consulta seus vínculos através
+    // da coleção acompanhamentos.
+    // =================================================
+
+    match /acompanhamentosAtuais/{pacienteUid} {
+
+      // Permitir que o paciente consulte o próprio
+      // documento, inclusive quando ele não existe.
+
+      allow get: if emailVerificado()
+        && request.auth.uid == pacienteUid
+        && usuarioTemTipo(
+          request.auth.uid,
+          'paciente'
+        );
+
+      // Impede consulta indiscriminada dos índices
+      // e alterações diretas pelo frontend.
+
+      allow list, create, update, delete: if false;
     }
 
     // =================================================

@@ -25,6 +25,10 @@ import {
 // BETA 0.1
 // =====================================================
 
+import {
+  validarAgendaAcompanhamento,
+} from "./acompanhamentos.mjs";
+
 const PREFIXO =
   "/api/profissional/agenda/";
 
@@ -411,13 +415,18 @@ export async function consultarHorariosLivres(
 // =====================================================
 
 async function criar(db, conta, dados) {
-  exigirPaciente(conta);
+  // Paciente agenda para si.
+  // Psicologo agenda somente para paciente acompanhado.
 
-  const p = idValido(
-    dados.psicologoUid
-  );
+  const p =
+    conta.tipo === "psicologo"
+      ? conta.uid
+      : idValido(dados.psicologoUid);
 
-  const c = conta.uid;
+  const c =
+    conta.tipo === "paciente"
+      ? conta.uid
+      : idValido(dados.pacienteUid);
 
   const {
     data,
@@ -495,6 +504,19 @@ async function criar(db, conta, dados) {
 
         ...travas.map(r => tx.get(r)),
       ]);
+
+      const acompanhamentoId =
+        await validarAgendaAcompanhamento(
+          db,
+          c,
+          p,
+          {
+            tx,
+
+            exigirAtivo:
+              conta.tipo === "psicologo",
+          }
+        );
 
       const profissional =
         profissionalValido(
@@ -591,6 +613,17 @@ async function criar(db, conta, dados) {
 
         tipoAtendimento: "agendado",
 
+        acompanhamentoId,
+
+        solicitadoPor: conta.tipo,
+
+        solicitadoPorUid: conta.uid,
+
+        aguardandoConfirmacaoDe:
+          conta.tipo === "paciente"
+            ? "psicologo"
+            : "paciente",
+
         status: "solicitado",
 
         criadoEm:
@@ -662,13 +695,21 @@ async function decidir(
         );
       }
 
+      const solicitadoPor =
+        a.solicitadoPor || "paciente";
+
+      const destinatario =
+        solicitadoPor === "psicologo"
+          ? paciente
+          : profissional;
+
       if (
         acao !== "cancelar" &&
-        !profissional
+        !destinatario
       ) {
         throw falha(
           403,
-          "Somente o profissional pode decidir."
+          "Somente o destinatario pode aceitar ou recusar."
         );
       }
 
@@ -741,6 +782,24 @@ async function decidir(
       // ===============================================
 
       if (acao === "aceitar") {
+
+        if (a.tipoAtendimento !== "espontaneo") {
+          await validarAgendaAcompanhamento(
+            db,
+            c,
+            p,
+            {
+              tx,
+
+              exigirAtivo:
+                a.solicitadoPor === "psicologo" ||
+                Boolean(a.acompanhamentoId),
+
+              acompanhamentoId:
+                a.acompanhamentoId || null,
+            }
+          );
+        }
         const [
           u,
           perfil,
@@ -936,6 +995,8 @@ async function decidir(
       tx.update(ref, {
         status,
 
+        aguardandoConfirmacaoDe: null,
+
         [campo]:
           FieldValue.serverTimestamp(),
 
@@ -1037,16 +1098,34 @@ export async function processarAgenda(
     );
 
     if (acao === "horarios") {
-      exigirPaciente(conta);
+      const p =
+        conta.tipo === "psicologo"
+          ? conta.uid
+          : idValido(dados.psicologoUid);
+
+      const c =
+        conta.tipo === "paciente"
+          ? conta.uid
+          : idValido(dados.pacienteUid);
+
+      await validarAgendaAcompanhamento(
+        db,
+        c,
+        p,
+        {
+          exigirAtivo:
+            conta.tipo === "psicologo",
+        }
+      );
 
       return responder(
         200,
 
         await consultarHorariosLivres(
           db,
-          dados.psicologoUid,
+          p,
           dados.data,
-          conta.uid
+          c
         )
       );
     }

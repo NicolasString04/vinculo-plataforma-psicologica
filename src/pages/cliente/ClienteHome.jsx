@@ -1,4 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 
 import {
   Link,
@@ -11,13 +15,14 @@ import {
   signOut,
 } from "firebase/auth";
 
-import { doc, getDoc } from "firebase/firestore";
+import {
+  doc,
+  getDoc,
+} from "firebase/firestore";
 
 import { auth, db } from "../../firebase";
 
 import FeedbackElora from "../../components/FeedbackElora";
-
-import "./ClienteHome.css";
 
 import useCatalogoBeta from "../../hooks/useCatalogoBeta";
 import usePlantaoPaciente from "../../hooks/usePlantaoPaciente";
@@ -28,10 +33,18 @@ import PlantaoPaciente, {
 
 import AgendamentoPaciente, {
   ResumoAgendamentosHome,
+  usePropostasPaciente,
 } from "./AgendamentoPaciente";
 
+import MeuAcompanhamento, {
+  useMeuAcompanhamento,
+} from "./MeuAcompanhamento";
+
+import "./ClienteHome.css";
+
 // =====================================================
-// OPÇÕES DE FILTROS
+// ELORA — HOME DO PACIENTE
+// BETA 0.3 — ACOMPANHAMENTO E AGENDA BILATERAL
 // =====================================================
 
 const ESPECIALIDADES = [
@@ -88,13 +101,7 @@ function Icone({ tipo, tamanho = 20 }) {
 
     calendario: (
       <>
-        <rect
-          x="3"
-          y="5"
-          width="18"
-          height="16"
-          rx="2"
-        />
+        <rect x="3" y="5" width="18" height="16" rx="2" />
         <path d="M16 3v4M8 3v4M3 10h18" />
       </>
     ),
@@ -107,6 +114,15 @@ function Icone({ tipo, tamanho = 20 }) {
       <>
         <circle cx="12" cy="8" r="4" />
         <path d="M4 21a8 8 0 0 1 16 0" />
+      </>
+    ),
+
+    usuarios: (
+      <>
+        <circle cx="9" cy="8" r="3" />
+        <path d="M3 20v-2a6 6 0 0 1 12 0v2" />
+        <path d="M16 5a3 3 0 0 1 0 6" />
+        <path d="M18 14a5 5 0 0 1 3 5v1" />
       </>
     ),
 
@@ -134,13 +150,7 @@ function Icone({ tipo, tamanho = 20 }) {
 
     monitor: (
       <>
-        <rect
-          x="3"
-          y="4"
-          width="18"
-          height="14"
-          rx="2"
-        />
+        <rect x="3" y="4" width="18" height="14" rx="2" />
         <path d="M8 22h8M12 18v4" />
       </>
     ),
@@ -151,6 +161,13 @@ function Icone({ tipo, tamanho = 20 }) {
 
     menu: (
       <path d="M4 6h16M4 12h16M4 18h16" />
+    ),
+
+    info: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 11v5M12 7h.01" />
+      </>
     ),
   };
 
@@ -166,13 +183,13 @@ function Icone({ tipo, tamanho = 20 }) {
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      {desenhos[tipo]}
+      {desenhos[tipo] || desenhos.info}
     </svg>
   );
 }
 
 // =====================================================
-// FUNÇÕES AUXILIARES
+// UTILITÁRIOS
 // =====================================================
 
 function iniciais(nome = "") {
@@ -180,8 +197,9 @@ function iniciais(nome = "") {
     String(nome)
       .trim()
       .split(/\s+/)
+      .filter(Boolean)
       .slice(0, 2)
-      .map((parte) => parte[0] || "")
+      .map(parte => parte[0] || "")
       .join("")
       .toUpperCase() || "EL"
   );
@@ -195,8 +213,14 @@ function normalizar(valor) {
     .trim();
 }
 
+function comoLista(valor) {
+  return Array.isArray(valor)
+    ? valor
+    : [];
+}
+
 // =====================================================
-// HOME DO PACIENTE
+// COMPONENTE PRINCIPAL
 // =====================================================
 
 export default function ClienteHome() {
@@ -204,35 +228,26 @@ export default function ClienteHome() {
   const location = useLocation();
 
   // ===================================================
-  // ESTADOS DA CONTA
+  // CONTA
   // ===================================================
 
   const [usuario, setUsuario] = useState(null);
 
-  const [carregandoConta, setCarregandoConta] =
-    useState(true);
+  const [
+    carregandoConta,
+    setCarregandoConta,
+  ] = useState(true);
 
-  const [erroConta, setErroConta] =
-    useState("");
-
-  const [erroAcao, setErroAcao] =
-    useState("");
-
-  // ===================================================
-  // ESTADOS DOS PROFISSIONAIS
-  // ===================================================
-
-  const [atualizacao, setAtualizacao] =
-    useState(0);
+  const [erroConta, setErroConta] = useState("");
+  const [erroAcao, setErroAcao] = useState("");
+  const [atualizacao, setAtualizacao] = useState(0);
 
   // ===================================================
-  // FILTROS INICIAIS
+  // FILTROS
   // ===================================================
 
   const especialidadeInicial =
-    ESPECIALIDADES.includes(
-      location.state?.especialidade
-    )
+    ESPECIALIDADES.includes(location.state?.especialidade)
       ? location.state.especialidade
       : "";
 
@@ -246,34 +261,32 @@ export default function ClienteHome() {
     especialidade: especialidadeInicial,
   });
 
-  // ===================================================
-  // BUSCA E ORDENAÇÃO
-  // ===================================================
-
   const [busca, setBusca] = useState("");
+  const [ordenacao, setOrdenacao] = useState("relevantes");
 
-  const [ordenacao, setOrdenacao] =
-    useState("relevantes");
-
-  const [tipoAtendimento, setTipoAtendimento] =
-    useState("agendamento");
+  const [
+    tipoAtendimento,
+    setTipoAtendimento,
+  ] = useState("agendamento");
 
   // ===================================================
   // PLANTÃO PSICOLÓGICO
   // ===================================================
 
-  const plantao = usePlantaoPaciente(
-    usuario?.uid
-  );
+  const plantao = usePlantaoPaciente(usuario?.uid);
 
-  const [profissionalPlantao, setProfissionalPlantao] =
-    useState(null);
+  const [
+    profissionalPlantao,
+    setProfissionalPlantao,
+  ] = useState(null);
 
-  const [estadoPlantaoAberto, setEstadoPlantaoAberto] =
-    useState(false);
+  const [
+    estadoPlantaoAberto,
+    setEstadoPlantaoAberto,
+  ] = useState(false);
 
   // ===================================================
-  // CATÁLOGO REAL DA API PROFISSIONAL
+  // CATÁLOGO
   // ===================================================
 
   const {
@@ -286,17 +299,80 @@ export default function ClienteHome() {
     `${atualizacao}:${plantao.pedido?.id || ""}:${plantao.pedido?.status || ""}`
   );
 
-  const [perfilAberto, setPerfilAberto] =
-    useState(null);
+  // ===================================================
+  // ACOMPANHAMENTO PSICOLÓGICO
+  // ===================================================
+
+  const acompanhamento = useMeuAcompanhamento(
+    usuario?.uid
+  );
+
+  const [
+    profissionalConvite,
+    setProfissionalConvite,
+  ] = useState(null);
+
+  const possuiAcompanhamento =
+    acompanhamento.atual?.status === "ativo";
+
+  const possuiSolicitacaoPendente =
+    acompanhamento.atual?.status === "pendente";
+
+  const podeSolicitarAcompanhamento =
+    acompanhamento.pronto &&
+    !acompanhamento.atual;
+
+  const psicologoReferenciaUid =
+    possuiAcompanhamento
+      ? acompanhamento.atual.psicologoUid
+      : null;
+
+  // ===================================================
+  // NOTIFICAÇÕES DE ACOMPANHAMENTO
+  // ===================================================
+
+  const conviteRecebido =
+    acompanhamento.pronto &&
+    acompanhamento.registro?.status === "pendente" &&
+    acompanhamento.registro?.destinatarioUid === usuario?.uid;
+
+  // ===================================================
+  // NOVO — PROPOSTAS DE ATENDIMENTO RECEBIDAS
+  // ===================================================
+
+  const propostasPaciente =
+    usePropostasPaciente(usuario?.uid);
+
+  const quantidadePropostas =
+    propostasPaciente.pronto
+      ? propostasPaciente.quantidade
+      : 0;
+
+  const totalNotificacoes =
+    Number(Boolean(conviteRecebido)) +
+    quantidadePropostas;
+
+  // ===================================================
+  // CATÁLOGO E EXCLUSIVIDADE
+  // ===================================================
+
+  const exibirCatalogo =
+    tipoAtendimento === "espontaneo" ||
+    (
+      acompanhamento.pronto &&
+      !possuiAcompanhamento
+    );
+
+  // ===================================================
+  // ESTADOS DE MODAIS
+  // ===================================================
+
+  const [perfilAberto, setPerfilAberto] = useState(null);
 
   const [
     profissionalAgendamento,
     setProfissionalAgendamento,
   ] = useState(null);
-
-  // ===================================================
-  // NAVEGAÇÃO
-  // ===================================================
 
   const [
     notificacoesAbertas,
@@ -314,7 +390,64 @@ export default function ClienteHome() {
   ] = useState(false);
 
   // ===================================================
-  // AUTENTICAÇÃO DO PACIENTE
+  // PERMISSÕES DE AGENDAMENTO
+  // ===================================================
+
+  function podeAgendarCom(profissional) {
+    if (
+      !acompanhamento.pronto ||
+      !profissional ||
+      !profissional.aceitaAgendamentos
+    ) {
+      return false;
+    }
+
+    if (
+      possuiAcompanhamento &&
+      profissional.id !== psicologoReferenciaUid
+    ) {
+      return false;
+    }
+
+    return true;
+  }
+
+  const modalAgendamentoAutorizado =
+    Boolean(profissionalAgendamento) &&
+    podeAgendarCom(profissionalAgendamento);
+
+  useEffect(() => {
+    if (
+      profissionalAgendamento &&
+      !modalAgendamentoAutorizado
+    ) {
+      setProfissionalAgendamento(null);
+    }
+
+  }, [
+    profissionalAgendamento,
+    modalAgendamentoAutorizado,
+  ]);
+
+  useEffect(() => {
+    if (
+      profissionalConvite &&
+      (
+        tipoAtendimento !== "agendamento" ||
+        !podeSolicitarAcompanhamento
+      )
+    ) {
+      setProfissionalConvite(null);
+    }
+
+  }, [
+    tipoAtendimento,
+    profissionalConvite,
+    podeSolicitarAcompanhamento,
+  ]);
+
+  // ===================================================
+  // AUTENTICAÇÃO
   // ===================================================
 
   useEffect(() => {
@@ -324,7 +457,7 @@ export default function ClienteHome() {
     const cancelar = onAuthStateChanged(
       auth,
 
-      async (conta) => {
+      async conta => {
         const atual = ++versao;
 
         if (!ativo) return;
@@ -332,17 +465,22 @@ export default function ClienteHome() {
         setUsuario(null);
         setProfissionalAgendamento(null);
         setProfissionalPlantao(null);
+        setProfissionalConvite(null);
+        setPerfilAberto(null);
         setEstadoPlantaoAberto(false);
+        setNotificacoesAbertas(false);
+        setMenuContaAberto(false);
+        setMenuMobileAberto(false);
         setCarregandoConta(true);
+        setErroAcao("");
+        setErroConta("");
 
         if (!conta) {
-          if (ativo) {
-            setCarregandoConta(false);
+          setCarregandoConta(false);
 
-            navigate("/login", {
-              replace: true,
-            });
-          }
+          navigate("/login", {
+            replace: true,
+          });
 
           return;
         }
@@ -358,7 +496,13 @@ export default function ClienteHome() {
             doc(db, "usuarios", conta.uid)
           );
 
-          if (!ativo || atual !== versao) return;
+          if (
+            !ativo ||
+            atual !== versao ||
+            auth.currentUser?.uid !== conta.uid
+          ) {
+            return;
+          }
 
           if (!registro.exists()) {
             throw new Error(
@@ -379,7 +523,10 @@ export default function ClienteHome() {
           setUsuario({
             uid: conta.uid,
 
-            nome: dados.nome || "",
+            nome:
+              dados.nomeSocial ||
+              dados.nome ||
+              "",
 
             email:
               dados.email ||
@@ -387,10 +534,11 @@ export default function ClienteHome() {
               "",
           });
 
-          setErroConta("");
-
         } catch (erro) {
-          if (ativo && atual === versao) {
+          if (
+            ativo &&
+            atual === versao
+          ) {
             setErroConta(
               erro.message ||
               "Não foi possível carregar sua conta."
@@ -398,25 +546,31 @@ export default function ClienteHome() {
           }
 
         } finally {
-          if (ativo && atual === versao) {
+          if (
+            ativo &&
+            atual === versao
+          ) {
             setCarregandoConta(false);
           }
         }
       },
 
       () => {
-        if (ativo) {
-          setErroConta(
-            "Não foi possível confirmar sua sessão."
-          );
+        if (!ativo) return;
 
-          setCarregandoConta(false);
-        }
+        setUsuario(null);
+
+        setErroConta(
+          "Não foi possível confirmar sua sessão."
+        );
+
+        setCarregandoConta(false);
       }
     );
 
     return () => {
       ativo = false;
+      versao++;
       cancelar();
     };
 
@@ -424,147 +578,108 @@ export default function ClienteHome() {
 
   // ===================================================
   // FILTRAGEM DOS PROFISSIONAIS
-  //
-  // ATUALIZAÇÃO:
-  // - Agendamento: exibir todos os profissionais
-  //   elegíveis retornados pela API.
-  // - Profissionais sem agenda continuam visíveis.
-  // - Plantão: somente profissionais disponíveis.
   // ===================================================
 
   const resultados = useMemo(() => {
     const termo = normalizar(busca);
 
-    const lista = profissionaisVisiveis.filter(
-      (profissional) => {
+    const lista = comoLista(
+      profissionaisVisiveis
+    ).filter(profissional => {
 
-        // =============================================
-        // TIPO DE ATENDIMENTO
-        // =============================================
-
-        if (
-          tipoAtendimento === "espontaneo" &&
-          !profissional.disponivelAgora
-        ) {
-          return false;
-        }
-
-        // IMPORTANTE:
-        // Não excluir profissionais do agendamento
-        // somente porque ainda não configuraram
-        // sua disponibilidade.
-        //
-        // O botão de agendamento será controlado
-        // individualmente no card do profissional.
-
-        // =============================================
-        // SEXO DO PROFISSIONAL
-        // =============================================
-
-        if (
-          filtros.sexo &&
-          profissional.sexo !== filtros.sexo
-        ) {
-          return false;
-        }
-
-        // =============================================
-        // ESPECIALIDADES
-        // =============================================
-
-        if (
-          filtros.especialidade &&
-          !profissional.especialidades.some(
-            (item) =>
-              normalizar(item).includes(
-                normalizar(filtros.especialidade)
-              )
-          )
-        ) {
-          return false;
-        }
-
-        // =============================================
-        // ABORDAGEM
-        // =============================================
-
-        if (
-          filtros.abordagem &&
-          !profissional.abordagens.some(
-            (item) =>
-              normalizar(item).includes(
-                normalizar(filtros.abordagem)
-              )
-          )
-        ) {
-          return false;
-        }
-
-        // =============================================
-        // FORMATOS DE ATENDIMENTO
-        // =============================================
-
-        if (
-          filtros.formatos.length &&
-          !filtros.formatos.some(
-            (formato) =>
-              profissional.formatos.some(
-                (item) =>
-                  normalizar(item).includes(
-                    normalizar(formato)
-                  )
-              )
-          )
-        ) {
-          return false;
-        }
-
-        // =============================================
-        // BUSCA TEXTUAL
-        // =============================================
-
-        if (termo) {
-          const textoBusca = normalizar(
-            [
-              profissional.nome,
-              profissional.crp,
-              profissional.biografia,
-              ...profissional.especialidades,
-              ...profissional.abordagens,
-            ].join(" ")
-          );
-
-          if (!textoBusca.includes(termo)) {
-            return false;
-          }
-        }
-
-        return true;
+      if (
+        tipoAtendimento === "espontaneo" &&
+        !profissional.disponivelAgora
+      ) {
+        return false;
       }
-    );
 
-    // =================================================
-    // ORDENAÇÃO POR NOME
-    // =================================================
+      if (
+        tipoAtendimento === "agendamento" &&
+        possuiAcompanhamento &&
+        profissional.id !== psicologoReferenciaUid
+      ) {
+        return false;
+      }
+
+      if (
+        filtros.sexo &&
+        profissional.sexo !== filtros.sexo
+      ) {
+        return false;
+      }
+
+      if (
+        filtros.especialidade &&
+        !comoLista(profissional.especialidades).some(
+          item =>
+            normalizar(item).includes(
+              normalizar(filtros.especialidade)
+            )
+        )
+      ) {
+        return false;
+      }
+
+      if (
+        filtros.abordagem &&
+        !comoLista(profissional.abordagens).some(
+          item =>
+            normalizar(item).includes(
+              normalizar(filtros.abordagem)
+            )
+        )
+      ) {
+        return false;
+      }
+
+      if (
+        filtros.formatos.length &&
+        !filtros.formatos.some(
+          formato =>
+            comoLista(profissional.formatos).some(
+              item =>
+                normalizar(item).includes(
+                  normalizar(formato)
+                )
+            )
+        )
+      ) {
+        return false;
+      }
+
+      if (termo) {
+        const textoBusca = normalizar([
+          profissional.nome,
+          profissional.crp,
+          profissional.biografia,
+          ...comoLista(profissional.especialidades),
+          ...comoLista(profissional.abordagens),
+        ].join(" "));
+
+        if (!textoBusca.includes(termo)) {
+          return false;
+        }
+      }
+
+      return true;
+    });
 
     if (ordenacao === "nome") {
-      lista.sort((a, b) =>
-        a.nome.localeCompare(
-          b.nome,
-          "pt-BR"
-        )
+      lista.sort(
+        (a, b) =>
+          String(a.nome || "").localeCompare(
+            String(b.nome || ""),
+            "pt-BR"
+          )
       );
     }
-
-    // =================================================
-    // ORDENAÇÃO POR DISPONIBILIDADE
-    // =================================================
 
     if (ordenacao === "online") {
       lista.sort(
         (a, b) =>
-          Number(b.disponivelAgora) -
-          Number(a.disponivelAgora)
+          Number(Boolean(b.disponivelAgora)) -
+          Number(Boolean(a.disponivelAgora))
       );
     }
 
@@ -576,24 +691,22 @@ export default function ClienteHome() {
     filtros,
     ordenacao,
     tipoAtendimento,
+    possuiAcompanhamento,
+    psicologoReferenciaUid,
   ]);
 
   // ===================================================
-  // FILTROS
+  // GERENCIAMENTO DOS FILTROS
   // ===================================================
 
   function alternarFormato(formato) {
-    setRascunho((atual) => ({
+    setRascunho(atual => ({
       ...atual,
 
-      formatos: atual.formatos.includes(formato)
-        ? atual.formatos.filter(
-            (item) => item !== formato
-          )
-        : [
-            ...atual.formatos,
-            formato,
-          ],
+      formatos:
+        atual.formatos.includes(formato)
+          ? atual.formatos.filter(item => item !== formato)
+          : [...atual.formatos, formato],
     }));
   }
 
@@ -602,10 +715,7 @@ export default function ClienteHome() {
 
     setFiltros({
       ...rascunho,
-
-      formatos: [
-        ...rascunho.formatos,
-      ],
+      formatos: [...rascunho.formatos],
     });
   }
 
@@ -617,14 +727,95 @@ export default function ClienteHome() {
 
     setRascunho(vazios);
     setFiltros(vazios);
-
     setBusca("");
     setOrdenacao("relevantes");
     setPerfilAberto(null);
   }
 
   // ===================================================
-  // SAIR DA CONTA
+  // NAVEGAÇÃO
+  // ===================================================
+
+  function alterarTipoAtendimento(tipo) {
+    if (
+      !["agendamento", "espontaneo"].includes(tipo)
+    ) {
+      return;
+    }
+
+    setTipoAtendimento(tipo);
+    setPerfilAberto(null);
+    setProfissionalConvite(null);
+  }
+
+  function abrirAcompanhamento() {
+    alterarTipoAtendimento("agendamento");
+
+    setNotificacoesAbertas(false);
+    setMenuMobileAberto(false);
+  }
+
+  function abrirPropostas() {
+    setNotificacoesAbertas(false);
+
+    navigate("/cliente/atendimentos", {
+      state: {
+        aba: "recebidos",
+      },
+    });
+  }
+
+  // ===================================================
+  // SOLICITAR ACOMPANHAMENTO
+  // ===================================================
+
+  function solicitarAcompanhamento(profissional) {
+    if (
+      tipoAtendimento !== "agendamento" ||
+      !podeSolicitarAcompanhamento ||
+      !profissional?.contaTeste
+    ) {
+      return;
+    }
+
+    setErroAcao("");
+    setProfissionalConvite(profissional);
+  }
+
+  // ===================================================
+  // AGENDAMENTO NORMAL
+  // ===================================================
+
+  function abrirAgendamento(profissional) {
+    if (!podeAgendarCom(profissional)) {
+      return;
+    }
+
+    setErroAcao("");
+    setProfissionalConvite(null);
+    setProfissionalAgendamento(profissional);
+  }
+
+  // ===================================================
+  // PLANTÃO PSICOLÓGICO
+  // ===================================================
+
+  function abrirPlantao(profissional) {
+    if (
+      !profissional?.disponivelAgora ||
+      !plantao.verificado ||
+      plantao.ocupado
+    ) {
+      return;
+    }
+
+    plantao.limparErro();
+
+    setProfissionalPlantao(profissional);
+  }
+
+  // ===================================================
+  // SAIR
   // ===================================================
 
   async function sair() {
@@ -645,12 +836,12 @@ export default function ClienteHome() {
   }
 
   // ===================================================
-  // CARREGAMENTO
+  // ESTADOS DA PÁGINA
   // ===================================================
 
   if (carregandoConta) {
     return (
-      <main className="eh-pagina-estado">
+      <main className="eh-pagina-estado" role="status">
         Preparando seu espaço na Elora...
       </main>
     );
@@ -660,13 +851,10 @@ export default function ClienteHome() {
     return (
       <main className="eh-pagina-estado">
 
-        <h1>
-          Não conseguimos abrir sua conta.
-        </h1>
+        <h1>Não conseguimos abrir sua conta.</h1>
 
         <p>
-          {erroConta ||
-            "Faça login para continuar."}
+          {erroConta || "Faça login para continuar."}
         </p>
 
         <Link
@@ -685,35 +873,33 @@ export default function ClienteHome() {
     "Paciente";
 
   // ===================================================
-  // INTERFACE
+  // INTERFACE PRINCIPAL
   // ===================================================
 
   return (
     <div className="eh-page eh-cliente">
 
-      {/* ===============================================
-          CABEÇALHO E BANNER
-          =============================================== */}
-
       <div className="eh-topo">
+
+        {/* CABEÇALHO */}
 
         <header className="eh-header">
 
           <div className="eh-header-inner">
-
-            {/* LOGO */}
 
             <Link
               className="eh-brand"
               to="/cliente"
               aria-label="Elora — início"
             >
+
               <img
                 src="/images/logo-elora.png"
                 alt=""
               />
 
               <span>elora</span>
+
             </Link>
 
             {/* MENU MOBILE */}
@@ -721,19 +907,14 @@ export default function ClienteHome() {
             <button
               type="button"
               className="eh-menu-mobile"
-
               aria-label={
                 menuMobileAberto
                   ? "Fechar menu"
                   : "Abrir menu"
               }
-
               aria-expanded={menuMobileAberto}
-
               onClick={() =>
-                setMenuMobileAberto(
-                  (atual) => !atual
-                )
+                setMenuMobileAberto(atual => !atual)
               }
             >
               <Icone tipo="menu" />
@@ -743,75 +924,94 @@ export default function ClienteHome() {
 
             <nav
               className={`eh-nav ${
-                menuMobileAberto
-                  ? "eh-nav-aberto"
-                  : ""
+                menuMobileAberto ? "eh-nav-aberto" : ""
               }`}
-
               aria-label="Área do paciente"
             >
-
-              {/* INÍCIO */}
 
               <Link
                 to="/cliente"
                 className="eh-nav-ativo"
-
-                onClick={() =>
-                  setMenuMobileAberto(false)
-                }
+                onClick={() => setMenuMobileAberto(false)}
               >
                 <Icone tipo="inicio" />
                 Início
               </Link>
 
-              {/* BUSCAR PSICÓLOGO */}
-
               <a
                 href="#eh-profissionais"
+                onClick={() => {
+                  setMenuMobileAberto(false);
 
-                onClick={() =>
-                  setMenuMobileAberto(false)
-                }
+                  if (
+                    possuiAcompanhamento ||
+                    possuiSolicitacaoPendente
+                  ) {
+                    abrirAcompanhamento();
+                  }
+                }}
               >
-                <Icone tipo="busca" />
-                Buscar Psicólogo(a)
-              </a>
 
-              {/* MEUS ATENDIMENTOS */}
+                <Icone
+                  tipo={
+                    possuiAcompanhamento
+                      ? "usuarios"
+                      : "busca"
+                  }
+                />
+
+                {possuiAcompanhamento
+                  ? "Meu acompanhamento"
+                  : possuiSolicitacaoPendente
+                    ? "Acompanhamento"
+                    : "Buscar Psicólogo(a)"}
+
+              </a>
 
               <Link
                 to="/cliente/atendimentos"
-
-                onClick={() =>
-                  setMenuMobileAberto(false)
-                }
+                onClick={() => setMenuMobileAberto(false)}
               >
-                <Icone tipo="calendario" />
-                Meus Atendimentos
-              </Link>
 
-              {/* TRIAGEM */}
+                <Icone tipo="calendario" />
+
+                Meus Atendimentos
+
+                {quantidadePropostas > 0 && (
+                  <span
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      minWidth: 19,
+                      height: 19,
+                      padding: "0 5px",
+                      borderRadius: 20,
+                      background: "#f0a85e",
+                      color: "#4d2d11",
+                      fontSize: 10,
+                      fontWeight: 800,
+                    }}
+                  >
+                    {quantidadePropostas >= 100
+                      ? "100+"
+                      : quantidadePropostas}
+                  </span>
+                )}
+
+              </Link>
 
               <Link
                 to="/triagem"
-
-                onClick={() =>
-                  setMenuMobileAberto(false)
-                }
+                onClick={() => setMenuMobileAberto(false)}
               >
                 <Icone tipo="coracao" />
                 Triagem
               </Link>
 
-              {/* MINHA CONTA */}
-
               <Link
                 to="/minha-conta"
-
-                onClick={() =>
-                  setMenuMobileAberto(false)
-                }
+                onClick={() => setMenuMobileAberto(false)}
               >
                 <Icone tipo="usuario" />
                 Minha Conta
@@ -830,42 +1030,141 @@ export default function ClienteHome() {
                 <button
                   className="eh-icon-button"
                   type="button"
-                  aria-label="Notificações"
-
-                  aria-expanded={
-                    notificacoesAbertas
-                  }
-
+                  aria-label={`Notificações: ${totalNotificacoes} pendentes`}
+                  aria-expanded={notificacoesAbertas}
+                  style={{ position: "relative" }}
                   onClick={() => {
-                    setNotificacoesAbertas(
-                      (atual) => !atual
-                    );
-
+                    setNotificacoesAbertas(atual => !atual);
                     setMenuContaAberto(false);
                   }}
                 >
+
                   <Icone tipo="sino" />
+
+                  {(totalNotificacoes > 0 || plantao.pedido) && (
+
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        position: "absolute",
+                        top: 3,
+                        right: 3,
+                        minWidth: 10,
+                        height: 10,
+                        border: "2px solid #fff",
+                        borderRadius: "50%",
+                        background: "#f0a85e",
+                      }}
+                    />
+
+                  )}
+
                 </button>
 
                 {notificacoesAbertas && (
 
                   <div className="eh-popover">
 
-                    <strong>
-                      Notificações
-                    </strong>
+                    <strong>Notificações</strong>
 
-                    {plantao.pedido ? (
-                      <>
+                    {/* ACOMPANHAMENTO RECEBIDO */}
+
+                    {conviteRecebido && (
+
+                      <div
+                        style={{
+                          paddingBottom: 12,
+                          marginBottom: 12,
+                          borderBottom: "1px solid #eaddef",
+                        }}
+                      >
+
                         <p>
-                          {tituloPlantao(plantao.pedido)} ·{" "}
-                          {plantao.pedido.psicologoNome || "Plantão"}
+                          Você recebeu uma solicitação
+                          de acompanhamento psicológico.
+                        </p>
+
+                        <a
+                          href="#eh-profissionais"
+                          className="eh-botao-contorno"
+                          onClick={abrirAcompanhamento}
+                        >
+                          Ver acompanhamento
+                        </a>
+
+                      </div>
+
+                    )}
+
+                    {/* PROPOSTAS DE ATENDIMENTO */}
+
+                    {quantidadePropostas > 0 && (
+
+                      <div
+                        style={{
+                          paddingBottom: 12,
+                          marginBottom: 12,
+                          borderBottom: "1px solid #eaddef",
+                        }}
+                      >
+
+                        <p>
+
+                          <strong>
+                            {quantidadePropostas === 1
+                              ? "Nova proposta de atendimento"
+                              : `${quantidadePropostas} propostas de atendimento`}
+                          </strong>
+
+                        </p>
+
+                        <p>
+                          Seu psicólogo propôs uma sessão
+                          e aguarda sua confirmação.
                         </p>
 
                         <button
                           type="button"
                           className="eh-botao-contorno"
+                          onClick={abrirPropostas}
+                        >
 
+                          <Icone
+                            tipo="calendario"
+                            tamanho={16}
+                          />
+
+                          Ver propostas
+
+                        </button>
+
+                      </div>
+
+                    )}
+
+                    {propostasPaciente.erro && (
+                      <p role="alert">
+                        Não foi possível consultar
+                        as propostas de atendimento.
+                      </p>
+                    )}
+
+                    {/* PLANTÃO */}
+
+                    {plantao.pedido ? (
+
+                      <>
+
+                        <p>
+                          {tituloPlantao(plantao.pedido)}
+                          {" · "}
+                          {plantao.pedido.psicologoNome ||
+                            "Plantão"}
+                        </p>
+
+                        <button
+                          type="button"
+                          className="eh-botao-contorno"
                           onClick={() => {
                             setProfissionalPlantao(null);
                             setEstadoPlantaoAberto(true);
@@ -874,15 +1173,31 @@ export default function ClienteHome() {
                         >
                           Ver solicitação
                         </button>
+
                       </>
-                    ) : (
-                      <p>
-                        {plantao.erro ||
-                          "Nenhuma notificação de plantão no momento."}
-                      </p>
-                    )}
+
+                    ) : plantao.erro ? (
+
+                      <p>{plantao.erro}</p>
+
+                    ) : null}
+
+                    {totalNotificacoes === 0 &&
+                      !plantao.pedido &&
+                      !plantao.erro &&
+                      !propostasPaciente.erro && (
+
+                        <p>
+                          {!propostasPaciente.pronto ||
+                            !acompanhamento.pronto
+                            ? "Consultando notificações..."
+                            : "Nenhuma notificação no momento."}
+                        </p>
+
+                      )}
 
                   </div>
+
                 )}
 
               </div>
@@ -895,30 +1210,18 @@ export default function ClienteHome() {
                   className="eh-avatar-button"
                   type="button"
                   aria-label="Abrir menu da conta"
-
-                  aria-expanded={
-                    menuContaAberto
-                  }
-
+                  aria-expanded={menuContaAberto}
                   onClick={() => {
-                    setMenuContaAberto(
-                      (atual) => !atual
-                    );
-
+                    setMenuContaAberto(atual => !atual);
                     setNotificacoesAbertas(false);
                   }}
                 >
 
                   <span className="eh-avatar-header">
-                    {iniciais(
-                      usuario.nome ||
-                      usuario.email
-                    )}
+                    {iniciais(usuario.nome || usuario.email)}
                   </span>
 
-                  <span aria-hidden="true">
-                    ⌄
-                  </span>
+                  <span aria-hidden="true">⌄</span>
 
                 </button>
 
@@ -926,28 +1229,22 @@ export default function ClienteHome() {
 
                   <div className="eh-popover eh-menu-perfil">
 
-                    <strong>
-                      {primeiroNome}
-                    </strong>
+                    <strong>{primeiroNome}</strong>
 
-                    <small>
-                      {usuario.email}
-                    </small>
+                    <small>{usuario.email}</small>
 
                     <Link to="/minha-conta">
                       <Icone tipo="usuario" />
                       Minha conta
                     </Link>
 
-                    <button
-                      type="button"
-                      onClick={sair}
-                    >
+                    <button type="button" onClick={sair}>
                       <Icone tipo="sair" />
                       Sair da conta
                     </button>
 
                   </div>
+
                 )}
 
               </div>
@@ -958,9 +1255,7 @@ export default function ClienteHome() {
 
         </header>
 
-        {/* =============================================
-            BANNER PRINCIPAL
-            ============================================= */}
+        {/* BANNER PRINCIPAL */}
 
         <section
           className="eh-hero"
@@ -973,24 +1268,51 @@ export default function ClienteHome() {
               SEU ESPAÇO DE ACOLHIMENTO
             </p>
 
-            <h1 id="eh-hero-titulo">
+            {possuiAcompanhamento ? (
 
-              Encontre o profissional ideal
+              <>
 
-              <br />
+                <h1 id="eh-hero-titulo">
 
-              para a sua{" "}
+                  Continue sua jornada
 
-              <em>jornada.</em>
+                  <br />
 
-            </h1>
+                  de <em>cuidado.</em>
 
-            <p>
-              Psicólogos qualificados,
-              verificados e prontos para
-              caminhar com você, no seu
-              tempo e com acolhimento.
-            </p>
+                </h1>
+
+                <p>
+                  Seu acompanhamento psicológico,
+                  seus próximos atendimentos e um
+                  espaço dedicado ao seu bem-estar.
+                </p>
+
+              </>
+
+            ) : (
+
+              <>
+
+                <h1 id="eh-hero-titulo">
+
+                  Encontre o profissional ideal
+
+                  <br />
+
+                  para a sua <em>jornada.</em>
+
+                </h1>
+
+                <p>
+                  Encontre profissionais participantes
+                  da BETA da Elora e conheça suas
+                  disponibilidades de atendimento.
+                </p>
+
+              </>
+
+            )}
 
           </div>
 
@@ -1003,132 +1325,125 @@ export default function ClienteHome() {
 
       </div>
 
-      {/* ===============================================
-          CONTEÚDO PRINCIPAL
-          =============================================== */}
+      {/* CONTEÚDO PRINCIPAL */}
 
       <main className="eh-container">
 
-        <div className="eh-discovery-layout">
+        <div
+          className="eh-discovery-layout"
+          style={
+            !exibirCatalogo
+              ? {
+                  gridTemplateColumns: "minmax(0, 1fr)",
+                }
+              : undefined
+          }
+        >
 
-          {/* ===========================================
-              FILTROS
-              =========================================== */}
+          {/* FILTROS */}
 
-          <aside className="eh-sidebar">
+          {exibirCatalogo && (
 
-            <form onSubmit={aplicarFiltros}>
+            <aside className="eh-sidebar">
 
-              <div className="eh-sidebar-top">
+              <form onSubmit={aplicarFiltros}>
 
-                <h2>
-                  <Icone tipo="filtro" />
-                  Filtros
-                </h2>
+                <div className="eh-sidebar-top">
 
-                <button
-                  type="button"
-                  className="eh-limpar"
-                  onClick={limparFiltros}
-                >
-                  Limpar filtros
-                </button>
+                  <h2>
+                    <Icone tipo="filtro" />
+                    Filtros
+                  </h2>
 
-              </div>
+                  <button
+                    type="button"
+                    className="eh-limpar"
+                    onClick={limparFiltros}
+                  >
+                    Limpar filtros
+                  </button>
 
-              {/* SEXO DO PROFISSIONAL */}
+                </div>
 
-              <fieldset className="eh-filtro-grupo">
+                {/* SEXO */}
 
-                <legend>
-                  Sexo do profissional
-                </legend>
+                <fieldset className="eh-filtro-grupo">
 
-                <div className="eh-sexo-opcoes">
+                  <legend>Sexo do profissional</legend>
 
-                  {["Homem", "Mulher"].map(
-                    (sexo) => (
+                  <div className="eh-sexo-opcoes">
+
+                    {["Homem", "Mulher"].map(sexo => (
 
                       <button
                         type="button"
                         key={sexo}
-
                         disabled={
-                          !profissionaisVisiveis.some(
-                            (p) => p.sexo
-                          )
+                          !comoLista(profissionaisVisiveis)
+                            .some(p => p.sexo)
                         }
-
                         className={`eh-sexo-opcao ${
                           rascunho.sexo === sexo
                             ? "eh-sexo-ativo"
                             : ""
                         }`}
-
                         aria-pressed={
                           rascunho.sexo === sexo
                         }
-
                         onClick={() =>
-                          setRascunho(
-                            (atual) => ({
-                              ...atual,
+                          setRascunho(atual => ({
+                            ...atual,
 
-                              sexo:
-                                atual.sexo === sexo
-                                  ? ""
-                                  : sexo,
-                            })
-                          )
+                            sexo:
+                              atual.sexo === sexo
+                                ? ""
+                                : sexo,
+                          }))
                         }
                       >
+
                         <Icone tipo="usuario" />
 
                         {sexo}
 
                       </button>
-                    )
-                  )}
 
-                </div>
+                    ))}
 
-                {!profissionaisVisiveis.some(
-                  (p) => p.sexo
-                ) && (
-                  <small>
-                    Não informado no catálogo atual.
-                  </small>
-                )}
+                  </div>
 
-              </fieldset>
+                  {!comoLista(profissionaisVisiveis)
+                    .some(p => p.sexo) && (
 
-              {/* ESPECIALIDADES */}
+                      <small>
+                        Não informado no catálogo atual.
+                      </small>
 
-              <label className="eh-filtro-select">
+                    )}
 
-                Especialidade
+                </fieldset>
 
-                <select
-                  value={rascunho.especialidade}
+                {/* ESPECIALIDADE */}
 
-                  onChange={(evento) =>
-                    setRascunho(
-                      (atual) => ({
+                <label className="eh-filtro-select">
+
+                  Especialidade
+
+                  <select
+                    value={rascunho.especialidade}
+                    onChange={evento =>
+                      setRascunho(atual => ({
                         ...atual,
+                        especialidade: evento.target.value,
+                      }))
+                    }
+                  >
 
-                        especialidade:
-                          evento.target.value,
-                      })
-                    )
-                  }
-                >
+                    <option value="">
+                      Todas as especialidades
+                    </option>
 
-                  <option value="">
-                    Todas as especialidades
-                  </option>
-
-                  {ESPECIALIDADES.map(
-                    (especialidade) => (
+                    {ESPECIALIDADES.map(especialidade => (
 
                       <option
                         key={especialidade}
@@ -1136,40 +1451,34 @@ export default function ClienteHome() {
                       >
                         {especialidade}
                       </option>
-                    )
-                  )}
 
-                </select>
+                    ))}
 
-              </label>
+                  </select>
 
-              {/* ABORDAGEM */}
+                </label>
 
-              <label className="eh-filtro-select">
+                {/* ABORDAGEM */}
 
-                Abordagem
+                <label className="eh-filtro-select">
 
-                <select
-                  value={rascunho.abordagem}
+                  Abordagem
 
-                  onChange={(evento) =>
-                    setRascunho(
-                      (atual) => ({
+                  <select
+                    value={rascunho.abordagem}
+                    onChange={evento =>
+                      setRascunho(atual => ({
                         ...atual,
+                        abordagem: evento.target.value,
+                      }))
+                    }
+                  >
 
-                        abordagem:
-                          evento.target.value,
-                      })
-                    )
-                  }
-                >
+                    <option value="">
+                      Todas as abordagens
+                    </option>
 
-                  <option value="">
-                    Todas as abordagens
-                  </option>
-
-                  {ABORDAGENS.map(
-                    (abordagem) => (
+                    {ABORDAGENS.map(abordagem => (
 
                       <option
                         key={abordagem}
@@ -1177,132 +1486,130 @@ export default function ClienteHome() {
                       >
                         {abordagem}
                       </option>
-                    )
-                  )}
 
-                </select>
+                    ))}
 
-              </label>
+                  </select>
 
-              {/* FORMATO DE ATENDIMENTO */}
+                </label>
 
-              <fieldset className="eh-filtro-grupo">
+                {/* FORMATO */}
 
-                <legend>
-                  Formato de atendimento
-                </legend>
+                <fieldset className="eh-filtro-grupo">
 
-                <div className="eh-checks">
+                  <legend>Formato de atendimento</legend>
 
-                  {FORMATOS.map((formato) => (
+                  <div className="eh-checks">
 
-                    <label key={formato}>
+                    {FORMATOS.map(formato => (
 
-                      <input
-                        type="checkbox"
+                      <label key={formato}>
 
-                        checked={
-                          rascunho.formatos.includes(
-                            formato
-                          )
-                        }
+                        <input
+                          type="checkbox"
+                          checked={
+                            rascunho.formatos.includes(formato)
+                          }
+                          onChange={() => alternarFormato(formato)}
+                        />
 
-                        onChange={() =>
-                          alternarFormato(formato)
-                        }
-                      />
+                        {formato}
 
-                      {formato}
+                      </label>
 
-                    </label>
-                  ))}
+                    ))}
 
-                </div>
+                  </div>
 
-              </fieldset>
+                </fieldset>
 
-              {/* APLICAR FILTROS */}
+                <button
+                  className="eh-botao-roxo eh-aplicar"
+                  type="submit"
+                >
 
-              <button
-                className="eh-botao-roxo eh-aplicar"
-                type="submit"
-              >
-                <Icone tipo="filtro" />
+                  <Icone tipo="filtro" />
 
-                Aplicar filtros
+                  Aplicar filtros
 
-              </button>
+                </button>
 
-            </form>
+              </form>
 
-          </aside>
+            </aside>
 
-          {/* ===========================================
-              RESULTADOS
-              =========================================== */}
+          )}
+
+          {/* RESULTADOS E ACOMPANHAMENTO */}
 
           <section
             className="eh-resultados"
             id="eh-profissionais"
-            aria-labelledby="eh-titulo-profissionais"
+            aria-label={
+              possuiAcompanhamento &&
+              tipoAtendimento === "agendamento"
+                ? "Meu acompanhamento psicológico"
+                : "Profissionais disponíveis"
+            }
           >
 
-            {/* BUSCA E ORDENAÇÃO */}
+            {/* BUSCA */}
 
-            <div className="eh-busca-linha">
+            {exibirCatalogo && (
 
-              <label className="eh-busca">
+              <div className="eh-busca-linha">
 
-                <Icone tipo="busca" />
+                <label className="eh-busca">
 
-                <span className="eh-visualmente-oculto">
-                  Buscar psicólogos
-                </span>
+                  <Icone tipo="busca" />
 
-                <input
-                  type="search"
-                  value={busca}
+                  <span className="eh-visualmente-oculto">
+                    Buscar psicólogos
+                  </span>
 
-                  onChange={(evento) =>
-                    setBusca(evento.target.value)
-                  }
+                  <input
+                    type="search"
+                    value={busca}
+                    onChange={evento =>
+                      setBusca(evento.target.value)
+                    }
+                    placeholder="Buscar por nome, abordagem, especialidade..."
+                  />
 
-                  placeholder="Buscar por nome, abordagem, especialidade..."
-                />
+                </label>
 
-              </label>
+                <label className="eh-ordenar">
 
-              <label className="eh-ordenar">
+                  Ordenar por:
 
-                Ordenar por:
+                  <select
+                    value={ordenacao}
+                    onChange={evento =>
+                      setOrdenacao(evento.target.value)
+                    }
+                  >
 
-                <select
-                  value={ordenacao}
+                    <option value="relevantes">
+                      Mais relevantes
+                    </option>
 
-                  onChange={(evento) =>
-                    setOrdenacao(evento.target.value)
-                  }
-                >
+                    <option value="nome">
+                      Nome A-Z
+                    </option>
 
-                  <option value="relevantes">
-                    Mais relevantes
-                  </option>
+                    <option value="online">
+                      Disponíveis agora
+                    </option>
 
-                  <option value="nome">
-                    Nome A-Z
-                  </option>
+                  </select>
 
-                  <option value="online">
-                    Disponíveis agora
-                  </option>
+                </label>
 
-                </select>
+              </div>
 
-              </label>
+            )}
 
-            </div>
-
-            {/* TIPO DE ATENDIMENTO */}
+            {/* MODALIDADES */}
 
             <div
               className="eh-abas"
@@ -1312,44 +1619,48 @@ export default function ClienteHome() {
 
               <button
                 type="button"
-
                 className={
                   tipoAtendimento === "agendamento"
                     ? "eh-aba-ativa"
                     : ""
                 }
-
                 aria-pressed={
                   tipoAtendimento === "agendamento"
                 }
-
                 onClick={() =>
-                  setTipoAtendimento("agendamento")
+                  alterarTipoAtendimento("agendamento")
                 }
               >
-                <Icone tipo="calendario" />
 
-                Agendamento
+                <Icone
+                  tipo={
+                    possuiAcompanhamento
+                      ? "usuarios"
+                      : "calendario"
+                  }
+                />
+
+                {possuiAcompanhamento
+                  ? "Meu acompanhamento"
+                  : "Agendamento"}
 
               </button>
 
               <button
                 type="button"
-
                 className={
                   tipoAtendimento === "espontaneo"
                     ? "eh-aba-ativa"
                     : ""
                 }
-
                 aria-pressed={
                   tipoAtendimento === "espontaneo"
                 }
-
                 onClick={() =>
-                  setTipoAtendimento("espontaneo")
+                  alterarTipoAtendimento("espontaneo")
                 }
               >
+
                 <Icone tipo="raio" />
 
                 Plantão Psicológico
@@ -1358,536 +1669,608 @@ export default function ClienteHome() {
 
             </div>
 
-            {/* CONTADOR DE PROFISSIONAIS */}
+            {/* ACOMPANHAMENTO */}
 
-            <div className="eh-lista-topo">
+            {tipoAtendimento === "agendamento" && (
 
-              <h2 id="eh-titulo-profissionais">
-                Psicólogos(as)
-              </h2>
+              <MeuAcompanhamento
+                key={usuario.uid}
+                uid={usuario.uid}
+                acompanhamento={acompanhamento}
+                profissionais={profissionaisVisiveis}
+                carregandoProfissionais={
+                  carregandoProfissionais
+                }
+                erroProfissionais={erroProfissionais}
+                profissionalConvite={profissionalConvite}
+                onFecharConvite={() =>
+                  setProfissionalConvite(null)
+                }
+                onAgendar={abrirAgendamento}
+                onAtualizarProfissionais={() =>
+                  setAtualizacao(valor => valor + 1)
+                }
+              />
 
-              <p role="status">
-                {carregandoProfissionais
-                  ? "Buscando profissionais..."
-                  : `${resultados.length} profissional(is) encontrado(s)`}
-              </p>
+            )}
 
-            </div>
+            {/* PROPOSTAS DE SESSÃO */}
 
-            {/* =========================================
-                ESTADOS DA BUSCA
-                ========================================= */}
-
-            {erroProfissionais ? (
-
-              <div
-                className="eh-feedback-busca"
-                role="alert"
-              >
-
-                <h3>
-                  Não foi possível consultar
-                  a rede da Elora.
-                </h3>
-
-                <p>
-                  {erroProfissionais}
-                </p>
-
-                <button
-                  type="button"
-                  className="eh-botao-roxo"
-
-                  onClick={() =>
-                    setAtualizacao(
-                      (valor) => valor + 1
-                    )
-                  }
-                >
-                  Tentar novamente
-                </button>
-
-              </div>
-
-            ) : carregandoProfissionais ? (
-
-              <div
-                className="eh-feedback-busca"
-                role="status"
-              >
-
-                <h3>
-                  Buscando profissionais
-                  verificados...
-                </h3>
-
-                <p>
-                  Estamos consultando os perfis
-                  disponíveis na Elora.
-                </p>
-
-              </div>
-
-            ) : resultados.length === 0 ? (
-
-              <div className="eh-empty">
+            {tipoAtendimento === "agendamento" &&
+              quantidadePropostas > 0 && (
 
                 <div
-                  className="eh-empty-ilustracao"
-                  aria-hidden="true"
+                  role="status"
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                    gap: 12,
+                    padding: "14px 16px",
+                    marginBottom: 16,
+                    border: "1px solid #eddbb6",
+                    borderRadius: 12,
+                    background: "#fff6e6",
+                    color: "#93671f",
+                    fontSize: 13,
+                    lineHeight: 1.6,
+                  }}
                 >
 
-                  <img
-                    src="/images/login-paciente.png"
-                    alt=""
-                  />
+                  <Icone tipo="sino" tamanho={22} />
 
-                </div>
+                  <div style={{ flex: 1 }}>
 
-                <div className="eh-empty-conteudo">
+                    <strong>
+                      {quantidadePropostas === 1
+                        ? "Nova proposta de sessão"
+                        : `${quantidadePropostas} novas propostas de sessão`}
+                    </strong>
 
-                  <span className="eh-empty-etiqueta">
-                    SEU ESPAÇO DE CUIDADO
-                  </span>
+                    <p style={{ margin: "4px 0 0" }}>
+                      Você possui atendimentos aguardando
+                      sua confirmação.
+                    </p>
 
-                  <h3>
-                    Nenhum profissional encontrado
-                    nesta seleção.
-                  </h3>
-
-                  <p>
-                    Experimente outros filtros
-                    ou volte mais tarde.
-
-                    {tipoAtendimento === "espontaneo"
-                      ? "São exibidos apenas profissionais disponíveis para atendimento imediato."
-                      : "São exibidos perfis cadastrados na BETA com e-mail confirmado."}
-                  </p>
+                  </div>
 
                   <button
                     type="button"
-                    className="eh-botao-contorno"
-                    onClick={limparFiltros}
+                    className="eh-botao-roxo"
+                    onClick={abrirPropostas}
                   >
-                    Limpar filtros
+                    Ver propostas
                   </button>
 
                 </div>
 
-              </div>
+              )}
 
-            ) : (
+            {/* SOLICITAÇÃO PENDENTE DE VÍNCULO */}
 
-              /* =======================================
-                 LISTA DE PROFISSIONAIS
-                 ======================================= */
+            {tipoAtendimento === "agendamento" &&
+              acompanhamento.pronto &&
+              possuiSolicitacaoPendente && (
 
-              <div className="eh-lista">
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "flex-start",
+                    gap: 10,
+                    padding: "12px 16px",
+                    marginBottom: 16,
+                    border: "1px solid #e6d6ee",
+                    borderRadius: 12,
+                    background: "#faf5fd",
+                    color: "#796682",
+                    fontSize: 13,
+                    lineHeight: 1.6,
+                  }}
+                >
 
-                {resultados.map((profissional) => {
+                  <Icone tipo="info" tamanho={19} />
 
-                  const aberto =
-                    perfilAberto === profissional.id;
+                  <span>
+                    Existe uma solicitação de acompanhamento
+                    pendente. Você ainda pode solicitar
+                    atendimentos agendados enquanto
+                    o vínculo não for estabelecido.
+                  </span>
 
-                  return (
+                </div>
 
-                    <article
-                      className="eh-profissional"
-                      key={profissional.id}
+              )}
+
+            {/* CATÁLOGO */}
+
+            {exibirCatalogo && (
+
+              <>
+
+                <div className="eh-lista-topo">
+
+                  <h2 id="eh-titulo-profissionais">
+                    Psicólogos(as)
+                  </h2>
+
+                  <p role="status">
+                    {carregandoProfissionais
+                      ? "Buscando profissionais..."
+                      : `${resultados.length} profissional(is) encontrado(s)`}
+                  </p>
+
+                </div>
+
+                {erroProfissionais ? (
+
+                  <div
+                    className="eh-feedback-busca"
+                    role="alert"
+                  >
+
+                    <h3>
+                      Não foi possível consultar a rede da Elora.
+                    </h3>
+
+                    <p>{erroProfissionais}</p>
+
+                    <button
+                      type="button"
+                      className="eh-botao-roxo"
+                      onClick={() =>
+                        setAtualizacao(valor => valor + 1)
+                      }
+                    >
+                      Tentar novamente
+                    </button>
+
+                  </div>
+
+                ) : carregandoProfissionais ? (
+
+                  <div
+                    className="eh-feedback-busca"
+                    role="status"
+                  >
+
+                    <h3>Buscando profissionais...</h3>
+
+                    <p>
+                      Estamos consultando os perfis
+                      disponíveis na Elora.
+                    </p>
+
+                  </div>
+
+                ) : resultados.length === 0 ? (
+
+                  <div className="eh-empty">
+
+                    <div
+                      className="eh-empty-ilustracao"
+                      aria-hidden="true"
                     >
 
-                      {/* PERFIL BÁSICO */}
+                      <img
+                        src="/images/login-paciente.png"
+                        alt=""
+                      />
 
-                      <div className="eh-perfil-basico">
+                    </div>
 
-                        {/* FOTO DO PROFISSIONAL */}
+                    <div className="eh-empty-conteudo">
 
-                        <div className="eh-avatar-profissional">
+                      <span className="eh-empty-etiqueta">
+                        SEU ESPAÇO DE CUIDADO
+                      </span>
 
-                          {typeof profissional.fotoURL === "string" &&
-                          profissional.fotoURL.startsWith("https://") ? (
+                      <h3>
+                        Nenhum profissional encontrado
+                        nesta seleção.
+                      </h3>
 
-                            <img
-                              src={profissional.fotoURL}
+                      <p>
 
-                              alt={`Foto de ${profissional.nome}`}
+                        Experimente outros filtros
+                        ou volte mais tarde.
 
-                              loading="lazy"
-                              referrerPolicy="no-referrer"
-                            />
+                        {" "}
 
-                          ) : (
+                        {tipoAtendimento === "espontaneo"
+                          ? "São exibidos apenas profissionais disponíveis para atendimento imediato."
+                          : "São exibidos perfis cadastrados na BETA com e-mail confirmado."}
 
-                            <span>
-                              {iniciais(
-                                profissional.nome
+                      </p>
+
+                      <button
+                        type="button"
+                        className="eh-botao-contorno"
+                        onClick={limparFiltros}
+                      >
+                        Limpar filtros
+                      </button>
+
+                    </div>
+
+                  </div>
+
+                ) : (
+
+                  <div className="eh-lista">
+
+                    {resultados.map(profissional => {
+                      const aberto =
+                        perfilAberto === profissional.id;
+
+                      const agendaPermitida =
+                        podeAgendarCom(profissional);
+
+                      const plantaoPermitido =
+                        profissional.disponivelAgora &&
+                        plantao.verificado &&
+                        !plantao.ocupado;
+
+                      const acompanhamentoPermitido =
+                        podeSolicitarAcompanhamento &&
+                        profissional.contaTeste === true;
+
+                      const especialidades =
+                        comoLista(profissional.especialidades);
+
+                      const abordagens =
+                        comoLista(profissional.abordagens);
+
+                      const formatos =
+                        comoLista(profissional.formatos);
+
+                      const proximosHorarios =
+                        comoLista(profissional.proximosHorarios);
+
+                      return (
+
+                        <article
+                          className="eh-profissional"
+                          key={profissional.id}
+                        >
+
+                          {/* PERFIL BÁSICO */}
+
+                          <div className="eh-perfil-basico">
+
+                            <div className="eh-avatar-profissional">
+
+                              {typeof profissional.fotoURL === "string" &&
+                                profissional.fotoURL.startsWith("https://") ? (
+
+                                  <img
+                                    src={profissional.fotoURL}
+                                    alt={`Foto de ${profissional.nome}`}
+                                    loading="lazy"
+                                    referrerPolicy="no-referrer"
+                                  />
+
+                                ) : (
+
+                                  <span>
+                                    {iniciais(profissional.nome)}
+                                  </span>
+
+                                )}
+
+                            </div>
+
+                            <div className="eh-profissional-info">
+
+                              <div className="eh-nome-linha">
+
+                                <h3>{profissional.nome}</h3>
+
+                                {profissional.contaTeste ? (
+
+                                  <span className="ap-tag">
+                                    Participante da BETA
+                                  </span>
+
+                                ) : ["aprovado", "verificado"].includes(
+                                  profissional.statusVerificacao
+                                ) ? (
+
+                                  <span
+                                    className="eh-verificado"
+                                    title="Perfil verificado"
+                                  >
+
+                                    <Icone
+                                      tipo="check"
+                                      tamanho={14}
+                                    />
+
+                                  </span>
+
+                                ) : null}
+
+                              </div>
+
+                              <p className="eh-crp">
+
+                                {profissional.contaTeste
+                                  ? `CRP ${profissional.crp || "não informado"} · não verificado na BETA`
+                                  : `CRP ${profissional.crp || "não informado"}`}
+
+                              </p>
+
+                              {profissional.disponivelAgora && (
+
+                                <span className="eh-online">
+                                  <i />
+                                  Disponível agora
+                                </span>
+
                               )}
-                            </span>
 
-                          )}
+                              {abordagens.length > 0 && (
 
-                        </div>
+                                <p className="eh-abordagem">
+                                  Abordagem: {abordagens.join(", ")}
+                                </p>
 
-                        {/* INFORMAÇÕES DO PROFISSIONAL */}
+                              )}
 
-                        <div className="eh-profissional-info">
+                              <div className="eh-tags">
 
-                          <div className="eh-nome-linha">
+                                {especialidades
+                                  .slice(0, 4)
+                                  .map(tema => (
 
-                            <h3>
-                              {profissional.nome}
-                            </h3>
+                                    <span key={tema}>
+                                      {tema}
+                                    </span>
 
-                            {profissional.contaTeste ? (
+                                  ))}
 
-                              <span className="ap-tag">
-                                Participante da BETA
-                              </span>
+                              </div>
+
+                            </div>
+
+                          </div>
+
+                          {/* DISPONIBILIDADE */}
+
+                          <div className="eh-perfil-agenda">
+
+                            <strong>
+
+                              <Icone
+                                tipo={
+                                  tipoAtendimento === "agendamento"
+                                    ? "calendario"
+                                    : "raio"
+                                }
+                              />
+
+                              {tipoAtendimento === "agendamento"
+                                ? "Próximas disponibilidades"
+                                : "Atendimento espontâneo"}
+
+                            </strong>
+
+                            {tipoAtendimento === "agendamento" ? (
+
+                              !profissional.aceitaAgendamentos ? (
+
+                                <p>
+                                  Agendamento indisponível
+                                  no momento.
+                                </p>
+
+                              ) : proximosHorarios.length > 0 ? (
+
+                                <div className="eh-horarios">
+
+                                  {proximosHorarios.map((horario, i) => (
+
+                                    <span key={i}>
+
+                                      {typeof horario === "string"
+                                        ? horario
+                                        : horario?.hora || "—"}
+
+                                    </span>
+
+                                  ))}
+
+                                </div>
+
+                              ) : (
+
+                                <p>
+
+                                  {profissional.contaTeste
+                                    ? "Selecione uma data e um horário para solicitar a sessão de teste."
+                                    : "Horários ainda não divulgados."}
+
+                                </p>
+
+                              )
 
                             ) : (
 
-                              <span
-                                className="eh-verificado"
-                                title="Perfil verificado"
-                              >
+                              <p>
+
+                                {profissional.disponivelAgora
+                                  ? "Profissional disponível agora."
+                                  : "Sem disponibilidade imediata confirmada."}
+
+                              </p>
+
+                            )}
+
+                            {formatos.length > 0 && (
+
+                              <p className="eh-formatos">
 
                                 <Icone
-                                  tipo="check"
-                                  tamanho={14}
+                                  tipo="monitor"
+                                  tamanho={16}
                                 />
 
-                              </span>
+                                {formatos.join(" · ")}
+
+                              </p>
 
                             )}
 
                           </div>
 
-                          {/* CRP */}
+                          {/* AÇÕES DO PROFISSIONAL */}
 
-                          <p className="eh-crp">
+                          <div
+                            className="eh-perfil-acoes"
+                            style={{ flexWrap: "wrap" }}
+                          >
 
-                            {profissional.contaTeste
-                              ? `CRP ${profissional.crp || "não informado"} · não verificado na BETA`
-                              : `CRP ${profissional.crp}`}
+                            <button
+                              type="button"
+                              className="eh-botao-roxo"
+                              aria-expanded={aberto}
+                              onClick={() =>
+                                setPerfilAberto(
+                                  aberto ? null : profissional.id
+                                )
+                              }
+                            >
+                              {aberto ? "Fechar perfil" : "Ver perfil"}
+                            </button>
 
-                          </p>
+                            <button
+                              type="button"
+                              className="eh-botao-contorno"
+                              disabled={
+                                tipoAtendimento === "agendamento"
+                                  ? !agendaPermitida
+                                  : !plantaoPermitido
+                              }
+                              onClick={() => {
+                                if (
+                                  tipoAtendimento === "agendamento"
+                                ) {
+                                  abrirAgendamento(profissional);
 
-                          {/* DISPONIBILIDADE */}
+                                } else {
+                                  abrirPlantao(profissional);
+                                }
+                              }}
+                            >
 
-                          {profissional.disponivelAgora && (
+                              {tipoAtendimento === "agendamento"
+                                ? agendaPermitida
+                                  ? "Agendar sessão"
+                                  : "Agenda indisponível"
+                                : "Solicitar atendimento"}
 
-                            <span className="eh-online">
+                            </button>
 
-                              <i />
+                            {/* SOLICITAR ACOMPANHAMENTO */}
 
-                              Disponível agora
+                            {tipoAtendimento === "agendamento" && (
 
-                            </span>
+                              <button
+                                type="button"
+                                className="eh-botao-contorno"
+                                disabled={!acompanhamentoPermitido}
+                                title={
+                                  possuiSolicitacaoPendente
+                                    ? "Você já possui uma solicitação pendente."
+                                    : !profissional.contaTeste
+                                      ? "Profissional indisponível para acompanhamento na BETA."
+                                      : "Solicitar acompanhamento psicológico."
+                                }
+                                onClick={() =>
+                                  solicitarAcompanhamento(profissional)
+                                }
+                              >
 
-                          )}
+                                <Icone
+                                  tipo="coracao"
+                                  tamanho={16}
+                                />
 
-                          {/* ABORDAGENS */}
+                                {" "}Solicitar acompanhamento
 
-                          {profissional.abordagens.length > 0 && (
+                              </button>
 
-                            <p className="eh-abordagem">
-
-                              Abordagem:{" "}
-
-                              {profissional.abordagens.join(", ")}
-
-                            </p>
-
-                          )}
-
-                          {/* ESPECIALIDADES */}
-
-                          <div className="eh-tags">
-
-                            {profissional.especialidades
-                              .slice(0, 4)
-                              .map((tema) => (
-
-                                <span key={tema}>
-                                  {tema}
-                                </span>
-
-                              ))}
+                            )}
 
                           </div>
 
-                        </div>
+                          {/* DETALHES DO PERFIL */}
 
-                      </div>
+                          {aberto && (
 
-                      {/* =================================
-                          DISPONIBILIDADE E AGENDA
+                            <div className="eh-detalhe">
 
-                          ATUALIZADO:
-                          Profissionais sem agenda ativa
-                          continuam visíveis no catálogo.
-                          ================================= */}
+                              <p>
 
-                      <div className="eh-perfil-agenda">
+                                <strong>Sobre:</strong>{" "}
 
-                        <strong>
+                                {profissional.biografia ||
+                                  "Descrição profissional ainda não informada."}
 
-                          <Icone
-                            tipo={
-                              tipoAtendimento === "agendamento"
-                                ? "calendario"
-                                : "raio"
-                            }
-                          />
+                              </p>
 
-                          {tipoAtendimento === "agendamento"
-                            ? "Próximas disponibilidades"
-                            : "Atendimento espontâneo"}
+                              <p>
 
-                        </strong>
+                                <strong>Especialidades:</strong>{" "}
 
-                        {tipoAtendimento === "agendamento" ? (
+                                {especialidades.join(", ") ||
+                                  "Não informadas"}
 
-                          !profissional.aceitaAgendamentos ? (
+                              </p>
 
-                            <p>
-                              Agendamento indisponível no momento.
-                            </p>
+                              <p>
 
-                          ) : profissional.proximosHorarios.length > 0 ? (
+                                <strong>Abordagens:</strong>{" "}
 
-                            <div className="eh-horarios">
+                                {abordagens.join(", ") ||
+                                  "Não informadas"}
 
-                              {profissional.proximosHorarios.map(
-                                (horario) => (
+                              </p>
 
-                                  <span key={horario}>
-                                    {horario}
-                                  </span>
+                              <p>
 
-                                )
-                              )}
+                                <strong>CRP:</strong>{" "}
+
+                                {profissional.crp || "Não informado"}
+
+                                {profissional.contaTeste
+                                  ? " · não verificado na BETA."
+                                  : ""}
+
+                              </p>
+
+                              <p>
+
+                                <strong>Modalidades:</strong>{" "}
+
+                                {formatos.join(", ") ||
+                                  "Não informadas"}
+
+                              </p>
 
                             </div>
 
-                          ) : (
+                          )}
 
-                            <p>
+                        </article>
 
-                              {profissional.contaTeste
+                      );
+                    })}
 
-                                ? "Selecione uma data e um horário para solicitar a sessão de teste."
+                  </div>
 
-                                : "Horários ainda não divulgados."}
+                )}
 
-                            </p>
-
-                          )
-
-                        ) : (
-
-                          <p>
-
-                            {profissional.disponivelAgora
-
-                              ? "Profissional disponível agora."
-
-                              : "Sem disponibilidade imediata confirmada."}
-
-                          </p>
-
-                        )}
-
-                        {/* FORMATOS */}
-
-                        {profissional.formatos.length > 0 && (
-
-                          <p className="eh-formatos">
-
-                            <Icone
-                              tipo="monitor"
-                              tamanho={16}
-                            />
-
-                            {profissional.formatos.join(" · ")}
-
-                          </p>
-
-                        )}
-
-                      </div>
-
-                      {/* =================================
-                          AÇÕES DO PERFIL
-                          ================================= */}
-
-                      <div className="eh-perfil-acoes">
-
-                        {/* VISUALIZAR PERFIL */}
-
-                        <button
-                          type="button"
-                          className="eh-botao-roxo"
-                          aria-expanded={aberto}
-
-                          onClick={() =>
-                            setPerfilAberto(
-                              aberto
-                                ? null
-                                : profissional.id
-                            )
-                          }
-                        >
-
-                          {aberto
-                            ? "Fechar perfil"
-                            : "Ver perfil"}
-
-                        </button>
-
-                        {/* ===============================
-                            AGENDAR SESSÃO
-
-                            ATUALIZADO:
-                            Bloquear o agendamento quando
-                            a agenda não estiver habilitada.
-
-                            Preservar todas as condições
-                            de segurança do plantão.
-                            =============================== */}
-
-                        <button
-                          type="button"
-                          className="eh-botao-contorno"
-
-                          disabled={
-                            tipoAtendimento === "agendamento"
-
-                              ? !profissional.aceitaAgendamentos
-
-                              : !profissional.disponivelAgora ||
-                                !plantao.verificado ||
-                                plantao.ocupado
-                          }
-
-                          title={
-                            tipoAtendimento === "agendamento"
-
-                              ? profissional.aceitaAgendamentos
-
-                                ? "Solicitar horário com este profissional"
-
-                                : "Agendamento indisponível no momento"
-
-                              : "Solicitar atendimento espontâneo"
-                          }
-
-                          onClick={() => {
-
-                            if (
-                              tipoAtendimento === "agendamento"
-                            ) {
-
-                              if (
-                                !profissional.aceitaAgendamentos
-                              ) {
-                                return;
-                              }
-
-                              setProfissionalAgendamento(
-                                profissional
-                              );
-
-                            } else {
-
-                              plantao.limparErro();
-
-                              setProfissionalPlantao(
-                                profissional
-                              );
-
-                            }
-
-                          }}
-                        >
-
-                          {tipoAtendimento === "agendamento"
-
-                            ? profissional.aceitaAgendamentos
-
-                              ? "Agendar sessão"
-
-                              : "Agenda indisponível"
-
-                            : "Solicitar atendimento"}
-
-                        </button>
-
-                      </div>
-
-                      {/* =================================
-                          DETALHES DO PERFIL
-                          ================================= */}
-
-                      {aberto && (
-
-                        <div className="eh-detalhe">
-
-                          <p>
-
-                            <strong>Sobre:</strong>{" "}
-
-                            {profissional.biografia ||
-                              "Descrição profissional ainda não informada."}
-
-                          </p>
-
-                          <p>
-
-                            <strong>Especialidades:</strong>{" "}
-
-                            {profissional.especialidades.join(", ") ||
-                              "Não informadas"}
-
-                          </p>
-
-                          <p>
-
-                            <strong>Abordagens:</strong>{" "}
-
-                            {profissional.abordagens.join(", ") ||
-                              "Não informadas"}
-
-                          </p>
-
-                          <p>
-
-                            <strong>CRP:</strong>{" "}
-
-                            {profissional.crp || "Não informado"} · não verificado na BETA.
-
-                          </p>
-
-                          <p>
-
-                            <strong>Modalidades:</strong>{" "}
-
-                            {profissional.formatos.join(", ") ||
-                              "Não informadas"}
-
-                          </p>
-
-                        </div>
-
-                      )}
-
-                    </article>
-
-                  );
-
-                })}
-
-              </div>
+              </>
 
             )}
 
@@ -1895,9 +2278,7 @@ export default function ClienteHome() {
 
         </div>
 
-        {/* =============================================
-            MEUS ATENDIMENTOS
-            ============================================= */}
+        {/* MEUS ATENDIMENTOS */}
 
         <section
           id="eh-atendimentos"
@@ -1912,13 +2293,11 @@ export default function ClienteHome() {
                 SUA JORNADA
               </p>
 
-              <h2>
-                Meus atendimentos
-              </h2>
+              <h2>Meus atendimentos</h2>
 
               <p>
-                Acompanhe suas consultas
-                e compromissos.
+                Acompanhe suas consultas,
+                propostas e compromissos.
               </p>
 
             </div>
@@ -1936,8 +2315,6 @@ export default function ClienteHome() {
 
         </section>
 
-        {/* ERROS DE AÇÕES */}
-
         {erroAcao && (
 
           <p
@@ -1951,66 +2328,47 @@ export default function ClienteHome() {
 
       </main>
 
-      {/* ===============================================
-          RODAPÉ — CENTRAL DE FEEDBACK ELORA BETA
-          =============================================== */}
+      {/* RODAPÉ */}
 
       <footer className="eh-footer">
 
-        {/* MARCA ELORA */}
-
         <span>elora</span>
-
-        {/* CENTRAL DE SUGESTÕES E FEEDBACKS */}
 
         <FeedbackElora />
 
-        {/* FRASE INSTITUCIONAL */}
-
         <p>
-          Seu espaço de cuidado
-          e bem-estar.
+          Seu espaço de cuidado e bem-estar.
         </p>
 
       </footer>
 
-      {/* ===============================================
-          MODAL DE PLANTÃO PSICOLÓGICO
-          =============================================== */}
+      {/* MODAL DE PLANTÃO */}
 
       <PlantaoPaciente
         key={usuario.uid}
         uid={usuario.uid}
         controle={plantao}
-
         profissional={profissionalPlantao}
-
         abrirEstado={estadoPlantaoAberto}
-
         bloqueado={
-          Boolean(profissionalAgendamento)
+          modalAgendamentoAutorizado ||
+          Boolean(profissionalConvite)
         }
-
         onFechar={() => {
           setProfissionalPlantao(null);
           setEstadoPlantaoAberto(false);
         }}
       />
 
-      {/* ===============================================
-          MODAL DE AGENDAMENTO
-          =============================================== */}
+      {/* MODAL DE AGENDAMENTO */}
 
-      {profissionalAgendamento && (
+      {modalAgendamentoAutorizado && (
 
         <AgendamentoPaciente
-
           profissional={profissionalAgendamento}
-
           onFechar={() =>
             setProfissionalAgendamento(null)
           }
-
         />
 
       )}

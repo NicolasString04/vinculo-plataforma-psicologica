@@ -44,6 +44,22 @@ const ROTAS = new Map([
   ],
 ]);
 
+// Acompanhamento psicologico — BETA 0.3.
+
+for (const acao of [
+  "solicitar",
+  "aceitar",
+  "recusar",
+  "cancelar",
+  "encerrar",
+]) {
+  ROTAS.set(
+    `/api/profissional/acompanhamento/${acao}`,
+
+    ["POST", "acompanhamento", 12, MINUTO]
+  );
+}
+
 // Operações que modificam atendimentos.
 
 for (

@@ -1,21 +1,29 @@
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
-import { useMemo, useState } from "react";
+import { auth } from "../../firebase";
 
 import {
   cancelarAgendamento,
+  escutarAgendamentosPsicologo,
   mensagemErroAgendamento,
+  permissoesAgendamento,
+  origemSolicitacao,
 } from "../../services/agendamentosFirebase";
-
-import "./AgendaPsicologo.css";
 
 import BotaoEntrarSessao
   from "../atendimento/BotaoEntrarSessao";
 
+import "./AgendaPsicologo.css";
 
-// ======================================================
+// =====================================================
 // ELORA — AGENDA DO PSICÓLOGO
-// Agendamentos recebidos do Firestore.
-// ======================================================
+// BETA 0.3 — AGENDAMENTO BILATERAL
+// =====================================================
 
 const FUSO = "America/Sao_Paulo";
 
@@ -27,6 +35,10 @@ const STATUS = {
   concluido: "Concluído",
 };
 
+// =====================================================
+// DATAS
+// =====================================================
+
 function dataHoje() {
   const partes = new Intl.DateTimeFormat("en-US", {
     timeZone: FUSO,
@@ -36,20 +48,14 @@ function dataHoje() {
   }).formatToParts(new Date());
 
   const resultado = Object.fromEntries(
-    partes.map((item) => [item.type, item.value])
+    partes.map(item => [item.type, item.value])
   );
 
-  return (
-    `${resultado.year}-` +
-    `${resultado.month}-` +
-    `${resultado.day}`
-  );
+  return `${resultado.year}-${resultado.month}-${resultado.day}`;
 }
 
 function lerData(iso) {
-  const [ano, mes, dia] = iso
-    .split("-")
-    .map(Number);
+  const [ano, mes, dia] = iso.split("-").map(Number);
 
   return new Date(ano, mes - 1, dia, 12);
 }
@@ -93,21 +99,37 @@ function dataPorExtenso(
   ).format(lerData(iso));
 }
 
-// ======================================================
+function statusAtendimento(item, agora) {
+  if (item.status === "solicitado") {
+    const permissoes = permissoesAgendamento(
+      item,
+      item.psicologoUid,
+      agora
+    );
+
+    if (permissoes.expirado) {
+      return "Solicitação expirada";
+    }
+
+    if (origemSolicitacao(item) === "psicologo") {
+      return "Aguardando confirmação do paciente";
+    }
+
+    return "Aguardando sua confirmação";
+  }
+
+  return STATUS[item.status] || item.status;
+}
+
+// =====================================================
 // ÍCONES
-// ======================================================
+// =====================================================
 
 function Icone({ nome, tamanho = 20 }) {
   const desenhos = {
     calendar: (
       <>
-        <rect
-          x="3"
-          y="5"
-          width="18"
-          height="16"
-          rx="2"
-        />
+        <rect x="3" y="5" width="18" height="16" rx="2" />
         <path d="M16 3v4M8 3v4M3 10h18" />
       </>
     ),
@@ -136,13 +158,7 @@ function Icone({ nome, tamanho = 20 }) {
 
     video: (
       <>
-        <rect
-          x="2"
-          y="6"
-          width="15"
-          height="12"
-          rx="2"
-        />
+        <rect x="2" y="6" width="15" height="12" rx="2" />
         <path d="m17 10 5-3v10l-5-3" />
       </>
     ),
@@ -168,6 +184,13 @@ function Icone({ nome, tamanho = 20 }) {
         <path d="M12 7v5l4 2" />
       </>
     ),
+
+    info: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 11v6M12 7h.01" />
+      </>
+    ),
   };
 
   return (
@@ -182,24 +205,28 @@ function Icone({ nome, tamanho = 20 }) {
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      {desenhos[nome]}
+      {desenhos[nome] || desenhos.info}
     </svg>
   );
 }
 
-// ======================================================
+// =====================================================
 // COMPONENTE PRINCIPAL
-// ======================================================
+// =====================================================
 
 export default function AgendaPsicologo({
   atendimentos = [],
   nomesPacientes = {},
+  propostasEnviadas,
   aoAceitar,
   aoRecusar,
   emAcao = null,
   carregando = false,
 }) {
   const hoje = dataHoje();
+  const uid = auth.currentUser?.uid;
+
+  const [agora, setAgora] = useState(Date.now());
 
   const [
     diaSelecionado,
@@ -216,10 +243,7 @@ export default function AgendaPsicologo({
     setCalendarioAberto,
   ] = useState(false);
 
-  const [
-    mesExibido,
-    setMesExibido,
-  ] = useState(() => {
+  const [mesExibido, setMesExibido] = useState(() => {
     const data = lerData(hoje);
 
     return new Date(
@@ -234,93 +258,230 @@ export default function AgendaPsicologo({
     setCancelandoId,
   ] = useState(null);
 
+  const [mensagem, setMensagem] = useState("");
+
   const [
-    mensagem,
-    setMensagem,
+    propostasLocais,
+    setPropostasLocais,
+  ] = useState([]);
+
+  const [
+    erroPropostas,
+    setErroPropostas,
   ] = useState("");
 
-  // ====================================================
+  const cancelandoRef = useRef(false);
+
+  // ===================================================
+  // ATUALIZAR RELÓGIO
+  // ===================================================
+
+  useEffect(() => {
+    const timer = setInterval(
+      () => setAgora(Date.now()),
+      5000
+    );
+
+    return () => clearInterval(timer);
+  }, []);
+
+  // ===================================================
+  // PROPOSTAS ENVIADAS
+  //
+  // Compatibilidade com a PsicologoHome atual,
+  // que mantém as propostas em uma lista separada.
+  //
+  // Quando a Home fornecer propostasEnviadas,
+  // não será necessária uma segunda escuta.
+  // ===================================================
+
+  const propostasFornecidas =
+    Array.isArray(propostasEnviadas);
+
+  useEffect(() => {
+    setPropostasLocais([]);
+    setErroPropostas("");
+
+    if (!uid || propostasFornecidas) {
+      return;
+    }
+
+    let vivo = true;
+    let cancelarEscuta;
+
+    try {
+      cancelarEscuta = escutarAgendamentosPsicologo(
+        lista => {
+          if (
+            !vivo ||
+            auth.currentUser?.uid !== uid
+          ) {
+            return;
+          }
+
+          setPropostasLocais(
+            lista.filter(
+              item =>
+                item.psicologoUid === uid &&
+                item.status === "solicitado" &&
+                origemSolicitacao(item) === "psicologo"
+            )
+          );
+
+          setErroPropostas("");
+        },
+
+        erro => {
+          if (!vivo) return;
+
+          setPropostasLocais([]);
+
+          setErroPropostas(
+            mensagemErroAgendamento(erro)
+          );
+        }
+      );
+
+    } catch (erro) {
+      setErroPropostas(
+        mensagemErroAgendamento(erro)
+      );
+    }
+
+    return () => {
+      vivo = false;
+      cancelarEscuta?.();
+    };
+
+  }, [uid, propostasFornecidas]);
+
+  // ===================================================
+  // UNIFICAR AGENDA E PROPOSTAS
+  //
+  // Sem duplicar agendamentos.
+  // ===================================================
+
+  const agendaCompleta = useMemo(() => {
+    if (!uid) return [];
+
+    const registros = new Map();
+
+    for (const item of atendimentos) {
+      if (item.psicologoUid === uid) {
+        registros.set(item.id, item);
+      }
+    }
+
+    const propostas = propostasFornecidas
+      ? propostasEnviadas
+      : propostasLocais;
+
+    for (const item of propostas) {
+      if (
+        item.psicologoUid !== uid ||
+        item.status !== "solicitado" ||
+        origemSolicitacao(item) !== "psicologo"
+      ) {
+        continue;
+      }
+
+      if (!registros.has(item.id)) {
+        registros.set(item.id, item);
+      }
+    }
+
+    return [...registros.values()];
+
+  }, [
+    atendimentos,
+    propostasEnviadas,
+    propostasLocais,
+    propostasFornecidas,
+    uid,
+  ]);
+
+  // ===================================================
   // SEMANA ATUAL
-  // ====================================================
+  // ===================================================
 
   const diasSemana = useMemo(() => {
-    const inicio = inicioSemana(
-      diaSelecionado
-    );
+    const inicio = inicioSemana(diaSelecionado);
 
     return Array.from(
       { length: 7 },
       (_, i) => moverDias(inicio, i)
     );
+
   }, [diaSelecionado]);
 
-  // ====================================================
+  // ===================================================
   // ATENDIMENTOS DO DIA
-  // ====================================================
+  // ===================================================
 
   const atendimentosDia = useMemo(() => {
-    return atendimentos
+    return agendaCompleta
       .filter(
-        (item) =>
-          item.data === diaSelecionado
+        item => item.data === diaSelecionado
       )
       .sort(
         (a, b) =>
-          a.hora.localeCompare(b.hora)
+          String(a.hora).localeCompare(String(b.hora))
       );
-  }, [atendimentos, diaSelecionado]);
+
+  }, [agendaCompleta, diaSelecionado]);
 
   const atendimentoSelecionado =
     atendimentosDia.find(
-      (item) =>
-        item.id === atendimentoId
+      item => item.id === atendimentoId
     ) ||
     atendimentosDia[0] ||
     null;
 
-  // ====================================================
-  // CONTADOR POR DIA
-  // ====================================================
+  const permissoes = permissoesAgendamento(
+    atendimentoSelecionado,
+    uid,
+    agora
+  );
+
+  const propostaEnviada =
+    atendimentoSelecionado?.status === "solicitado" &&
+    origemSolicitacao(atendimentoSelecionado) === "psicologo";
+
+  // ===================================================
+  // CONTADORES DO CALENDÁRIO
+  // ===================================================
 
   const quantidadePorDia = useMemo(() => {
     const quantidades = {};
 
-    atendimentos.forEach((item) => {
+    for (const item of agendaCompleta) {
       if (
-        !["cancelado", "recusado"].includes(
-          item.status
-        )
+        ["cancelado", "recusado"].includes(item.status)
       ) {
-        quantidades[item.data] =
-          (quantidades[item.data] || 0) + 1;
+        continue;
       }
-    });
+
+      quantidades[item.data] =
+        (quantidades[item.data] || 0) + 1;
+    }
 
     return quantidades;
-  }, [atendimentos]);
 
-  // ====================================================
+  }, [agendaCompleta]);
+
+  // ===================================================
   // CALENDÁRIO MENSAL
-  // ====================================================
+  // ===================================================
 
   const celulasMes = useMemo(() => {
     const ano = mesExibido.getFullYear();
     const mes = mesExibido.getMonth();
 
     const inicio =
-      (
-        new Date(
-          ano,
-          mes,
-          1
-        ).getDay() + 6
-      ) % 7;
+      (new Date(ano, mes, 1).getDay() + 6) % 7;
 
-    const ultimoDia = new Date(
-      ano,
-      mes + 1,
-      0
-    ).getDate();
+    const ultimoDia =
+      new Date(ano, mes + 1, 0).getDate();
 
     return [
       ...Array(inicio).fill(null),
@@ -328,25 +489,22 @@ export default function AgendaPsicologo({
       ...Array.from(
         { length: ultimoDia },
         (_, i) =>
-          dataISO(
-            new Date(ano, mes, i + 1)
-          )
+          dataISO(new Date(ano, mes, i + 1))
       ),
     ];
+
   }, [mesExibido]);
 
-  // ====================================================
+  // ===================================================
   // HISTÓRICO DO PACIENTE
-  // ====================================================
+  // ===================================================
 
   const historicoPaciente = useMemo(() => {
-    if (!atendimentoSelecionado) {
-      return [];
-    }
+    if (!atendimentoSelecionado) return [];
 
-    return atendimentos
+    return agendaCompleta
       .filter(
-        (item) =>
+        item =>
           item.pacienteUid ===
             atendimentoSelecionado.pacienteUid &&
           item.id !== atendimentoSelecionado.id
@@ -357,10 +515,15 @@ export default function AgendaPsicologo({
             `${a.data}T${a.hora}`
           )
       );
+
   }, [
-    atendimentos,
+    agendaCompleta,
     atendimentoSelecionado,
   ]);
+
+  // ===================================================
+  // NAVEGAÇÃO DO CALENDÁRIO
+  // ===================================================
 
   function selecionarDia(iso) {
     setDiaSelecionado(iso);
@@ -369,7 +532,7 @@ export default function AgendaPsicologo({
   }
 
   function alterarMes(deslocamento) {
-    setMesExibido((mes) =>
+    setMesExibido(mes =>
       new Date(
         mes.getFullYear(),
         mes.getMonth() + deslocamento,
@@ -392,41 +555,66 @@ export default function AgendaPsicologo({
     setCalendarioAberto(true);
   }
 
-  // ====================================================
+  // ===================================================
   // CANCELAMENTO REAL
-  // ====================================================
+  // ===================================================
 
   async function cancelar(item) {
     if (
-      !["solicitado", "confirmado"].includes(
-        item.status
+      cancelandoRef.current ||
+      emAcao ||
+      !uid ||
+      auth.currentUser?.uid !== uid ||
+      item.psicologoUid !== uid
+    ) {
+      return;
+    }
+
+    const acesso = permissoesAgendamento(
+      item,
+      uid,
+      Date.now()
+    );
+
+    if (!acesso.podeCancelar) {
+      setMensagem(
+        "Este atendimento não pode mais ser cancelado."
+      );
+
+      return;
+    }
+
+    if (
+      !window.confirm(
+        "Cancelar este agendamento para os dois participantes?"
       )
     ) {
       return;
     }
 
-    const confirmar = window.confirm(
-      "Cancelar este agendamento para os dois participantes?"
-    );
-
-    if (!confirmar) return;
+    cancelandoRef.current = true;
 
     setCancelandoId(item.id);
     setMensagem("");
 
     try {
-      await cancelarAgendamento(
-        item.id
-      );
+      await cancelarAgendamento(item.id);
 
-      setMensagem(
-        "Agendamento cancelado. O paciente verá o status atualizado."
-      );
+      if (auth.currentUser?.uid === uid) {
+        setMensagem(
+          "Agendamento cancelado. O paciente verá o status atualizado."
+        );
+      }
+
     } catch (erro) {
-      setMensagem(
-        mensagemErroAgendamento(erro)
-      );
+      if (auth.currentUser?.uid === uid) {
+        setMensagem(
+          mensagemErroAgendamento(erro)
+        );
+      }
+
     } finally {
+      cancelandoRef.current = false;
       setCancelandoId(null);
     }
   }
@@ -434,13 +622,14 @@ export default function AgendaPsicologo({
   function nomePaciente(item) {
     return (
       nomesPacientes[item.pacienteUid] ||
+      item.nome ||
       "Paciente da Elora"
     );
   }
 
-  // ====================================================
+  // ===================================================
   // INTERFACE
-  // ====================================================
+  // ===================================================
 
   return (
     <div className="ag-pagina">
@@ -448,16 +637,19 @@ export default function AgendaPsicologo({
       {/* INTRODUÇÃO */}
 
       <div className="ag-introducao">
+
         <div>
+
           <p>
             Gerencie seus atendimentos e acompanhe
             sua rotina profissional.
           </p>
 
           <small>
-            Agendamentos sincronizados com o
-            Firebase em tempo real.
+            Agendamentos e propostas sincronizados
+            com o Firebase em tempo real.
           </small>
+
         </div>
 
         <button
@@ -465,95 +657,88 @@ export default function AgendaPsicologo({
           type="button"
           onClick={abrirCalendario}
         >
-          <Icone
-            nome="calendar"
-            tamanho={18}
-          />
-
+          <Icone nome="calendar" tamanho={18} />
           Calendário completo
         </button>
+
       </div>
 
       {carregando && (
-        <p
-          className="ag-feedback"
-          role="status"
-        >
+        <p className="ag-feedback" role="status">
           Carregando agendamentos...
         </p>
       )}
 
+      {erroPropostas && (
+        <p className="ag-feedback" role="alert">
+          Não foi possível consultar as propostas:
+          {" "}{erroPropostas}
+        </p>
+      )}
+
+      {/* CALENDÁRIO COMPLETO */}
+
       {calendarioAberto ? (
 
-        // ==========================================
-        // CALENDÁRIO COMPLETO
-        // ==========================================
-
         <section className="ag-calendario-pagina">
+
           <div className="ag-calendario-topo">
+
             <button
               type="button"
               className="ag-voltar"
-              onClick={() =>
-                setCalendarioAberto(false)
-              }
+              onClick={() => setCalendarioAberto(false)}
             >
               <Icone nome="left" />
               Voltar à agenda
             </button>
 
             <div>
+
               <h2>Calendário completo</h2>
 
               <p>
                 Selecione um dia para consultar
-                os agendamentos reais.
+                seus atendimentos e propostas.
               </p>
+
             </div>
+
           </div>
 
           <div className="ag-calendario-controles">
+
             <button
               type="button"
-              onClick={() =>
-                alterarMes(-1)
-              }
+              onClick={() => alterarMes(-1)}
               aria-label="Mês anterior"
             >
               <Icone nome="left" />
             </button>
 
             <h3>
-              {new Intl.DateTimeFormat(
-                "pt-BR",
-                {
-                  month: "long",
-                  year: "numeric",
-                }
-              ).format(mesExibido)}
+              {new Intl.DateTimeFormat("pt-BR", {
+                month: "long",
+                year: "numeric",
+              }).format(mesExibido)}
             </h3>
 
             <button
               type="button"
-              onClick={() =>
-                alterarMes(1)
-              }
+              onClick={() => alterarMes(1)}
               aria-label="Próximo mês"
             >
               <Icone nome="right" />
             </button>
+
           </div>
 
           <div className="ag-mes-grade">
+
             {[
-              "Seg",
-              "Ter",
-              "Qua",
-              "Qui",
-              "Sex",
-              "Sáb",
-              "Dom",
-            ].map((dia) => (
+              "Seg", "Ter", "Qua", "Qui",
+              "Sex", "Sáb", "Dom",
+            ].map(dia => (
               <div
                 className="ag-dia-cabecalho"
                 key={dia}
@@ -562,78 +747,84 @@ export default function AgendaPsicologo({
               </div>
             ))}
 
-            {celulasMes.map(
-              (iso, indice) =>
-                iso ? (
-                  <button
-                    type="button"
-                    key={iso}
-                    className={[
-                      "ag-dia-mes",
-                      iso === hoje
-                        ? "hoje"
-                        : "",
-                      iso === diaSelecionado
-                        ? "selecionado"
-                        : "",
-                      quantidadePorDia[iso]
-                        ? "com-atendimento"
-                        : "",
-                    ].join(" ")}
-                    onClick={() => {
-                      selecionarDia(iso);
-                      setCalendarioAberto(false);
-                    }}
-                  >
-                    <strong>
-                      {lerData(iso).getDate()}
-                    </strong>
+            {celulasMes.map((iso, indice) =>
+              iso ? (
 
-                    {quantidadePorDia[iso] ? (
-                      <span className="ag-marcador-mes">
-                        {quantidadePorDia[iso]}{" "}
-                        atendimento(s)
-                      </span>
-                    ) : (
-                      <span className="ag-sem-marcador">
-                        —
-                      </span>
-                    )}
-                  </button>
-                ) : (
-                  <div
-                    className="ag-dia-vazio"
-                    key={`vazio-${indice}`}
-                  />
-                )
+                <button
+                  type="button"
+                  key={iso}
+                  className={[
+                    "ag-dia-mes",
+                    iso === hoje ? "hoje" : "",
+                    iso === diaSelecionado
+                      ? "selecionado"
+                      : "",
+                    quantidadePorDia[iso]
+                      ? "com-atendimento"
+                      : "",
+                  ].join(" ")}
+                  onClick={() => {
+                    selecionarDia(iso);
+                    setCalendarioAberto(false);
+                  }}
+                >
+
+                  <strong>
+                    {lerData(iso).getDate()}
+                  </strong>
+
+                  {quantidadePorDia[iso] ? (
+
+                    <span className="ag-marcador-mes">
+                      {quantidadePorDia[iso]}
+                      {" "}atendimento(s)
+                    </span>
+
+                  ) : (
+
+                    <span className="ag-sem-marcador">
+                      —
+                    </span>
+
+                  )}
+
+                </button>
+
+              ) : (
+
+                <div
+                  className="ag-dia-vazio"
+                  key={`vazio-${indice}`}
+                />
+
+              )
             )}
+
           </div>
 
           <div className="ag-legenda">
             <span>
               <i className="ag-legenda-ponto" />
-              Dias com atendimentos
+              Dias com atendimentos ou propostas
             </span>
           </div>
+
         </section>
 
       ) : (
 
-        // ==========================================
-        // AGENDA SEMANAL
-        // ==========================================
-
         <>
+
+          {/* AGENDA SEMANAL */}
+
           <section className="ag-semana">
+
             <button
               type="button"
               className="ag-seta"
               onClick={() =>
                 selecionarDia(
-                  moverDias(
-                    diaSelecionado,
-                    -7
-                  )
+                  moverDias(diaSelecionado, -7)
                 )
               }
               aria-label="Semana anterior"
@@ -642,7 +833,9 @@ export default function AgendaPsicologo({
             </button>
 
             <div className="ag-semana-dias">
-              {diasSemana.map((iso) => (
+
+              {diasSemana.map(iso => (
+
                 <button
                   type="button"
                   key={iso}
@@ -651,10 +844,9 @@ export default function AgendaPsicologo({
                       ? "selecionado"
                       : ""
                   }`}
-                  onClick={() =>
-                    selecionarDia(iso)
-                  }
+                  onClick={() => selecionarDia(iso)}
                 >
+
                   {iso === hoje && (
                     <span className="ag-hoje-label">
                       Hoje
@@ -677,8 +869,11 @@ export default function AgendaPsicologo({
                   {quantidadePorDia[iso] > 0 && (
                     <i className="ag-dia-indicador" />
                   )}
+
                 </button>
+
               ))}
+
             </div>
 
             <button
@@ -686,10 +881,7 @@ export default function AgendaPsicologo({
               className="ag-seta"
               onClick={() =>
                 selecionarDia(
-                  moverDias(
-                    diaSelecionado,
-                    7
-                  )
+                  moverDias(diaSelecionado, 7)
                 )
               }
               aria-label="Próxima semana"
@@ -702,204 +894,221 @@ export default function AgendaPsicologo({
               className="ag-calendario-botao"
               onClick={abrirCalendario}
             >
-              <Icone
-                nome="calendar"
-                tamanho={27}
-              />
 
-              <span>
-                Calendário completo
-              </span>
+              <Icone nome="calendar" tamanho={27} />
+
+              <span>Calendário completo</span>
+
             </button>
+
           </section>
 
           {/* LISTA E DETALHES */}
 
           <div className="ag-paineis">
+
             <section className="ag-card ag-lista">
+
               <div className="ag-card-cabecalho">
+
                 <div>
+
                   <h2>
-                    <Icone
-                      nome="calendar"
-                      tamanho={25}
-                    />
+
+                    <Icone nome="calendar" tamanho={25} />
 
                     {diaSelecionado === hoje
                       ? "Agenda de Hoje"
                       : "Agenda do Dia"}
+
                   </h2>
 
                   <p>
-                    {dataPorExtenso(
-                      diaSelecionado
-                    )}
+                    {dataPorExtenso(diaSelecionado)}
                   </p>
+
                 </div>
 
                 <span className="ag-contagem">
-                  {atendimentosDia.length}{" "}
-                  atendimento(s)
+                  {atendimentosDia.length}
+                  {" "}atendimento(s)
                 </span>
+
               </div>
 
-              {atendimentosDia.length === 0 ? (
-                <div className="ag-estado-vazio">
-                  <Icone
-                    nome="calendar"
-                    tamanho={35}
-                  />
+              {!atendimentosDia.length ? (
 
-                  <strong>
-                    Dia sem agendamentos
-                  </strong>
+                <div className="ag-estado-vazio">
+
+                  <Icone nome="calendar" tamanho={35} />
+
+                  <strong>Dia sem agendamentos</strong>
 
                   <p>
                     Escolha outra data ou aguarde
                     solicitações dos pacientes.
                   </p>
+
                 </div>
+
               ) : (
+
                 <div className="ag-lista-itens">
-                  {atendimentosDia.map((item) => (
+
+                  {atendimentosDia.map(item => (
+
                     <button
                       key={item.id}
                       type="button"
                       className={[
                         "ag-atendimento",
-                        atendimentoSelecionado?.id ===
-                          item.id
+                        atendimentoSelecionado?.id === item.id
                           ? "ativo"
                           : "",
                         item.status === "cancelado"
                           ? "cancelado"
                           : "",
                       ].join(" ")}
-                      onClick={() =>
-                        setAtendimentoId(item.id)
-                      }
+                      onClick={() => {
+                        setAtendimentoId(item.id);
+                        setMensagem("");
+                      }}
                     >
+
                       <strong className="ag-hora">
                         {item.hora}
                       </strong>
 
                       <div className="ag-atendimento-info">
+
                         <strong>
                           {nomePaciente(item)}
                         </strong>
 
                         <small>
+
                           <Icone
                             nome={
-                              item.modalidade ===
-                              "online"
+                              item.modalidade === "online"
                                 ? "video"
                                 : "pin"
                             }
                             tamanho={15}
                           />
 
-                          {item.modalidade ===
-                          "online"
+                          {item.modalidade === "online"
                             ? "Online"
                             : "Presencial"}
+
                           {" · "}
                           {item.duracao} min
+
                         </small>
+
+                        {item.tipoAtendimento === "espontaneo" && (
+                          <small>Plantão Psicológico</small>
+                        )}
+
+                        {item.acompanhamentoId && (
+                          <small>Acompanhamento psicológico</small>
+                        )}
 
                         <span
                           className={
-                            item.status ===
-                            "cancelado"
+                            item.status === "cancelado"
                               ? "ag-status-cancelado"
                               : ""
                           }
                         >
-                          {STATUS[item.status] ||
-                            item.status}
+                          {statusAtendimento(item, agora)}
                         </span>
+
                       </div>
 
-                      {atendimentoSelecionado?.id ===
-                        item.id && (
+                      {atendimentoSelecionado?.id === item.id && (
                         <Icone nome="right" />
                       )}
+
                     </button>
+
                   ))}
+
                 </div>
+
               )}
+
             </section>
 
-            {/* DETALHES DO ATENDIMENTO */}
+            {/* DETALHES */}
 
             <section className="ag-card ag-detalhes">
+
               {!atendimentoSelecionado ? (
+
                 <div className="ag-estado-vazio">
-                  <Icone
-                    nome="user"
-                    tamanho={35}
-                  />
+
+                  <Icone nome="user" tamanho={35} />
 
                   <strong>
                     Selecione um atendimento
                   </strong>
 
                   <p>
-                    As informações da sessão
-                    aparecerão aqui.
+                    As informações da sessão aparecerão aqui.
                   </p>
+
                 </div>
+
               ) : (
+
                 <>
+
                   <div className="ag-paciente-cabecalho">
+
                     <span className="ag-avatar">
-                      {nomePaciente(
-                        atendimentoSelecionado
-                      )
+
+                      {nomePaciente(atendimentoSelecionado)
                         .slice(0, 1)
                         .toUpperCase()}
+
                     </span>
 
                     <div className="ag-paciente-info">
+
                       <h2>
-                        {nomePaciente(
-                          atendimentoSelecionado
-                        )}
+                        {nomePaciente(atendimentoSelecionado)}
                       </h2>
 
                       <small>
-                        Paciente vinculado à solicitação
+                        {atendimentoSelecionado.acompanhamentoId
+                          ? "Sessão de acompanhamento"
+                          : "Paciente vinculado à solicitação"}
                       </small>
+
                     </div>
+
                   </div>
 
                   <div className="ag-divisor" />
 
                   <div className="ag-detalhes-metricas">
+
                     <div>
-                      <Icone
-                        nome="calendar"
-                        tamanho={23}
-                      />
+                      <Icone nome="calendar" tamanho={23} />
 
                       <span>
                         Data
                         <strong>
                           {dataPorExtenso(
                             atendimentoSelecionado.data,
-                            {
-                              dateStyle: "short",
-                            }
+                            { dateStyle: "short" }
                           )}
                         </strong>
                       </span>
                     </div>
 
                     <div>
-                      <Icone
-                        nome="clock"
-                        tamanho={23}
-                      />
+                      <Icone nome="clock" tamanho={23} />
 
                       <span>
                         Horário
@@ -912,8 +1121,7 @@ export default function AgendaPsicologo({
                     <div>
                       <Icone
                         nome={
-                          atendimentoSelecionado.modalidade ===
-                          "online"
+                          atendimentoSelecionado.modalidade === "online"
                             ? "video"
                             : "pin"
                         }
@@ -923,8 +1131,7 @@ export default function AgendaPsicologo({
                       <span>
                         Modalidade
                         <strong>
-                          {atendimentoSelecionado.modalidade ===
-                          "online"
+                          {atendimentoSelecionado.modalidade === "online"
                             ? "Online"
                             : "Presencial"}
                         </strong>
@@ -932,70 +1139,107 @@ export default function AgendaPsicologo({
                     </div>
 
                     <div>
-                      <Icone
-                        nome="clock"
-                        tamanho={23}
-                      />
+                      <Icone nome="clock" tamanho={23} />
 
                       <span>
                         Duração
                         <strong>
-                          {atendimentoSelecionado.duracao}{" "}
-                          minutos
+                          {atendimentoSelecionado.duracao}
+                          {" "}minutos
                         </strong>
                       </span>
                     </div>
+
                   </div>
 
                   <div className="ag-divisor" />
 
                   <p className="ag-status-atendimento">
+
                     <strong>Status:</strong>{" "}
-                    {STATUS[
-                      atendimentoSelecionado.status
-                    ] ||
-                      atendimentoSelecionado.status}
+
+                    {statusAtendimento(
+                      atendimentoSelecionado,
+                      agora
+                    )}
+
                   </p>
+
+                  {origemSolicitacao(atendimentoSelecionado) && (
+
+                    <p className="ag-status-atendimento">
+
+                      <strong>Solicitado por:</strong>{" "}
+
+                      {origemSolicitacao(atendimentoSelecionado) === "psicologo"
+                        ? "Você"
+                        : "Paciente"}
+
+                    </p>
+
+                  )}
+
+                  {propostaEnviada && (
+
+                    <div
+                      className="ag-feedback"
+                      role="status"
+                      style={{
+                        background: "#fff6e6",
+                        color: "#93671f",
+                        borderRadius: 10,
+                        padding: 12,
+                      }}
+                    >
+
+                      {permissoes.expirado
+                        ? "O horário desta proposta já passou."
+                        : "Esta proposta foi enviada por você. A sessão depende da confirmação do paciente."}
+
+                    </div>
+
+                  )}
 
                   {/* HISTÓRICO */}
 
                   {historicoPaciente.length > 0 && (
+
                     <div className="ag-bloco-expandido">
+
                       <strong>
-                        <Icone
-                          nome="history"
-                          tamanho={16}
-                        />
+                        <Icone nome="history" tamanho={16} />
                         Outros agendamentos do paciente
                       </strong>
 
                       <ul className="ag-historico-lista">
+
                         {historicoPaciente
                           .slice(0, 6)
-                          .map((item) => (
+                          .map(item => (
+
                             <li key={item.id}>
-                              {dataPorExtenso(
-                                item.data,
-                                {
-                                  dateStyle: "short",
-                                }
-                              )}
+
+                              {dataPorExtenso(item.data, {
+                                dateStyle: "short",
+                              })}
+
                               {" · "}
                               {item.hora}
                               {" · "}
-                              {STATUS[item.status] ||
-                                item.status}
+                              {statusAtendimento(item, agora)}
+
                             </li>
+
                           ))}
+
                       </ul>
+
                     </div>
+
                   )}
 
                   {mensagem && (
-                    <p
-                      className="ag-feedback"
-                      role="status"
-                    >
+                    <p className="ag-feedback" role="status">
                       {mensagem}
                     </p>
                   )}
@@ -1003,78 +1247,98 @@ export default function AgendaPsicologo({
                   {/* AÇÕES DO ATENDIMENTO */}
 
                   <div className="ag-botoes-finais">
-                    {atendimentoSelecionado.status ===
-                      "solicitado" && (
-                      <>
-                        <button
-                          type="button"
-                          className="ag-botao-primario"
-                          disabled={Boolean(emAcao)}
-                          onClick={() =>
-                            aoAceitar?.(
-                              atendimentoSelecionado.id
-                            )
-                          }
-                        >
-                          <Icone nome="check" />
-                          Aceitar solicitação
-                        </button>
 
-                        <button
-                          type="button"
-                          className="ag-botao-cancelar"
-                          disabled={Boolean(emAcao)}
-                          onClick={() =>
-                            aoRecusar?.(
-                              atendimentoSelecionado.id
-                            )
-                          }
-                        >
-                          <Icone nome="x" />
-                          Recusar
-                        </button>
-                      </>
+                    {permissoes.podeAceitar && (
+
+                      <button
+                        type="button"
+                        className="ag-botao-primario"
+                        disabled={
+                          Boolean(emAcao) ||
+                          Boolean(cancelandoId) ||
+                          !aoAceitar
+                        }
+                        onClick={() =>
+                          aoAceitar?.(atendimentoSelecionado.id)
+                        }
+                      >
+                        <Icone nome="check" />
+                        Aceitar solicitação
+                      </button>
+
                     )}
 
-                    {atendimentoSelecionado.status ===
-                      "confirmado" && (
-                      <>
+                    {permissoes.podeRecusar && (
 
-<BotaoEntrarSessao
-  agendamento={atendimentoSelecionado}
-  className="ag-botao-primario"
-/>
+                      <button
+                        type="button"
+                        className="ag-botao-cancelar"
+                        disabled={
+                          Boolean(emAcao) ||
+                          Boolean(cancelandoId) ||
+                          !aoRecusar
+                        }
+                        onClick={() =>
+                          aoRecusar?.(atendimentoSelecionado.id)
+                        }
+                      >
+                        <Icone nome="x" />
+                        Recusar
+                      </button>
 
+                    )}
+
+                    {atendimentoSelecionado.status === "confirmado" &&
+                      atendimentoSelecionado.modalidade === "online" && (
+
+                        <BotaoEntrarSessao
+                          agendamento={atendimentoSelecionado}
+                          className="ag-botao-primario"
+                        />
+
+                      )}
+
+                    {permissoes.podeCancelar &&
+                      !permissoes.recebida && (
 
                         <button
                           type="button"
                           className="ag-botao-cancelar"
                           disabled={
-                            cancelandoId ===
-                            atendimentoSelecionado.id
+                            Boolean(emAcao) ||
+                            Boolean(cancelandoId)
                           }
                           onClick={() =>
-                            cancelar(
-                              atendimentoSelecionado
-                            )
+                            cancelar(atendimentoSelecionado)
                           }
                         >
+
                           <Icone nome="x" />
 
-                          {cancelandoId ===
-                          atendimentoSelecionado.id
+                          {cancelandoId === atendimentoSelecionado.id
                             ? "Cancelando..."
-                            : "Cancelar atendimento"}
+                            : propostaEnviada
+                              ? "Cancelar proposta"
+                              : "Cancelar atendimento"}
+
                         </button>
-                      </>
-                    )}
+
+                      )}
+
                   </div>
+
                 </>
+
               )}
+
             </section>
+
           </div>
+
         </>
+
       )}
+
     </div>
   );
 }

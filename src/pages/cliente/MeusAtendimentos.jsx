@@ -1,9 +1,3 @@
-/**
- * ELORA — MEUS ATENDIMENTOS
- * Autor: Nicolas Stringari da Silva
- * BETA 0.1
- */
-
 import {
   useEffect,
   useMemo,
@@ -14,6 +8,7 @@ import {
 import {
   Link,
   useNavigate,
+  useLocation,
 } from "react-router-dom";
 
 import { onAuthStateChanged, signOut } from "firebase/auth";
@@ -24,7 +19,13 @@ import { auth, db } from "../../firebase";
 
 import {
   escutarAgendamentosPaciente,
+  escutarPropostasRecebidas,
   cancelarAgendamento,
+  aceitarPropostaPsicologo,
+  recusarPropostaPsicologo,
+  propostaRecebida,
+  permissoesAgendamento,
+  origemSolicitacao,
   mensagemErroAgendamento,
 } from "../../services/agendamentosFirebase";
 
@@ -41,17 +42,23 @@ import BotaoEntrarSessao from "../atendimento/BotaoEntrarSessao";
 import AvaliacaoAtendimento from "../../components/AvaliacaoAtendimento";
 import useAvaliacoesAtendimentos from "../../hooks/useAvaliacoesAtendimentos";
 
-import "./MeusAtendimentos.css";
 import useCatalogoBeta from "../../hooks/useCatalogoBeta";
 import usePlantaoPaciente from "../../hooks/usePlantaoPaciente";
-import PlantaoPaciente, { tituloPlantao } from "./PlantaoPaciente";
+
+import PlantaoPaciente, {
+  tituloPlantao,
+} from "./PlantaoPaciente";
+
+import "./MeusAtendimentos.css";
 
 // =====================================================
-// STATUS
+// ELORA — MEUS ATENDIMENTOS
+// BETA 0.3 — AGENDAMENTO BILATERAL
 // =====================================================
 
 const ABAS = [
   { id: "todos", nome: "Todos", icone: "calendar" },
+  { id: "recebidos", nome: "Propostas recebidas", icone: "bell" },
   { id: "solicitado", nome: "Solicitados", icone: "send" },
   { id: "confirmado", nome: "Confirmados", icone: "calendarCheck" },
   { id: "concluido", nome: "Concluídos", icone: "checkCircle" },
@@ -64,33 +71,35 @@ const STATUS = {
     detalhe: "Aguardando confirmação do(a) psicólogo(a).",
     icone: "send",
   },
+
   confirmado: {
     titulo: "Atendimento confirmado",
     detalhe: "Seu atendimento está confirmado.",
     icone: "calendarCheck",
   },
+
   concluido: {
     titulo: "Atendimento concluído",
-    detalhe:
-      "Atendimento finalizado. A sala não permite novos acessos.",
+    detalhe: "Atendimento finalizado. A sala não permite novos acessos.",
     icone: "checkCircle",
   },
+
   cancelado: {
     titulo: "Atendimento cancelado",
     detalhe: "Este atendimento foi cancelado.",
     icone: "xCircle",
   },
+
   recusado: {
     titulo: "Solicitação recusada",
-    detalhe: "O profissional não confirmou esta solicitação.",
+    detalhe: "A solicitação não foi confirmada.",
     icone: "xCircle",
   },
 };
 
 const STATUS_DESCONHECIDO = {
   titulo: "Atendimento indisponível",
-  detalhe:
-    "Não foi possível identificar a situação deste atendimento.",
+  detalhe: "Não foi possível identificar a situação deste atendimento.",
   icone: "info",
 };
 
@@ -106,95 +115,120 @@ function Icone({ nome, tamanho = 20 }) {
         <path d="M5 9v12h14V9M9 21v-7h6v7" />
       </>
     ),
+
     search: (
       <>
         <circle cx="11" cy="11" r="7" />
         <path d="m16 16 5 5" />
       </>
     ),
+
     calendar: (
       <>
         <rect x="3" y="5" width="18" height="16" rx="2" />
         <path d="M16 3v4M8 3v4M3 10h18" />
       </>
     ),
+
     calendarCheck: (
       <>
         <rect x="3" y="5" width="18" height="16" rx="2" />
         <path d="M8 3v4M16 3v4M3 10h18m-12 5 3 3 5-5" />
       </>
     ),
+
     heart: (
       <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l7.8-7.5a5.5 5.5 0 0 0 0-7.8Z" />
     ),
+
     user: (
       <>
         <circle cx="12" cy="8" r="4" />
         <path d="M4 21a8 8 0 0 1 16 0" />
       </>
     ),
+
     checkCircle: (
       <>
         <circle cx="12" cy="12" r="9" />
         <path d="m7 12 3 3 7-7" />
       </>
     ),
+
     xCircle: (
       <>
         <circle cx="12" cy="12" r="9" />
         <path d="m9 9 6 6m0-6-6 6" />
       </>
     ),
+
     clock: (
       <>
         <circle cx="12" cy="12" r="9" />
         <path d="M12 7v5l3 2" />
       </>
     ),
+
     monitor: (
       <>
         <rect x="3" y="4" width="18" height="15" rx="2" />
         <path d="M8 22h8M12 19v3" />
       </>
     ),
+
     pin: (
       <>
         <path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z" />
         <circle cx="12" cy="10" r="2.5" />
       </>
     ),
+
     send: (
       <>
         <path d="m22 2-7 20-4-9-9-4 20-7Z" />
         <path d="M22 2 11 13" />
       </>
     ),
+
     eye: (
       <>
         <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7Z" />
         <circle cx="12" cy="12" r="3" />
       </>
     ),
+
+    bell: (
+      <>
+        <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+        <path d="M10 21h4" />
+      </>
+    ),
+
     x: <path d="M5 5l14 14M19 5 5 19" />,
+
     leaf: (
       <>
         <path d="M20 4C12 4 4 8 4 17c7 3 16-1 16-13Z" />
         <path d="M5 20c2-6 6-10 12-13" />
       </>
     ),
+
     info: (
       <>
         <circle cx="12" cy="12" r="9" />
         <path d="M12 11v6m0-10h.01" />
       </>
     ),
+
     menu: <path d="M4 6h16M4 12h16M4 18h16" />,
+
     logout: (
       <>
         <path d="m10 17 5-5-5-5M15 12H3" />
         <path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7" />
       </>
     ),
+
     lock: (
       <>
         <rect x="5" y="10" width="14" height="11" rx="2" />
@@ -215,7 +249,7 @@ function Icone({ nome, tamanho = 20 }) {
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      {desenhos[nome]}
+      {desenhos[nome] || desenhos.info}
     </svg>
   );
 }
@@ -230,7 +264,7 @@ function iniciais(nome = "") {
       .trim()
       .split(/\s+/)
       .slice(0, 2)
-      .map((parte) => parte[0] || "")
+      .map(parte => parte[0] || "")
       .join("")
       .toUpperCase() || "EL"
   );
@@ -281,36 +315,53 @@ function formatarData(dataISO) {
   };
 }
 
-function podeCancelarAtendimento(
-  atendimento,
-  agora = Date.now()
-) {
-  if (
-    !atendimento ||
-    !["solicitado", "confirmado"].includes(
-      atendimento.status
-    )
-  ) {
-    return false;
-  }
-
-  const inicio = inicioAgendamentoEmMs(atendimento);
-
-  return Number.isFinite(inicio) && agora < inicio;
-}
-
-// =====================================================
-// STATUS DE EXIBIÇÃO
-// =====================================================
-
 function obterStatusAtendimento(atendimento, agora) {
   const status =
     STATUS[atendimento?.status] ||
     STATUS_DESCONHECIDO;
 
+  // NOVO — PROPOSTAS RECEBIDAS
+
+  if (atendimento?.status === "solicitado") {
+    const permissoes = permissoesAgendamento(
+      atendimento,
+      atendimento.pacienteUid,
+      agora
+    );
+
+    if (permissoes.expirado) {
+      return {
+        titulo: "Horário da solicitação expirado",
+        detalhe: "O horário proposto já passou. Solicite uma nova data.",
+        icone: "clock",
+      };
+    }
+
+    if (
+      origemSolicitacao(atendimento) === "psicologo"
+    ) {
+      return {
+        titulo: "Proposta recebida",
+        detalhe: "Seu psicólogo propôs esta sessão. Você pode confirmar ou recusar.",
+        icone: "bell",
+      };
+    }
+
+    return status;
+  }
+
   if (
-    atendimento?.status !== "confirmado"
+    atendimento?.status === "recusado" &&
+    origemSolicitacao(atendimento) === "psicologo"
   ) {
+    return {
+      titulo: "Proposta recusada",
+      detalhe: "A proposta de atendimento não foi aceita por você.",
+      icone: "xCircle",
+    };
+  }
+
+  if (atendimento?.status !== "confirmado") {
     return status;
   }
 
@@ -325,8 +376,7 @@ function obterStatusAtendimento(atendimento, agora) {
   ) {
     return {
       titulo: "Horário encerrado",
-      detalhe:
-        "O período agendado terminou. Aguardando a finalização pelo profissional.",
+      detalhe: "O período agendado terminou. Aguardando a finalização pelo profissional.",
       icone: "clock",
     };
   }
@@ -364,9 +414,8 @@ function obterStatusAtendimento(atendimento, agora) {
 // =====================================================
 
 function ordenarAtendimentos(lista, agora) {
-  const prioridade = (item) => {
+  function prioridade(item) {
     const inicio = inicioAgendamentoEmMs(item);
-
     const termino =
       inicio + Number(item.duracao || 50) * 60_000;
 
@@ -380,21 +429,30 @@ function ordenarAtendimentos(lista, agora) {
       }
 
       if (Number.isFinite(inicio) && inicio > agora) {
-        return 1;
+        return 2;
       }
 
-      return 3;
+      return 4;
     }
 
-    if (item.status === "solicitado") return 2;
-    if (item.status === "concluido") return 4;
+    if (item.status === "solicitado") {
+      if (inicio <= agora) return 5;
 
-    if (["cancelado", "recusado"].includes(item.status)) {
-      return 5;
+      return origemSolicitacao(item) === "psicologo"
+        ? 1
+        : 3;
     }
 
-    return 6;
-  };
+    if (item.status === "concluido") return 6;
+
+    if (
+      ["cancelado", "recusado"].includes(item.status)
+    ) {
+      return 7;
+    }
+
+    return 8;
+  }
 
   return [...lista].sort((a, b) => {
     const grupoA = prioridade(a);
@@ -407,12 +465,63 @@ function ordenarAtendimentos(lista, agora) {
     const dataA = `${a.data || ""}T${a.hora || ""}`;
     const dataB = `${b.data || ""}T${b.hora || ""}`;
 
-    if (grupoA >= 3) {
-      return dataB.localeCompare(dataA);
-    }
-
-    return dataA.localeCompare(dataB);
+    return grupoA >= 4
+      ? dataB.localeCompare(dataA)
+      : dataA.localeCompare(dataB);
   });
+}
+
+// =====================================================
+// BOTÕES DE DECISÃO
+// =====================================================
+
+function BotoesProposta({
+  atendimento,
+  uid,
+  agora,
+  ocupado,
+  onDecidir,
+}) {
+  const permissoes = permissoesAgendamento(
+    atendimento,
+    uid,
+    agora
+  );
+
+  if (
+    !permissoes.podeAceitar &&
+    !permissoes.podeRecusar
+  ) {
+    return null;
+  }
+
+  return (
+    <>
+      {permissoes.podeAceitar && (
+        <button
+          type="button"
+          className="ma-botao ma-botao-roxo"
+          disabled={ocupado}
+          onClick={() => onDecidir(atendimento, "aceitar")}
+        >
+          <Icone nome="checkCircle" tamanho={17} />
+          Confirmar sessão
+        </button>
+      )}
+
+      {permissoes.podeRecusar && (
+        <button
+          type="button"
+          className="ma-botao ma-botao-secundario"
+          disabled={ocupado}
+          onClick={() => onDecidir(atendimento, "recusar")}
+        >
+          <Icone nome="xCircle" tamanho={17} />
+          Recusar proposta
+        </button>
+      )}
+    </>
+  );
 }
 
 // =====================================================
@@ -421,11 +530,11 @@ function ordenarAtendimentos(lista, agora) {
 
 function CartaoAtendimento({
   atendimento,
+  uid,
   agora,
   onDetalhes,
-  onCancelar,
-  cancelando = false,
-  operacaoPendente = false,
+  onDecidir,
+  operacaoId,
   estadoAvaliacao,
   onAvaliar,
 }) {
@@ -435,10 +544,15 @@ function CartaoAtendimento({
   );
 
   const data = formatarData(atendimento.data);
-  const concluido = atendimento.status === "concluido";
 
-  const podeCancelar =
-    podeCancelarAtendimento(atendimento, agora);
+  const concluido =
+    atendimento.status === "concluido";
+
+  const permissoes = permissoesAgendamento(
+    atendimento,
+    uid,
+    agora
+  );
 
   const mostrarBotaoSala =
     atendimento.status === "confirmado" &&
@@ -455,7 +569,9 @@ function CartaoAtendimento({
     );
 
   return (
-    <article className={`ma-atendimento ma-status-${atendimento.status}`}>
+    <article
+      className={`ma-atendimento ma-status-${atendimento.status}`}
+    >
       <span className="ma-linha-ponto" aria-hidden="true" />
 
       <div className="ma-data-card">
@@ -465,12 +581,14 @@ function CartaoAtendimento({
       </div>
 
       <div className="ma-atendimento-profissional">
+
         <span className="ma-status-chip">
           <Icone nome={status.icone} tamanho={15} />
           {status.titulo}
         </span>
 
         <div className="ma-profissional-cabecalho">
+
           <div className="ma-profissional-avatar">
             {fotoValida ? (
               <img
@@ -488,9 +606,11 @@ function CartaoAtendimento({
             <h3>{atendimento.psicologo}</h3>
             <p>Psicólogo(a) · {atendimento.crp}</p>
           </div>
+
         </div>
 
         <div className="ma-atendimento-metadados">
+
           <span>
             <Icone nome="clock" tamanho={16} />
             {atendimento.hora || "—"}
@@ -510,8 +630,17 @@ function CartaoAtendimento({
               ? "Online"
               : "Presencial"}
           </span>
-          {atendimento.tipoAtendimento === "espontaneo" && <span>Plantão Psicológico</span>}
+
+          {atendimento.tipoAtendimento === "espontaneo" && (
+            <span>Plantão Psicológico</span>
+          )}
+
+          {atendimento.acompanhamentoId && (
+            <span>Acompanhamento</span>
+          )}
+
         </div>
+
       </div>
 
       <div className="ma-status-descricao">
@@ -520,6 +649,7 @@ function CartaoAtendimento({
       </div>
 
       <div className="ma-atendimento-acoes">
+
         <button
           type="button"
           className="ma-botao ma-botao-contorno"
@@ -528,6 +658,14 @@ function CartaoAtendimento({
           <Icone nome="eye" tamanho={17} />
           Ver detalhes
         </button>
+
+        <BotoesProposta
+          atendimento={atendimento}
+          uid={uid}
+          agora={agora}
+          ocupado={Boolean(operacaoId)}
+          onDecidir={onDecidir}
+        />
 
         {mostrarBotaoSala && (
           <BotaoEntrarSessao
@@ -547,8 +685,6 @@ function CartaoAtendimento({
             Sala encerrada
           </button>
         )}
-
-        {/* AVALIAÇÃO DO PACIENTE */}
 
         {concluido && onAvaliar && (
           <button
@@ -574,25 +710,22 @@ function CartaoAtendimento({
           </button>
         )}
 
-        {(podeCancelar || cancelando) && (
-          <button
-            type="button"
-            className="ma-botao ma-botao-secundario"
-            disabled={
-              !onCancelar ||
-              cancelando ||
-              operacaoPendente
-            }
-            onClick={() => onCancelar(atendimento)}
-            title="Cancelar este atendimento"
-          >
-            <Icone nome="x" tamanho={16} />
+        {permissoes.podeCancelar &&
+          !permissoes.recebida && (
+            <button
+              type="button"
+              className="ma-botao ma-botao-secundario"
+              disabled={Boolean(operacaoId)}
+              onClick={() => onDecidir(atendimento, "cancelar")}
+            >
+              <Icone nome="x" tamanho={16} />
 
-            {cancelando
-              ? "Cancelando..."
-              : "Cancelar atendimento"}
-          </button>
-        )}
+              {operacaoId === atendimento.id
+                ? "Processando..."
+                : "Cancelar atendimento"}
+            </button>
+          )}
+
       </div>
     </article>
   );
@@ -604,35 +737,71 @@ function CartaoAtendimento({
 
 export default function MeusAtendimentos() {
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [perfil, setPerfil] = useState(null);
   const plantao = usePlantaoPaciente(perfil?.uid);
-  const [estadoPlantaoAberto, setEstadoPlantaoAberto] = useState(false);
-  const { profissionais, erroProfissionais } = useCatalogoBeta(perfil?.uid);
+
+  const [
+    estadoPlantaoAberto,
+    setEstadoPlantaoAberto,
+  ] = useState(false);
+
+  const {
+    profissionais,
+    erroProfissionais,
+  } = useCatalogoBeta(perfil?.uid);
+
   const [carregando, setCarregando] = useState(true);
 
-  const [carregandoAgendamentos, setCarregandoAgendamentos] =
-    useState(true);
+  const [
+    carregandoAgendamentos,
+    setCarregandoAgendamentos,
+  ] = useState(true);
 
   const [erro, setErro] = useState("");
   const [agora, setAgora] = useState(Date.now());
 
-  const [aba, setAba] = useState("todos");
+  const [aba, setAba] = useState(
+    location.state?.aba === "recebidos"
+      ? "recebidos"
+      : "todos"
+  );
+
   const [detalheId, setDetalheId] = useState(null);
   const [menuAberto, setMenuAberto] = useState(false);
   const [contaAberta, setContaAberta] = useState(false);
 
-  const [agendamentosReais, setAgendamentosReais] =
-    useState([]);
+  const [
+    agendamentosReais,
+    setAgendamentosReais,
+  ] = useState([]);
 
-  const [erroAgendamentos, setErroAgendamentos] =
-    useState("");
+  const [
+    propostasPendentes,
+    setPropostasPendentes,
+  ] = useState([]);
 
-  const [cancelandoId, setCancelandoId] = useState(null);
+  const [
+    propostasVerificadas,
+    setPropostasVerificadas,
+  ] = useState(false);
+
+  const [
+    erroAgendamentos,
+    setErroAgendamentos,
+  ] = useState("");
+
+  const [
+    erroPropostas,
+    setErroPropostas,
+  ] = useState("");
+
+  const [operacaoId, setOperacaoId] = useState(null);
   const [aviso, setAviso] = useState("");
   const [avaliacaoId, setAvaliacaoId] = useState(null);
 
-  const cancelandoRef = useRef(false);
+  const operacaoRef = useRef(false);
 
   useEffect(() => {
     const timer = window.setInterval(
@@ -640,9 +809,7 @@ export default function MeusAtendimentos() {
       5000
     );
 
-    return () => {
-      window.clearInterval(timer);
-    };
+    return () => window.clearInterval(timer);
   }, []);
 
   // ===================================================
@@ -656,7 +823,7 @@ export default function MeusAtendimentos() {
     const cancelar = onAuthStateChanged(
       auth,
 
-      async (conta) => {
+      async conta => {
         const atual = ++versao;
 
         if (!ativo) return;
@@ -664,38 +831,48 @@ export default function MeusAtendimentos() {
         setPerfil(null);
         setEstadoPlantaoAberto(false);
         setAgendamentosReais([]);
+        setPropostasPendentes([]);
+        setPropostasVerificadas(false);
         setCarregandoAgendamentos(true);
         setCarregando(true);
         setErro("");
         setAviso("");
         setErroAgendamentos("");
+        setErroPropostas("");
         setDetalheId(null);
         setAvaliacaoId(null);
+        setMenuAberto(false);
+        setContaAberta(false);
 
         if (!conta) {
+          setCarregando(false);
           navigate("/login", { replace: true });
           return;
         }
 
         try {
           if (!conta.emailVerified) {
-            setErro(
+            throw new Error(
               "Confirme seu e-mail antes de acessar seus atendimentos."
             );
-            return;
           }
 
           const registro = await getDoc(
             doc(db, "usuarios", conta.uid)
           );
 
-          if (!ativo || atual !== versao) return;
+          if (
+            !ativo ||
+            atual !== versao ||
+            auth.currentUser?.uid !== conta.uid
+          ) {
+            return;
+          }
 
           if (!registro.exists()) {
-            setErro(
+            throw new Error(
               "Seu cadastro não foi encontrado na Elora."
             );
-            return;
           }
 
           const dados = registro.data();
@@ -720,10 +897,11 @@ export default function MeusAtendimentos() {
               "",
           });
 
-        } catch {
+        } catch (falha) {
           if (ativo && atual === versao) {
             setErro(
-              "Não foi possível carregar sua conta. Verifique sua conexão."
+              falha.message ||
+              "Não foi possível carregar sua conta."
             );
           }
 
@@ -737,6 +915,7 @@ export default function MeusAtendimentos() {
       () => {
         if (!ativo) return;
 
+        setPerfil(null);
         setCarregando(false);
 
         setErro(
@@ -747,9 +926,10 @@ export default function MeusAtendimentos() {
 
     return () => {
       ativo = false;
-      versao += 1;
+      versao++;
       cancelar();
     };
+
   }, [navigate]);
 
   // ===================================================
@@ -767,7 +947,7 @@ export default function MeusAtendimentos() {
 
     try {
       cancelarEscuta = escutarAgendamentosPaciente(
-        (lista) => {
+        lista => {
           if (!ativo) return;
 
           setAgendamentosReais(lista);
@@ -775,15 +955,13 @@ export default function MeusAtendimentos() {
           setCarregandoAgendamentos(false);
         },
 
-        (falha) => {
+        falha => {
           if (!ativo) return;
 
           setAgendamentosReais([]);
-
           setErroAgendamentos(
             mensagemErroAgendamento(falha)
           );
-
           setCarregandoAgendamentos(false);
         }
       );
@@ -791,11 +969,9 @@ export default function MeusAtendimentos() {
     } catch (falha) {
       if (ativo) {
         setAgendamentosReais([]);
-
         setErroAgendamentos(
           mensagemErroAgendamento(falha)
         );
-
         setCarregandoAgendamentos(false);
       }
     }
@@ -804,6 +980,57 @@ export default function MeusAtendimentos() {
       ativo = false;
       cancelarEscuta?.();
     };
+
+  }, [perfil?.uid]);
+
+  // ===================================================
+  // PROPOSTAS RECEBIDAS EM TEMPO REAL
+  // ===================================================
+
+  useEffect(() => {
+    if (!perfil?.uid) return;
+
+    let ativo = true;
+    let cancelar;
+
+    setPropostasPendentes([]);
+    setPropostasVerificadas(false);
+    setErroPropostas("");
+
+    try {
+      cancelar = escutarPropostasRecebidas(
+        "paciente",
+
+        (lista, verificado) => {
+          if (!ativo) return;
+
+          setPropostasPendentes(lista);
+          setPropostasVerificadas(verificado);
+          setErroPropostas("");
+        },
+
+        falha => {
+          if (!ativo) return;
+
+          setPropostasPendentes([]);
+          setPropostasVerificadas(false);
+          setErroPropostas(
+            mensagemErroAgendamento(falha)
+          );
+        }
+      );
+
+    } catch (falha) {
+      setErroPropostas(
+        mensagemErroAgendamento(falha)
+      );
+    }
+
+    return () => {
+      ativo = false;
+      cancelar?.();
+    };
+
   }, [perfil?.uid]);
 
   // ===================================================
@@ -811,19 +1038,68 @@ export default function MeusAtendimentos() {
   // ===================================================
 
   const atendimentos = useMemo(() => {
-    const porUid = new Map(profissionais.map(p => [p.id, p]));
-    return agendamentosReais.map(item => {
-      const profissional = porUid.get(item.psicologoUid);
-      const pedido = plantao.pedido?.agendamentoId === item.id ? plantao.pedido : null;
+    const porUid = new Map(
+      profissionais.map(p => [p.id, p])
+    );
+
+    const registros = new Map(
+      agendamentosReais.map(item => [item.id, item])
+    );
+
+    for (const item of propostasPendentes) {
+      const existente = registros.get(item.id);
+
+      if (!existente || existente.status === "solicitado") {
+        registros.set(item.id, item);
+      }
+    }
+
+    return [...registros.values()].map(item => {
+      const profissional =
+        porUid.get(item.psicologoUid);
+
+      const pedido =
+        plantao.pedido?.agendamentoId === item.id
+          ? plantao.pedido
+          : null;
+
       return {
         ...item,
-        psicologo: profissional?.nome || item.psicologoNome || pedido?.psicologoNome || "Nome profissional indisponível",
-        crp: profissional?.crp ? `CRP ${profissional.crp} (não verificado na BETA)` : "CRP não disponível",
-        fotoURL: profissional?.fotoURL || "",
+
+        psicologo:
+          profissional?.nome ||
+          item.psicologoNome ||
+          pedido?.psicologoNome ||
+          "Nome profissional indisponível",
+
+        crp:
+          profissional?.crp
+            ? `CRP ${profissional.crp} (não verificado na BETA)`
+            : "CRP não disponível",
+
+        fotoURL:
+          profissional?.fotoURL || "",
+
         local: "",
       };
     });
-  }, [agendamentosReais, profissionais, plantao.pedido]);
+
+  }, [
+    agendamentosReais,
+    propostasPendentes,
+    profissionais,
+    plantao.pedido,
+  ]);
+
+  const propostasRecebidas = atendimentos.filter(
+    item =>
+      propostaRecebida(item, perfil?.uid) &&
+      permissoesAgendamento(
+        item,
+        perfil?.uid,
+        agora
+      ).podeAceitar
+  );
 
   // ===================================================
   // AVALIAÇÕES
@@ -836,13 +1112,15 @@ export default function MeusAtendimentos() {
   );
 
   const atendimentoAvaliacao =
-    perfil?.uid && perfil.uid === auth.currentUser?.uid
+    perfil?.uid === auth.currentUser?.uid
+
       ? atendimentos.find(
-          (item) =>
+          item =>
             item.id === avaliacaoId &&
             item.status === "concluido" &&
             item.pacienteUid === perfil?.uid
         )
+
       : null;
 
   function abrirAvaliacao(id) {
@@ -862,13 +1140,10 @@ export default function MeusAtendimentos() {
   // ===================================================
 
   const detalheAberto = useMemo(() => {
-    if (!detalheId) return null;
+    return atendimentos.find(
+      item => item.id === detalheId
+    ) || null;
 
-    return (
-      atendimentos.find(
-        (item) => item.id === detalheId
-      ) || null
-    );
   }, [atendimentos, detalheId]);
 
   const statusDetalhe = detalheAberto
@@ -879,25 +1154,27 @@ export default function MeusAtendimentos() {
     if (!detalheId) return;
 
     function fecharTeclado(evento) {
-      if (evento.key === "Escape") {
+      if (
+        evento.key === "Escape" &&
+        !operacaoRef.current
+      ) {
         setDetalheId(null);
       }
     }
 
     window.addEventListener("keydown", fecharTeclado);
 
-    return () => {
+    return () =>
       window.removeEventListener(
         "keydown",
         fecharTeclado
       );
-    };
+
   }, [detalheId]);
 
   useEffect(() => {
     setDetalheId(null);
     setAvaliacaoId(null);
-    setAba("todos");
     setAviso("");
   }, [perfil?.uid]);
 
@@ -905,117 +1182,171 @@ export default function MeusAtendimentos() {
   // FILTRAGEM E CONTADORES
   // ===================================================
 
-  const contadores = useMemo(() => {
-    return {
-      todos: atendimentos.length,
+  function correspondeAba(item, filtro) {
+    if (filtro === "todos") return true;
 
-      solicitado: atendimentos.filter(
-        (item) => item.status === "solicitado"
+    if (filtro === "recebidos") {
+      return propostaRecebida(item, perfil?.uid);
+    }
+
+    if (filtro === "cancelado") {
+      return ["cancelado", "recusado"].includes(
+        item.status
+      );
+    }
+
+    if (filtro === "solicitado") {
+      return (
+        item.status === "solicitado" &&
+        origemSolicitacao(item) !== "psicologo"
+      );
+    }
+
+    return item.status === filtro;
+  }
+
+  const contadores = Object.fromEntries(
+    ABAS.map(item => [
+      item.id,
+
+      atendimentos.filter(
+        atendimento =>
+          correspondeAba(atendimento, item.id)
       ).length,
+    ])
+  );
 
-      confirmado: atendimentos.filter(
-        (item) => item.status === "confirmado"
-      ).length,
-
-      concluido: atendimentos.filter(
-        (item) => item.status === "concluido"
-      ).length,
-
-      cancelado: atendimentos.filter(
-        (item) =>
-          ["cancelado", "recusado"].includes(item.status)
-      ).length,
-    };
-  }, [atendimentos]);
-
-  const filtrados = useMemo(() => {
-    const lista =
-      aba === "todos"
-        ? atendimentos
-        : atendimentos.filter((item) => {
-            if (aba === "cancelado") {
-              return ["cancelado", "recusado"].includes(
-                item.status
-              );
-            }
-
-            return item.status === aba;
-          });
-
-    return ordenarAtendimentos(lista, agora);
-  }, [atendimentos, aba, agora]);
+  const filtrados = ordenarAtendimentos(
+    atendimentos.filter(
+      item => correspondeAba(item, aba)
+    ),
+    agora
+  );
 
   const primeiroNome =
     (perfil?.nome || "Paciente").trim().split(/\s+/)[0];
 
   // ===================================================
-  // CANCELAMENTO
+  // ACEITAR, RECUSAR OU CANCELAR
   // ===================================================
 
-  async function cancelarAtendimento(item) {
+  async function decidirAtendimento(item, acao) {
     if (
-      cancelandoRef.current ||
+      operacaoRef.current ||
       !perfil?.uid ||
       auth.currentUser?.uid !== perfil.uid
     ) {
       return;
     }
 
-    const atual = agendamentosReais.find(
-      (registro) => registro.id === item.id
+    const uid = perfil.uid;
+
+    const atual = atendimentos.find(
+      registro => registro.id === item.id
     );
 
-    if (
-      !atual ||
-      atual.pacienteUid !== perfil.uid ||
-      !podeCancelarAtendimento(atual, Date.now())
-    ) {
+    if (!atual || atual.pacienteUid !== uid) {
+      return;
+    }
+
+    const permissoes = permissoesAgendamento(
+      atual,
+      uid,
+      Date.now()
+    );
+
+    const autorizado = {
+      aceitar:
+        propostasVerificadas && permissoes.podeAceitar,
+
+      recusar:
+        propostasVerificadas && permissoes.podeRecusar,
+
+      cancelar:
+        permissoes.podeCancelar &&
+        !permissoes.recebida,
+    }[acao];
+
+    if (!autorizado) {
       setErroAgendamentos(
-        "Este atendimento não está mais disponível para cancelamento."
+        "Não foi possível confirmar a disponibilidade desta operação."
       );
 
       return;
     }
 
-    const confirmou = window.confirm(
-      "Deseja realmente cancelar este atendimento?"
-    );
+    const mensagensConfirmacao = {
+      aceitar:
+        `Confirmar a sessão de ${formatarData(atual.data).completa}, às ${atual.hora}?`,
 
-    if (!confirmou) return;
+      recusar:
+        "Deseja recusar esta proposta de atendimento?",
 
-    cancelandoRef.current = true;
+      cancelar:
+        "Deseja realmente cancelar este atendimento?",
+    };
 
-    setCancelandoId(atual.id);
+    if (!window.confirm(mensagensConfirmacao[acao])) {
+      return;
+    }
+
+    operacaoRef.current = true;
+    setOperacaoId(atual.id);
     setErroAgendamentos("");
     setAviso("");
 
     try {
-      if (!podeCancelarAtendimento(atual, Date.now())) {
-        throw new Error(
-          "O horário de início do atendimento já foi alcançado."
+      if (acao === "aceitar") {
+        await aceitarPropostaPsicologo(atual.id);
+
+      } else if (acao === "recusar") {
+        await recusarPropostaPsicologo(atual.id);
+
+      } else {
+        await cancelarAgendamento(atual.id);
+      }
+
+      if (auth.currentUser?.uid !== uid) {
+        return;
+      }
+
+      setDetalheId(null);
+
+      const mensagens = {
+        aceitar:
+          "Atendimento confirmado! Sua sessão foi incluída na agenda.",
+
+        recusar:
+          "Proposta recusada. O profissional será atualizado.",
+
+        cancelar:
+          "Atendimento cancelado com sucesso.",
+      };
+
+      setAviso(mensagens[acao]);
+
+      setAba(
+        acao === "aceitar"
+          ? "confirmado"
+          : "cancelado"
+      );
+
+    } catch (falha) {
+      if (auth.currentUser?.uid === uid) {
+        setErroAgendamentos(
+          mensagemErroAgendamento(falha)
         );
       }
 
-      await cancelarAgendamento(atual.id);
-
-      setDetalheId(null);
-      setAviso("Atendimento cancelado com sucesso.");
-
-    } catch (falha) {
-      setErroAgendamentos(
-        mensagemErroAgendamento(falha)
-      );
-
     } finally {
-      cancelandoRef.current = false;
-      setCancelandoId(null);
+      operacaoRef.current = false;
+      setOperacaoId(null);
     }
   }
 
   async function sair() {
     try {
       await signOut(auth);
-
       navigate("/login", { replace: true });
 
     } catch {
@@ -1040,7 +1371,10 @@ export default function MeusAtendimentos() {
   if (erro || !perfil) {
     return (
       <main className="ma-estado-pagina">
-        <h1>Não foi possível abrir seus atendimentos</h1>
+
+        <h1>
+          Não foi possível abrir seus atendimentos
+        </h1>
 
         <p>{erro || "Faça login para continuar."}</p>
 
@@ -1050,6 +1384,7 @@ export default function MeusAtendimentos() {
         >
           Voltar ao login
         </Link>
+
       </main>
     );
   }
@@ -1064,7 +1399,9 @@ export default function MeusAtendimentos() {
       {/* CABEÇALHO */}
 
       <header className="ma-header">
+
         <div className="ma-header-interno">
+
           <Link
             to="/cliente"
             className="ma-marca"
@@ -1080,7 +1417,7 @@ export default function MeusAtendimentos() {
             aria-label="Alternar menu"
             aria-expanded={menuAberto}
             onClick={() =>
-              setMenuAberto((atual) => !atual)
+              setMenuAberto(atual => !atual)
             }
           >
             <Icone nome="menu" />
@@ -1123,13 +1460,14 @@ export default function MeusAtendimentos() {
           </nav>
 
           <div className="ma-conta-wrap">
+
             <button
               type="button"
               className="ma-conta-botao"
               aria-expanded={contaAberta}
               aria-label="Abrir menu da conta"
               onClick={() =>
-                setContaAberta((atual) => !atual)
+                setContaAberta(atual => !atual)
               }
             >
               <span className="ma-iniciais">
@@ -1141,6 +1479,7 @@ export default function MeusAtendimentos() {
 
             {contaAberta && (
               <div className="ma-conta-popover">
+
                 <strong>{perfil.nome}</strong>
                 <small>{perfil.email}</small>
 
@@ -1153,10 +1492,14 @@ export default function MeusAtendimentos() {
                   <Icone nome="logout" tamanho={17} />
                   Sair da conta
                 </button>
+
               </div>
             )}
+
           </div>
+
         </div>
+
       </header>
 
       {/* APRESENTAÇÃO */}
@@ -1166,6 +1509,7 @@ export default function MeusAtendimentos() {
         aria-labelledby="ma-titulo"
       >
         <div className="ma-hero-conteudo">
+
           <p className="ma-sobretitulo">
             MEUS ATENDIMENTOS
           </p>
@@ -1176,19 +1520,27 @@ export default function MeusAtendimentos() {
             Acompanhe, gerencie e organize seus
             atendimentos na Elora,
             <br className="ma-quebra" />
-            {" "}
-            com praticidade e tranquilidade.
+            {" "}com praticidade e tranquilidade.
           </p>
+
         </div>
       </section>
 
       {/* CONTEÚDO */}
 
       <main className="ma-conteudo">
+
         {erroAgendamentos && (
           <div className="ma-aviso-demo" role="alert">
             <Icone nome="info" tamanho={18} />
             <span>{erroAgendamentos}</span>
+          </div>
+        )}
+
+        {erroPropostas && (
+          <div className="ma-aviso-demo" role="alert">
+            <Icone nome="info" tamanho={18} />
+            <span>Propostas: {erroPropostas}</span>
           </div>
         )}
 
@@ -1207,29 +1559,94 @@ export default function MeusAtendimentos() {
           </div>
         )}
 
+        {/* NOVO — AVISO DE PROPOSTAS */}
+
+        {propostasVerificadas &&
+          propostasRecebidas.length > 0 && (
+            <div
+              className="ma-aviso-demo"
+              role="status"
+              style={{
+                background: "#fff6e6",
+                borderColor: "#eddbb6",
+                color: "#93671f",
+              }}
+            >
+              <Icone nome="bell" tamanho={22} />
+
+              <span style={{ flex: 1 }}>
+                Você possui {propostasRecebidas.length}
+                {" "}proposta(s) de atendimento
+                aguardando sua confirmação.
+              </span>
+
+              <button
+                type="button"
+                className="ma-botao ma-botao-roxo"
+                onClick={() => setAba("recebidos")}
+              >
+                Ver propostas
+              </button>
+
+            </div>
+          )}
+
+        {/* PLANTÃO PSICOLÓGICO */}
+
         {plantao.pedido && (
           <div className="ma-aviso-demo" role="status">
-            <span>{tituloPlantao(plantao.pedido)} · {plantao.pedido.psicologoNome || "Plantão Psicológico"}</span>
-            <button type="button" className="ma-botao ma-botao-contorno" onClick={() => setEstadoPlantaoAberto(true)}>Ver solicitação</button>
+
+            <span>
+              {tituloPlantao(plantao.pedido)}
+              {" · "}
+              {plantao.pedido.psicologoNome ||
+                "Plantão Psicológico"}
+            </span>
+
+            <button
+              type="button"
+              className="ma-botao ma-botao-contorno"
+              onClick={() => setEstadoPlantaoAberto(true)}
+            >
+              Ver solicitação
+            </button>
+
           </div>
         )}
-        {plantao.erro && <p role="alert">Plantão: {plantao.erro}</p>}
-        {erroProfissionais && <p role="status">Não foi possível atualizar os nomes dos profissionais. Seus registros continuam disponíveis.</p>}
+
+        {plantao.erro && (
+          <p role="alert">
+            Plantão: {plantao.erro}
+          </p>
+        )}
+
+        {erroProfissionais && (
+          <p role="status">
+            Não foi possível atualizar os nomes dos profissionais.
+            Seus registros continuam disponíveis.
+          </p>
+        )}
+
         <div className="ma-grade">
+
           <div className="ma-coluna-principal">
+
             <section
               className="ma-painel-atendimentos"
               aria-label="Lista de atendimentos"
               aria-busy={carregandoAgendamentos}
             >
+
               {/* ABAS */}
 
               <div
                 className="ma-abas"
                 role="group"
                 aria-label="Filtrar por status"
+                style={{ flexWrap: "wrap" }}
               >
-                {ABAS.map((item) => (
+
+                {ABAS.map(item => (
                   <button
                     key={item.id}
                     type="button"
@@ -1243,105 +1660,106 @@ export default function MeusAtendimentos() {
 
                     {item.nome}
 
-                    {!carregandoAgendamentos &&
-                      !erroAgendamentos && (
-                        <span>({contadores[item.id]})</span>
-                      )}
+                    {!carregandoAgendamentos && (
+                      <span>({contadores[item.id]})</span>
+                    )}
                   </button>
                 ))}
+
               </div>
 
               {/* LISTAGEM */}
 
               {carregandoAgendamentos ? (
+
                 <div className="ma-vazio" role="status">
+
                   <div className="ma-vazio-ilustracao">
                     <Icone nome="calendar" tamanho={58} />
                   </div>
 
                   <div>
                     <h2>Carregando seus atendimentos...</h2>
-
-                    <p>
-                      Consultando suas informações no Firebase.
-                    </p>
+                    <p>Consultando suas informações no Firebase.</p>
                   </div>
+
                 </div>
 
-              ) : erroAgendamentos &&
-                            atendimentos.length === 0 ? (
-                  <div className="ma-vazio" role="alert">
-                    <div className="ma-vazio-ilustracao">
-                      <Icone nome="info" tamanho={58} />
-                    </div>
+              ) : erroAgendamentos && atendimentos.length === 0 ? (
 
-                    <div>
-                      <h2>
-                        Não foi possível consultar seus atendimentos.
-                      </h2>
+                <div className="ma-vazio" role="alert">
 
-                      <p>
-                        Verifique sua conexão e tente atualizar a página.
-                      </p>
-
-                      <button
-                        type="button"
-                        className="ma-botao ma-botao-roxo"
-                        onClick={() => window.location.reload()}
-                      >
-                        Tentar novamente
-                      </button>
-                    </div>
+                  <div className="ma-vazio-ilustracao">
+                    <Icone nome="info" tamanho={58} />
                   </div>
 
+                  <div>
+                    <h2>
+                      Não foi possível consultar seus atendimentos.
+                    </h2>
+
+                    <p>
+                      Verifique sua conexão e tente atualizar a página.
+                    </p>
+
+                    <button
+                      type="button"
+                      className="ma-botao ma-botao-roxo"
+                      onClick={() => window.location.reload()}
+                    >
+                      Tentar novamente
+                    </button>
+                  </div>
+
+                </div>
+
               ) : filtrados.length > 0 ? (
+
                 <div className="ma-lista">
-                  {filtrados.map((atendimento) => (
+
+                  {filtrados.map(atendimento => (
                     <CartaoAtendimento
                       key={atendimento.id}
                       atendimento={atendimento}
+                      uid={perfil.uid}
                       agora={agora}
                       onDetalhes={setDetalheId}
+                      onDecidir={decidirAtendimento}
+                      operacaoId={operacaoId}
                       estadoAvaliacao={
                         avaliacoes.porId[atendimento.id]?.estado
                       }
                       onAvaliar={abrirAvaliacao}
-                      onCancelar={cancelarAtendimento}
-                      cancelando={cancelandoId === atendimento.id}
-                      operacaoPendente={Boolean(cancelandoId)}
                     />
                   ))}
+
                 </div>
 
               ) : (
+
                 <div className="ma-vazio">
+
                   <div
                     className="ma-vazio-ilustracao"
                     aria-hidden="true"
                   >
                     <Icone nome="calendar" tamanho={68} />
-
                     <span className="ma-vazio-coracao">♥</span>
                   </div>
 
                   <div>
+
                     <h2>
                       {aba === "todos"
                         ? "Seus atendimentos aparecerão aqui."
-                        : `Nenhum atendimento ${
-                            aba === "solicitado"
-                              ? "solicitado"
-                              : aba === "confirmado"
-                                ? "confirmado"
-                                : aba === "cancelado"
-                                  ? "cancelado ou recusado"
-                                  : "concluído"
-                          } por enquanto.`}
+                        : aba === "recebidos"
+                          ? "Nenhuma proposta recebida."
+                          : "Nenhum atendimento nesta categoria."}
                     </h2>
 
                     <p>
-                      {aba === "todos"
-                        ? "Quando você solicitar ou agendar uma sessão, poderá acompanhá-la neste espaço."
+                      {aba === "recebidos"
+                        ? "As propostas enviadas pelo seu psicólogo aparecerão neste espaço."
                         : "Você pode consultar outra categoria ou voltar à busca de profissionais."}
                     </p>
 
@@ -1354,8 +1772,11 @@ export default function MeusAtendimentos() {
                     </Link>
 
                   </div>
+
                 </div>
+
               )}
+
             </section>
 
             {/* ORIENTAÇÕES */}
@@ -1364,7 +1785,9 @@ export default function MeusAtendimentos() {
               className="ma-orientacoes"
               aria-labelledby="ma-orientacoes-titulo"
             >
+
               <div className="ma-orientacoes-cabecalho">
+
                 <span className="ma-orientacoes-icone">
                   <Icone nome="calendarCheck" tamanho={40} />
                 </span>
@@ -1379,18 +1802,18 @@ export default function MeusAtendimentos() {
                     mais tranquila.
                   </p>
                 </div>
+
               </div>
 
               <div className="ma-dicas">
+
                 <div>
                   <Icone nome="monitor" tamanho={24} />
 
                   <span>
                     <strong>Atendimento online</strong>
-
-                    Separe um local reservado,
-                    confira sua conexão e teste
-                    câmera e microfone.
+                    Separe um local reservado, confira sua conexão
+                    e teste câmera e microfone.
                   </span>
                 </div>
 
@@ -1399,9 +1822,7 @@ export default function MeusAtendimentos() {
 
                   <span>
                     <strong>Alterações de horário</strong>
-
-                    Nesta versão, o cancelamento
-                    pela página fica disponível
+                    Você poderá cancelar um atendimento
                     antes do início da sessão.
                   </span>
                 </div>
@@ -1411,19 +1832,23 @@ export default function MeusAtendimentos() {
 
                   <span>
                     <strong>Chegue com calma</strong>
-
                     A sala online fica disponível
                     10 minutos antes do horário agendado.
                   </span>
                 </div>
+
               </div>
+
             </section>
+
           </div>
 
           {/* COLUNA LATERAL */}
 
           <aside className="ma-coluna-lateral">
+
             <section className="ma-card-lateral ma-jornada">
+
               <div className="ma-titulo-card">
                 <Icone nome="heart" tamanho={30} />
                 <h2>Sua jornada na Elora</h2>
@@ -1437,25 +1862,31 @@ export default function MeusAtendimentos() {
               </p>
 
               <div className="ma-proximo-passo">
+
                 <Icone nome="leaf" tamanho={30} />
 
                 <div>
                   <strong>Próximo passo</strong>
 
                   <span>
-                    {contadores.confirmado > 0
-                      ? "Confira os horários e detalhes dos seus atendimentos confirmados."
-                      : contadores.solicitado > 0
-                        ? "Acompanhe suas solicitações enquanto aguarda a confirmação do profissional."
-                        : contadores.concluido > 0
-                          ? "Consulte seu histórico ou solicite um novo atendimento."
-                          : "Encontre um profissional e escolha como deseja começar."}
+                    {propostasRecebidas.length > 0
+                      ? "Confira as propostas enviadas pelo seu psicólogo."
+                      : contadores.confirmado > 0
+                        ? "Confira os horários dos seus atendimentos confirmados."
+                        : contadores.solicitado > 0
+                          ? "Acompanhe suas solicitações enquanto aguarda a confirmação."
+                          : contadores.concluido > 0
+                            ? "Consulte seu histórico ou solicite um novo atendimento."
+                            : "Encontre um profissional e escolha como deseja começar."}
                   </span>
                 </div>
+
               </div>
+
             </section>
 
             <section className="ma-card-lateral ma-acoes-rapidas">
+
               <div className="ma-titulo-card">
                 <Icone nome="calendarCheck" tamanho={29} />
                 <h2>Ações rápidas</h2>
@@ -1480,49 +1911,75 @@ export default function MeusAtendimentos() {
               <button
                 type="button"
                 className="ma-botao ma-botao-contorno"
+                onClick={() => setAba("recebidos")}
+              >
+                <Icone nome="bell" />
+                Propostas recebidas
+              </button>
+
+              <button
+                type="button"
+                className="ma-botao ma-botao-contorno"
                 onClick={() => {
                   setAba("concluido");
 
                   document
                     .getElementById("ma-titulo")
-                    ?.scrollIntoView({
-                      behavior: "smooth",
-                    });
+                    ?.scrollIntoView({ behavior: "smooth" });
                 }}
               >
                 <Icone nome="calendarCheck" />
                 Ver histórico de concluídos
               </button>
+
             </section>
+
           </aside>
+
         </div>
+
       </main>
 
-      <PlantaoPaciente key={perfil.uid} uid={perfil.uid} controle={plantao}
-        abrirEstado={estadoPlantaoAberto} bloqueado={Boolean(detalheAberto || atendimentoAvaliacao)}
-        onFechar={() => setEstadoPlantaoAberto(false)} />
+      {/* MODAL DE PLANTÃO */}
+
+      <PlantaoPaciente
+        key={perfil.uid}
+        uid={perfil.uid}
+        controle={plantao}
+        abrirEstado={estadoPlantaoAberto}
+        bloqueado={Boolean(detalheAberto || atendimentoAvaliacao)}
+        onFechar={() => setEstadoPlantaoAberto(false)}
+      />
+
       {/* MODAL DE DETALHES */}
 
       {detalheAberto && (
+
         <div
           className="ma-modal-fundo"
           role="presentation"
-          onMouseDown={(evento) => {
-            if (evento.target === evento.currentTarget) {
+          onMouseDown={evento => {
+            if (
+              evento.target === evento.currentTarget &&
+              !operacaoRef.current
+            ) {
               setDetalheId(null);
             }
           }}
         >
+
           <section
             className="ma-modal"
             role="dialog"
             aria-modal="true"
             aria-labelledby="ma-modal-titulo"
           >
+
             <button
               type="button"
               className="ma-modal-fechar"
               aria-label="Fechar detalhes"
+              disabled={Boolean(operacaoId)}
               onClick={() => setDetalheId(null)}
             >
               <Icone nome="x" />
@@ -1543,11 +2000,10 @@ export default function MeusAtendimentos() {
             </p>
 
             <dl>
+
               <div>
                 <dt>Data</dt>
-                <dd>
-                  {formatarData(detalheAberto.data).completa}
-                </dd>
+                <dd>{formatarData(detalheAberto.data).completa}</dd>
               </div>
 
               <div>
@@ -1560,10 +2016,30 @@ export default function MeusAtendimentos() {
                 <dd>{detalheAberto.duracao} minutos</dd>
               </div>
 
-              <div><dt>Tipo de atendimento</dt><dd>{detalheAberto.tipoAtendimento === "espontaneo" ? "Plantão Psicológico" : "Agendado"}</dd></div>
+              <div>
+                <dt>Tipo de atendimento</dt>
+                <dd>
+                  {detalheAberto.tipoAtendimento === "espontaneo"
+                    ? "Plantão Psicológico"
+                    : detalheAberto.acompanhamentoId
+                      ? "Sessão de acompanhamento"
+                      : "Agendado"}
+                </dd>
+              </div>
+
+              {origemSolicitacao(detalheAberto) && (
+                <div>
+                  <dt>Solicitado por</dt>
+                  <dd>
+                    {origemSolicitacao(detalheAberto) === "psicologo"
+                      ? "Psicólogo(a)"
+                      : "Você"}
+                  </dd>
+                </div>
+              )}
+
               <div>
                 <dt>Modalidade</dt>
-
                 <dd>
                   {detalheAberto.modalidade === "online"
                     ? "Online"
@@ -1592,6 +2068,7 @@ export default function MeusAtendimentos() {
                     </dd>
                   </div>
                 )}
+
             </dl>
 
             <LinhaDoTempoAgendamento
@@ -1602,15 +2079,24 @@ export default function MeusAtendimentos() {
               {detalheAberto.status === "concluido"
                 ? "Este atendimento faz parte do seu histórico. A sala foi encerrada definitivamente."
                 : detalheAberto.status === "cancelado"
-                  ? "Este atendimento foi cancelado. Você poderá solicitar um novo horário."
+                  ? "Este atendimento foi cancelado."
                   : detalheAberto.status === "recusado"
-                    ? "Esta solicitação não foi confirmada pelo profissional."
+                    ? "Esta solicitação não foi confirmada."
                     : detalheAberto.status === "solicitado"
-                      ? "Aguarde a confirmação do profissional antes de acessar o atendimento."
-                      : detalheAberto.modalidade === "online"
-                        ? "A sala fica disponível durante o período autorizado, com abertura 10 minutos antes do horário marcado."
-                        : "Confira os detalhes do atendimento presencial."}
+                      ? statusDetalhe?.detalhe
+                      : "A sala fica disponível durante o período autorizado, com abertura 10 minutos antes do horário marcado."}
             </p>
+
+            <BotoesProposta
+              atendimento={detalheAberto}
+              uid={perfil.uid}
+              agora={agora}
+              ocupado={
+                Boolean(operacaoId) ||
+                !propostasVerificadas
+              }
+              onDecidir={decidirAtendimento}
+            />
 
             {detalheAberto.status === "confirmado" &&
               detalheAberto.modalidade === "online" && (
@@ -1632,38 +2118,34 @@ export default function MeusAtendimentos() {
                 </button>
               )}
 
-            {/* AVALIAÇÃO PELO MODAL DE DETALHES */}
-
             {detalheAberto.status === "concluido" && (
-                <button
-                  type="button"
-                  className="ma-botao ma-botao-contorno"
-                  disabled={
-                    avaliacoes.porId[detalheAberto.id]?.estado ===
-                    "enviado"
-                  }
-                  onClick={() =>
-                    abrirAvaliacao(detalheAberto.id)
-                  }
-                >
-                  {avaliacoes.porId[detalheAberto.id]?.estado ===
-                  "enviado"
-                    ? "Avaliação enviada"
-                    : avaliacoes.porId[detalheAberto.id]?.estado ===
-                      "pendente"
-                      ? "Avaliar atendimento"
-                      : "Consultar avaliação"}
-                </button>
-              )}
+              <button
+                type="button"
+                className="ma-botao ma-botao-contorno"
+                disabled={
+                  avaliacoes.porId[detalheAberto.id]?.estado === "enviado"
+                }
+                onClick={() => abrirAvaliacao(detalheAberto.id)}
+              >
+                {avaliacoes.porId[detalheAberto.id]?.estado === "enviado"
+                  ? "Avaliação enviada"
+                  : avaliacoes.porId[detalheAberto.id]?.estado === "pendente"
+                    ? "Avaliar atendimento"
+                    : "Consultar avaliação"}
+              </button>
+            )}
 
             <button
               type="button"
               className="ma-botao ma-botao-roxo"
+              disabled={Boolean(operacaoId)}
               onClick={() => setDetalheId(null)}
             >
               Fechar
             </button>
+
           </section>
+
         </div>
       )}
 
@@ -1678,6 +2160,7 @@ export default function MeusAtendimentos() {
           />,
           document.body
         )}
+
     </div>
   );
 }

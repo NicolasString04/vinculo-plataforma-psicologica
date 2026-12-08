@@ -17,6 +17,10 @@ import {
 } from "./agendaDisponibilidade.mjs";
 
 import {
+  processarAcompanhamento,
+} from "./acompanhamentos.mjs";
+
+import {
   processarPlantaoBeta,
 } from "./plantaoBeta.mjs";
 
@@ -360,6 +364,22 @@ export async function processarProfissional(
     } = admin();
 
     const rota = req.url || "";
+
+    // =================================================
+    // ACOMPANHAMENTO PSICOLOGICO — BETA 0.3
+    // =================================================
+
+    if (
+      rota.startsWith(
+        "/api/profissional/acompanhamento/"
+      )
+    ) {
+      return await processarAcompanhamento(
+        req,
+        res,
+        { auth, db }
+      );
+    }
 
     // =================================================
     // 1. CATÁLOGO REAL DO PACIENTE
