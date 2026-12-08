@@ -1,4 +1,3 @@
-
 import {
   useEffect,
   useLayoutEffect,
@@ -7,483 +6,964 @@ import {
 } from "react";
 
 import {
-  Link,
   useNavigate,
 } from "react-router-dom";
 
-import { auth } from "../firebase";
+import {
+  signOut,
+} from "firebase/auth";
 
-import "./TriagemCientifica.css";
+import {
+  auth,
+} from "../firebase";
 
-// ======================================================
-// CONFIGURAÇÕES
-// ======================================================
+import {
+  AcessoTriagem,
+  EstruturaTriagem,
+  IconeTriagem,
+} from "./Triagem";
+
+import {
+  registrarTriagemTemporaria,
+  requisitarTriagem,
+} from "../services/triagemTemporaria";
+
+import "./TriagemConversa.css";
+
+// =====================================================
+// ELORA — TRIAGEM CONVERSACIONAL
+// BETA 0.4
+// =====================================================
 
 const LIMITE_PADRAO = 5;
 
-const PRIMEIRA =
-  "Olá, tudo bem? Seja bem-vindo(a) à Elora. " +
-  "O que fez você procurar a Elora hoje? " +
-  "Me conte um pouco sobre você e sobre o que " +
-  "está acontecendo, com suas próprias palavras.";
+const PRIMEIRA_MENSAGEM =
+  "Olá! Sou a Elora, assistente virtual de triagem. " +
+  "O que traz você até aqui hoje?";
 
-// ======================================================
-// COMUNICAÇÃO COM O BACKEND
-// ======================================================
+// =====================================================
+// COMUNICAÇÃO AUTENTICADA COM O BACKEND
+// =====================================================
 
-async function requisitar(rota, dados) {
-  let resposta;
-
-  try {
-    resposta = await fetch(
-      `/api/triagem/${rota}`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        cache: "no-store",
-        body: JSON.stringify(dados),
-      }
-    );
-  } catch {
-    throw new Error(
-      "Backend indisponível. Inicie o servidor " +
-      "da triagem e tente novamente."
-    );
-  }
-
-  const payload = await resposta
-    .json()
-    .catch(() => ({}));
-
-  if (!resposta.ok) {
-    throw new Error(
-      payload.erro ||
-      `Falha na solicitação (${resposta.status}).`
-    );
-  }
-
-  return payload;
+async function requisitar(
+  rota,
+  dados,
+  signal
+) {
+  return requisitarTriagem(
+    rota,
+    dados,
+    signal
+  );
 }
 
-// ======================================================
-// COMPONENTE PRINCIPAL
-// ======================================================
+// =====================================================
+// COMPONENTE DA CONVERSA
+// =====================================================
 
-export default function TriagemPerguntas() {
+function ConversaTriagem({
+  usuario,
+}) {
   const navigate = useNavigate();
 
-  const campo = useRef(null);
+  const campoRef = useRef(null);
+
   const chatRef = useRef(null);
-  const contadorMensagens = useRef(0);
 
-  // ====================================================
-  // ESTADOS
-  // ====================================================
+  const operacaoRef = useRef(false);
 
-  const [aceite, setAceite] = useState(false);
-  const [sessao, setSessao] = useState(null);
+  const contadorRef = useRef(0);
 
-  const [modo, setModo] = useState("demo");
+  const controleRef = useRef(null);
 
-  const [mensagens, setMensagens] = useState([]);
-  const [texto, setTexto] = useState("");
+  const ativoRef = useRef(true);
 
-  const [erro, setErro] = useState("");
-  const [ocupado, setOcupado] = useState(false);
-  const [aguardandoIA, setAguardandoIA] =
+  const [aceite, setAceite] =
     useState(false);
 
-  const [risco, setRisco] = useState(false);
+  const [sessao, setSessao] =
+    useState(null);
 
-  const [
-    numeroRespostas,
-    setNumeroRespostas,
-  ] = useState(0);
+  const [mensagens, setMensagens] =
+    useState([]);
 
-  const [
-    limiteRespostas,
-    setLimiteRespostas,
-  ] = useState(LIMITE_PADRAO);
+  const [texto, setTexto] =
+    useState("");
 
-  // ====================================================
-  // IDENTIFICAR O MODO DA IA
-  // ====================================================
+  const [erro, setErro] =
+    useState("");
+
+  const [modo, setModo] =
+    useState("");
+
+  const [operacao, setOperacao] =
+    useState("");
+
+  const [risco, setRisco] =
+    useState(false);
+
+  const [estadoIncerto, setEstadoIncerto] =
+    useState(false);
+
+  const [numeroRespostas, setNumeroRespostas] =
+    useState(0);
+
+  const [limiteRespostas, setLimiteRespostas] =
+    useState(LIMITE_PADRAO);
+
+  const [tempoResposta, setTempoResposta] =
+    useState(0);
+
+  const [ultimaOrigem, setUltimaOrigem] =
+    useState("");
+
+  const [ultimoTempo, setUltimoTempo] =
+    useState(null);
+
+  const [disponibilidade, setDisponibilidade] =
+    useState({
+      verificada: false,
+      habilitada: false,
+    });
+
+  const ocupado =
+    Boolean(operacao);
+
+  const aguardandoIA =
+    operacao === "mensagem";
+
+  const limiteAtingido =
+    numeroRespostas >= limiteRespostas;
+
+  // ===================================================
+  // CICLO DE VIDA
+  // ===================================================
 
   useEffect(() => {
-    let ativo = true;
-
-    fetch("/api/triagem/saude", {
-      cache: "no-store",
-    })
-      .then((resposta) => {
-        if (!resposta.ok) return null;
-        return resposta.json();
-      })
-      .then((dados) => {
-        if (ativo && dados?.modo) {
-          setModo(dados.modo);
-        }
-      })
-      .catch(() => {});
+    ativoRef.current = true;
 
     return () => {
-      ativo = false;
+      ativoRef.current = false;
+
+      controleRef.current?.abort();
     };
+
   }, []);
 
-  // ====================================================
-  // ROLAGEM AUTOMÁTICA DO CHAT
-  //
-  // Rola somente o elemento do histórico.
-  // Não movimenta a página inteira.
-  // ====================================================
+  // ===================================================
+  // PROTEGER ATUALIZAÇÃO E FECHAMENTO
+  // ===================================================
+
+  useEffect(() => {
+    if (!sessao) return;
+
+    function antesDeSair(evento) {
+      evento.preventDefault();
+
+      evento.returnValue = "";
+    }
+
+    window.addEventListener(
+      "beforeunload",
+      antesDeSair
+    );
+
+    return () => {
+      window.removeEventListener(
+        "beforeunload",
+        antesDeSair
+      );
+    };
+
+  }, [sessao]);
+
+  // ===================================================
+  // VERIFICAR BACKEND
+  // ===================================================
+
+  useEffect(() => {
+    const controle =
+      new AbortController();
+
+    fetch(
+      "/api/triagem/saude",
+
+      {
+        cache: "no-store",
+
+        signal:
+          controle.signal,
+      }
+    )
+      .then(resposta => {
+        if (!resposta.ok) {
+          throw new Error(
+            "Backend indisponível."
+          );
+        }
+
+        return resposta.json();
+      })
+
+      .then(dados => {
+        if (controle.signal.aborted) {
+          return;
+        }
+
+        setModo(
+          dados.modo || ""
+        );
+
+        setDisponibilidade({
+          verificada: true,
+
+          habilitada:
+            dados.triagemHabilitada === true,
+        });
+      })
+
+      .catch(() => {
+        if (controle.signal.aborted) {
+          return;
+        }
+
+        setDisponibilidade({
+          verificada: true,
+          habilitada: false,
+        });
+      });
+
+    return () => {
+      controle.abort();
+    };
+
+  }, []);
+
+  // ===================================================
+  // ROLAGEM AUTOMÁTICA
+  // ===================================================
 
   useLayoutEffect(() => {
-    const chat = chatRef.current;
+    const chat =
+      chatRef.current;
 
     if (!chat) return;
 
-    chat.scrollTop = chat.scrollHeight;
+    chat.scrollTop =
+      chat.scrollHeight;
+
   }, [
     mensagens,
     aguardandoIA,
     sessao,
+    risco,
   ]);
 
-  // ====================================================
-  // INICIAR TRIAGEM
-  // ====================================================
+  // ===================================================
+  // MEDIR TEMPO DE PROCESSAMENTO
+  // ===================================================
 
-  async function iniciar() {
-    if (!aceite || ocupado) return;
+  useEffect(() => {
+    if (
+      operacao !== "mensagem" &&
+      operacao !== "finalizar"
+    ) {
+      setTempoResposta(0);
+      return;
+    }
 
-    setOcupado(true);
+    const inicio =
+      Date.now();
+
+    const intervalo =
+      window.setInterval(() => {
+
+        setTempoResposta(
+          Math.floor(
+            (Date.now() - inicio) / 1000
+          )
+        );
+
+      }, 1000);
+
+    return () => {
+      window.clearInterval(
+        intervalo
+      );
+    };
+
+  }, [operacao]);
+
+  // ===================================================
+  // FOCO AUTOMÁTICO
+  // ===================================================
+
+  useEffect(() => {
+    if (
+      sessao &&
+
+      !ocupado &&
+
+      !risco &&
+
+      !estadoIncerto &&
+
+      !limiteAtingido
+    ) {
+      campoRef.current?.focus();
+    }
+
+  }, [
+    sessao,
+    ocupado,
+    risco,
+    estadoIncerto,
+    limiteAtingido,
+  ]);
+
+  // ===================================================
+  // CONTROLE DE OPERAÇÕES
+  // ===================================================
+
+  function iniciarOperacao(tipo) {
+    if (operacaoRef.current) {
+      return null;
+    }
+
+    operacaoRef.current = true;
+
+    const controle =
+      new AbortController();
+
+    controleRef.current =
+      controle;
+
+    setOperacao(tipo);
+
     setErro("");
 
-    try {
-      const resposta = await requisitar(
-        "iniciar",
-        {}
-      );
+    return controle;
+  }
 
-      if (!resposta.sessaoId) {
-        throw new Error(
-          "O backend não retornou uma sessão válida."
-        );
-      }
+  function concluirOperacao() {
+    operacaoRef.current = false;
 
-      const limite = Number(resposta.limite);
+    controleRef.current = null;
 
-      setSessao(resposta.sessaoId);
-
-      setModo(
-        resposta.modo || "demo"
-      );
-
-      setLimiteRespostas(
-        Number.isInteger(limite) && limite > 0
-          ? limite
-          : LIMITE_PADRAO
-      );
-
-      // A abertura já entra como primeira
-      // mensagem do histórico da conversa.
-
-      setMensagens([
-        {
-          id: "abertura",
-          papel: "elora",
-          texto: resposta.mensagem || PRIMEIRA,
-        },
-      ]);
-
-      setNumeroRespostas(0);
-      setRisco(false);
-      setTexto("");
-      setAguardandoIA(false);
-
-      requestAnimationFrame(() => {
-        campo.current?.focus();
-      });
-
-    } catch (e) {
-      setErro(e.message);
-
-    } finally {
-      setOcupado(false);
+    if (ativoRef.current) {
+      setOperacao("");
     }
   }
 
-  // ====================================================
-  // ENVIAR RESPOSTA
-  // ====================================================
+  // ===================================================
+  // INICIAR TRIAGEM
+  // ===================================================
 
-  async function enviar(evento) {
-    evento.preventDefault();
-
-    const mensagem = texto.trim();
-
+  async function iniciar() {
     if (
-      !sessao ||
-      ocupado ||
-      risco ||
-      mensagem.length < 2 ||
-      numeroRespostas >= limiteRespostas
+      !aceite ||
+
+      !disponibilidade.verificada ||
+
+      !disponibilidade.habilitada
     ) {
       return;
     }
 
-    setOcupado(true);
-    setAguardandoIA(true);
-    setErro("");
+    const controle =
+      iniciarOperacao("iniciar");
 
-    const id = ++contadorMensagens.current;
+    if (!controle) return;
 
-    // Mostra o relato do paciente imediatamente,
-    // sem aguardar o processamento da IA.
+    try {
+      const resposta =
+        await requisitar(
+          "iniciar",
 
-    setMensagens((atual) => [
-      ...atual,
+          {
+            dadosFicticios: true,
+          },
+
+          controle.signal
+        );
+
+      if (!ativoRef.current) {
+        return;
+      }
+
+      if (!resposta.sessaoId) {
+        throw new Error(
+          "Não foi possível iniciar a sessão."
+        );
+      }
+
+      const limite =
+        Number(resposta.limite);
+
+      setSessao(
+        resposta.sessaoId
+      );
+
+      setModo(
+        resposta.modo || ""
+      );
+
+      setLimiteRespostas(
+        Number.isInteger(limite) &&
+        limite > 0
+
+          ? limite
+
+          : LIMITE_PADRAO
+      );
+
+      contadorRef.current = 0;
+
+      setMensagens([
+        {
+          id: "abertura",
+
+          papel: "elora",
+
+          texto:
+            resposta.mensagem ||
+            PRIMEIRA_MENSAGEM,
+        },
+      ]);
+
+      setTexto("");
+
+      setRisco(false);
+
+      setEstadoIncerto(false);
+
+      setNumeroRespostas(0);
+
+      setUltimaOrigem("");
+
+      setUltimoTempo(null);
+
+    } catch (falha) {
+      if (ativoRef.current) {
+        setErro(
+          falha.message
+        );
+      }
+
+    } finally {
+      concluirOperacao();
+    }
+  }
+
+  // ===================================================
+  // ENVIAR MENSAGEM
+  // ===================================================
+
+  async function enviar(evento) {
+    evento?.preventDefault();
+
+    const relato =
+      texto.trim();
+
+    if (
+      !sessao ||
+
+      risco ||
+
+      estadoIncerto ||
+
+      limiteAtingido ||
+
+      relato.length < 2 ||
+
+      relato.length > 1800
+    ) {
+      return;
+    }
+
+    const controle =
+      iniciarOperacao("mensagem");
+
+    if (!controle) return;
+
+    const id =
+      ++contadorRef.current;
+
+    const inicio =
+      performance.now();
+
+    // Exibe imediatamente o relato do paciente.
+
+    setMensagens(atuais => [
+      ...atuais,
+
       {
         id: `paciente-${id}`,
+
         papel: "paciente",
-        texto: mensagem,
+
+        texto: relato,
       },
     ]);
 
     setTexto("");
 
     try {
-      const resposta = await requisitar(
-        "mensagem",
-        {
-          sessaoId: sessao,
-          texto: mensagem,
-        }
-      );
+      const resposta =
+        await requisitar(
+          "mensagem",
 
-      const ocorreuRisco =
-        resposta.tipo === "risco";
+          {
+            sessaoId: sessao,
 
-      const novoNumero =
-        Number.isInteger(
-          resposta.numeroRespostas
-        )
-          ? resposta.numeroRespostas
-          : numeroRespostas + 1;
+            texto: relato,
+          },
 
-      const novoLimite =
-        Number.isInteger(resposta.limite) &&
-        resposta.limite > 0
-          ? resposta.limite
-          : limiteRespostas;
+          controle.signal
+        );
 
-      // A resposta da IA também entra
-      // no chat, como qualquer outra mensagem.
+      if (!ativoRef.current) {
+        return;
+      }
 
-      setMensagens((atual) => [
-        ...atual,
+      if (
+        typeof resposta.mensagem !== "string" ||
+
+        !resposta.mensagem.trim()
+      ) {
+        throw Object.assign(
+          new Error(
+            "A resposta recebida não pôde ser confirmada."
+          ),
+
+          {
+            comunicacaoIncerta: true,
+          }
+        );
+      }
+
+      setMensagens(atuais => [
+        ...atuais,
+
         {
           id: `elora-${id}`,
+
           papel: "elora",
-          texto:
-            resposta.mensagem ||
-            "Não foi possível gerar uma resposta.",
+
+          texto: resposta.mensagem,
         },
       ]);
 
-      setLimiteRespostas(novoLimite);
+      // Tempo total percebido pelo frontend.
 
-      if (ocorreuRisco) {
-        setRisco(true);
-      } else {
-        setNumeroRespostas(novoNumero);
-      }
-
-      // O foco retorna ao campo quando
-      // ainda existem respostas disponíveis.
-
-      if (
-        !ocorreuRisco &&
-        novoNumero < novoLimite
-      ) {
-        requestAnimationFrame(() => {
-          campo.current?.focus();
-        });
-      }
-
-    } catch (e) {
-      // Se a solicitação falhar, restauramos
-      // o texto e retiramos a mensagem visual
-      // que ainda não recebeu confirmação.
-
-      setMensagens((atual) =>
-        atual.filter(
-          (item) =>
-            item.id !== `paciente-${id}`
+      setUltimoTempo(
+        Math.round(
+          performance.now() - inicio
         )
       );
 
-      setTexto(mensagem);
-      setErro(e.message);
+      setUltimaOrigem(
+        resposta.origem || ""
+      );
+
+      // ===============================================
+      // PROTOCOLO DE SEGURANÇA
+      // ===============================================
+
+      if (
+        resposta.tipo === "risco"
+      ) {
+        setRisco(true);
+
+        return;
+      }
+
+      // ===============================================
+      // CONTAGEM CONFIRMADA PELO BACKEND
+      // ===============================================
+
+      if (
+        !Number.isInteger(
+          resposta.numeroRespostas
+        ) ||
+
+        resposta.numeroRespostas < 0
+      ) {
+        throw Object.assign(
+          new Error(
+            "Não foi possível confirmar o progresso da triagem."
+          ),
+
+          {
+            comunicacaoIncerta: true,
+          }
+        );
+      }
+
+      setNumeroRespostas(
+        resposta.numeroRespostas
+      );
+
+      if (
+        Number.isInteger(
+          resposta.limite
+        ) &&
+
+        resposta.limite > 0
+      ) {
+        setLimiteRespostas(
+          resposta.limite
+        );
+      }
+
+    } catch (falha) {
+      if (!ativoRef.current) {
+        return;
+      }
+
+      if (
+        falha.comunicacaoIncerta ||
+
+        falha.status === 404 ||
+
+        falha.status === 409
+      ) {
+        setEstadoIncerto(true);
+
+        setErro(
+          "Não foi possível confirmar o estado da conversa. " +
+          "Retorne à central de triagens antes de iniciar outra."
+        );
+
+      } else {
+        setMensagens(atuais =>
+          atuais.filter(
+            mensagem =>
+              mensagem.id !==
+                `paciente-${id}`
+          )
+        );
+
+        setTexto(relato);
+
+        setErro(
+          falha.message
+        );
+      }
 
     } finally {
-      setAguardandoIA(false);
-      setOcupado(false);
+      concluirOperacao();
     }
   }
 
-  // ====================================================
-  // GERAR RESUMO
-  // ====================================================
+  // ===================================================
+  // FINALIZAR E REGISTRAR TRIAGEM
+  // ===================================================
 
   async function finalizar() {
     if (
       !sessao ||
-      ocupado ||
+
       risco ||
+
+      estadoIncerto ||
+
       numeroRespostas < 1
     ) {
       return;
     }
 
-    setOcupado(true);
-    setErro("");
+    const controle =
+      iniciarOperacao("finalizar");
+
+    if (!controle) return;
+
+    let servidorFinalizou = false;
 
     try {
-      const resumo = await requisitar(
-        "finalizar",
-        {
-          sessaoId: sessao,
-        }
-      );
+      const resposta =
+        await requisitar(
+          "finalizar",
+
+          {
+            sessaoId: sessao,
+          },
+
+          controle.signal
+        );
+
+      servidorFinalizou = true;
+
+      if (!ativoRef.current) {
+        return;
+      }
+
+      // A função somente registra no cache
+      // o documento confirmado pelo backend.
+      //
+      // A gravação efetiva já ocorreu no Firestore.
+
+      const id =
+        registrarTriagemTemporaria({
+          uid: usuario.uid,
+
+          resumo: resposta,
+
+          totalRelatos:
+            numeroRespostas,
+        });
 
       setSessao(null);
 
-      navigate("/triagem/resumo", {
-        state: { resumo },
-        replace: true,
-      });
+      navigate(
+        `/triagem/resumo?id=${id}`,
 
-    } catch (e) {
-      setErro(e.message);
-      setOcupado(false);
-    }
-  }
-
-  // ====================================================
-  // ENCERRAR A SESSÃO
-  // ====================================================
-
-  async function encerrar() {
-    const sessaoAtual = sessao;
-
-    if (sessaoAtual) {
-      await requisitar(
-        "encerrar",
         {
-          sessaoId: sessaoAtual,
+          replace: true,
         }
-      ).catch(() => {});
-    }
+      );
 
-    setSessao(null);
-    setMensagens([]);
-    setTexto("");
-    setErro("");
-    setRisco(false);
-    setAguardandoIA(false);
-    setNumeroRespostas(0);
-    setLimiteRespostas(LIMITE_PADRAO);
+    } catch (falha) {
+      if (!ativoRef.current) {
+        return;
+      }
+
+      if (
+        servidorFinalizou ||
+
+        falha.comunicacaoIncerta ||
+
+        falha.status === 404 ||
+
+        falha.status === 409
+      ) {
+        setEstadoIncerto(true);
+
+        setErro(
+          "Não foi possível confirmar a finalização. " +
+          "Consulte seu histórico para verificar se a triagem foi registrada."
+        );
+
+      } else {
+        setErro(
+          falha.message
+        );
+      }
+
+    } finally {
+      concluirOperacao();
+    }
   }
 
-  // ====================================================
-  // VOLTAR AO INÍCIO
-  // ====================================================
+  // ===================================================
+  // NAVEGAÇÃO E ENCERRAMENTO
+  // ===================================================
 
-  async function voltarAoInicio() {
-    if (ocupado) return;
+  async function encerrar(
+    destino = "/triagem",
+    opcoes = {}
+  ) {
+    if (operacaoRef.current) {
+      return;
+    }
 
-    await encerrar();
+    const sairConta =
+      opcoes.sairConta === true;
 
-    navigate(
-      auth.currentUser
-        ? "/cliente"
-        : "/"
+    if (sessao) {
+      const confirmado =
+        window.confirm(
+          "Você possui uma triagem em andamento. " +
+          "Deseja encerrar a conversa? " +
+          "Os relatos não finalizados poderão ser perdidos. " +
+          "As triagens já concluídas permanecem registradas."
+        );
+
+      if (!confirmado) {
+        return;
+      }
+
+    } else if (sairConta) {
+
+      const confirmado =
+        window.confirm(
+          "Deseja sair da sua conta? " +
+          "Suas triagens concluídas permanecerão registradas."
+        );
+
+      if (!confirmado) {
+        return;
+      }
+    }
+
+    const controle =
+      iniciarOperacao("encerrar");
+
+    if (!controle) return;
+
+    try {
+      if (sessao) {
+        const limite =
+          window.setTimeout(
+            () => controle.abort(),
+
+            5000
+          );
+
+        try {
+          await requisitar(
+            "encerrar",
+
+            {
+              sessaoId: sessao,
+            },
+
+            controle.signal
+          );
+
+        } catch {
+          // Se o servidor estiver indisponível,
+          // a sessão não concluída dependerá
+          // da expiração configurada no backend.
+
+        } finally {
+          window.clearTimeout(
+            limite
+          );
+        }
+      }
+
+      if (!ativoRef.current) {
+        return;
+      }
+
+      setSessao(null);
+
+      setMensagens([]);
+
+      setTexto("");
+
+      setRisco(false);
+
+      setEstadoIncerto(false);
+
+      setNumeroRespostas(0);
+
+      setUltimaOrigem("");
+
+      setUltimoTempo(null);
+
+      if (sairConta) {
+        await signOut(auth);
+
+        navigate(
+          "/login",
+
+          {
+            replace: true,
+          }
+        );
+
+        return;
+      }
+
+      navigate(
+        destino,
+
+        {
+          replace:
+            opcoes.replace === true,
+
+          state:
+            opcoes.state,
+        }
+      );
+
+    } catch {
+      if (ativoRef.current) {
+        setErro(
+          "Não foi possível concluir a operação. " +
+          "Tente novamente."
+        );
+      }
+
+    } finally {
+      concluirOperacao();
+    }
+  }
+
+  // ===================================================
+  // DESCRIÇÃO DA ORIGEM DA RESPOSTA
+  // ===================================================
+
+  function rotuloOrigem() {
+    const rotulos = {
+      ollama:
+        "Resposta gerada pelo Ollama",
+
+      fallback:
+        "Resposta contextual de reserva",
+
+      demo:
+        "Modo demonstração",
+
+      encerramento:
+        "Encerramento da entrevista",
+
+      protocolo_seguranca:
+        "Protocolo de segurança",
+    };
+
+    return (
+      rotulos[ultimaOrigem] ||
+      ultimaOrigem
     );
   }
 
-  // ====================================================
-  // VOLTAR À APRESENTAÇÃO DA TRIAGEM
-  // ====================================================
-
-  function voltarParaTriagem() {
-    if (ocupado || sessao) return;
-
-    navigate("/triagem");
-  }
-
-  // ====================================================
-  // ESTADOS DERIVADOS
-  // ====================================================
-
-  const limiteAtingido =
-    numeroRespostas >= limiteRespostas;
-
-  const nomeModo =
-    modo === "ollama"
-      ? "Ollama local"
-      : modo === "demo"
-        ? "Simulação"
-        : "IA experimental";
-
-  // ====================================================
+  // ===================================================
   // INTERFACE
-  // ====================================================
+  // ===================================================
 
   return (
-    <div className="ec-page">
+    <EstruturaTriagem
+      usuario={usuario}
 
-      {/* CABEÇALHO */}
+      ocupado={ocupado}
 
-      <header className="ec-header">
-        <Link
-          to="/"
-          className="ec-brand"
-          aria-label="Elora — início"
-        >
-          <img
-            src="/images/logo-elora.png"
-            alt=""
-          />
+      voltarPara="/triagem"
 
-          <span>elora</span>
-        </Link>
+      voltarTexto="Voltar à triagem"
 
-        <button
-          type="button"
-          className="ec-header-exit"
-          onClick={voltarAoInicio}
-          disabled={ocupado}
-        >
-          <span aria-hidden="true">←</span>
-          Voltar ao início
-        </button>
-      </header>
+      onVoltar={(destino, opcoes) =>
+        encerrar(
+          destino,
+          opcoes
+        )
+      }
 
-      <main className="ec-shell">
+      onSair={() =>
+        encerrar(
+          "/login",
 
-        {/* COLUNA ESQUERDA */}
+          {
+            sairConta: true,
+          }
+        )
+      }
+    >
 
-        <aside className="ec-aside">
+      <main className="etc-layout">
+
+        {/* APRESENTAÇÃO LATERAL */}
+
+        <aside className="etc-intro">
+
           <div
-            className="ec-watermark"
+            className="etc-watermark"
             aria-hidden="true"
           />
 
-          <p className="ec-eyebrow">
+          <p className="el-triagem-eyebrow">
             UM ESPAÇO PARA VOCÊ
           </p>
 
@@ -493,333 +973,833 @@ export default function TriagemPerguntas() {
             no seu <em>tempo.</em>
           </h1>
 
-          <p className="ec-aside-description">
-            Conte com suas palavras o que está
-            vivendo. A conversa se adapta ao relato
-            e organiza as informações sem atribuir
-            diagnósticos.
+          <p className="etc-description">
+            Compartilhe com suas palavras o que
+            está vivendo. A Elora organiza seu
+            relato para auxiliar uma futura
+            conversa com um profissional.
           </p>
 
-          <div className="ec-aside-tempo">
-            <span aria-hidden="true">
-              ◷
+          <div className="etc-feature">
+
+            <span>
+
+              <IconeTriagem
+                nome="coracao"
+                tamanho={22}
+              />
+
             </span>
 
             <div>
+
               <strong>
-                Triagem opcional{" "}
-                {sessao
-                  ? "em andamento"
-                  : ""}
+                Respeito ao seu momento
               </strong>
 
-              <small>
-                Você pode interromper quando quiser.
-              </small>
+              <p>
+                Você escolhe o que deseja compartilhar.
+              </p>
+
             </div>
+
           </div>
 
-          <p className="ec-aside-note">
-            <span aria-hidden="true">
-              ✳
+          <div className="etc-feature">
+
+            <span>
+
+              <IconeTriagem
+                nome="conversa"
+                tamanho={22}
+              />
+
             </span>
 
-            Protótipo do TCC. Use apenas relatos
-            fictícios. Não substitui atendimento
-            psicológico e não monitora emergências.
-          </p>
+            <div>
+
+              <strong>
+                Conversa contextual
+              </strong>
+
+              <p>
+                Seu relato orienta as próximas perguntas.
+              </p>
+
+            </div>
+
+          </div>
+
+          <div className="etc-feature">
+
+            <span>
+
+              <IconeTriagem
+                nome="escudo"
+                tamanho={22}
+              />
+
+            </span>
+
+            <div>
+
+              <strong>
+                Triagem opcional
+              </strong>
+
+              <p>
+                Interrompa quando desejar.
+              </p>
+
+            </div>
+
+          </div>
+
+          <div className="etc-academic-note">
+
+            Protótipo acadêmico.
+
+            Utilize somente relatos fictícios.
+
+            A Elora não realiza diagnósticos
+            nem monitora emergências.
+
+          </div>
+
+          <button
+            type="button"
+            className="el-triagem-text-link etc-back"
+            disabled={ocupado}
+            onClick={() =>
+              encerrar("/triagem")
+            }
+          >
+
+            <IconeTriagem
+              nome="voltar"
+              tamanho={16}
+            />
+
+            Minhas triagens
+
+          </button>
+
         </aside>
 
-        {/* COLUNA DIREITA */}
+        {/* PAINEL DA CONVERSA */}
 
         <section
-          className={`ec-content ${
-            sessao ? "ec-content-live" : ""
-          }`}
+          className="etc-panel"
           aria-label="Triagem conversacional"
         >
 
-          {/* STATUS */}
+          <header className="etc-panel-header">
 
-          <div className="ec-top-row">
-            <span className="ec-status">
-              {sessao
-                ? "Em andamento"
-                : "Antes de começar"}
-            </span>
+            <div className="etc-assistant">
 
-            <span className="ec-mode">
-              {nomeModo}
-            </span>
-          </div>
+              <span className="etc-assistant-avatar">
 
-          <p className="ec-eyebrow">
-            SUA CONVERSA
-          </p>
+                <img
+                  src="/images/logo-elora.png"
+                  alt=""
+                />
 
-          {/* ANTES DE COMEÇAR */}
+              </span>
 
-          {!sessao ? (
-            <>
-              <h2>
-                Vamos iniciar sua conversa?
-              </h2>
+              <div>
 
-              <div className="ec-before">
+                <h2>Elora</h2>
+
                 <p>
-                  Esta versão é destinada
-                  exclusivamente a testes
-                  acadêmicos com exemplos
-                  fictícios. Ao continuar, uma
-                  sessão temporária será iniciada
-                  no backend da triagem.
+                  Assistente virtual de triagem
                 </p>
 
-                <label className="ec-consent">
-                  <input
-                    type="checkbox"
-                    checked={aceite}
-                    onChange={(evento) =>
-                      setAceite(
-                        evento.target.checked
-                      )
-                    }
-                  />
-
-                  <span>
-                    Entendi que devo usar somente
-                    relatos fictícios e que a Elora
-                    não realiza diagnósticos.
-                  </span>
-                </label>
-
-                <div className="ec-before-actions">
-                  <button
-                    type="button"
-                    className="ec-secondary ec-before-back"
-                    onClick={voltarParaTriagem}
-                    disabled={ocupado}
-                  >
-                    <span aria-hidden="true">
-                      ←
-                    </span>
-
-                    Voltar
-                  </button>
-
-                  <button
-                    type="button"
-                    className="ec-primary ec-before-start"
-                    onClick={iniciar}
-                    disabled={!aceite || ocupado}
-                  >
-                    {ocupado
-                      ? "Iniciando..."
-                      : "Começar triagem"}
-
-                    <span aria-hidden="true">
-                      →
-                    </span>
-                  </button>
-                </div>
               </div>
-            </>
+
+            </div>
+
+            <span
+              className={`etc-status ${
+                risco
+
+                  ? "etc-status-risk"
+
+                  : sessao
+
+                    ? "etc-status-active"
+
+                    : ""
+              }`}
+            >
+
+              <i />
+
+              {risco
+
+                ? "Interrompida"
+
+                : estadoIncerto
+
+                  ? "Sessão não confirmada"
+
+                  : operacao === "finalizar"
+
+                    ? "Finalizando"
+
+                    : sessao
+
+                      ? "Em andamento"
+
+                      : "Antes de começar"
+              }
+
+            </span>
+
+          </header>
+
+          {!sessao ? (
+
+            /* CONSENTIMENTO INICIAL */
+
+            <div className="etc-welcome">
+
+              <p className="el-triagem-eyebrow">
+                SUA CONVERSA
+              </p>
+
+              <h2>
+                Vamos começar?
+              </h2>
+
+              <p>
+                Não existe uma resposta certa ou
+                errada. Conte aquilo que considera
+                importante sobre o momento que deseja
+                representar neste teste.
+              </p>
+
+              <div className="etc-welcome-note">
+
+                <IconeTriagem
+                  nome="info"
+                  tamanho={21}
+                />
+
+                <p>
+                  Esta é uma versão experimental.
+                  Utilize somente situações fictícias.
+                  Ao finalizar, a conversa e seu resumo
+                  serão registrados na sua conta de teste.
+                </p>
+
+              </div>
+
+              {!disponibilidade.verificada && (
+
+                <div
+                  className="etc-alert etc-alert-warning"
+                  role="status"
+                >
+                  Verificando disponibilidade
+                  da triagem...
+                </div>
+
+              )}
+
+              {disponibilidade.verificada &&
+                !disponibilidade.habilitada && (
+
+                  <div
+                    className="etc-alert etc-alert-warning"
+                    role="alert"
+                  >
+
+                    <strong>
+                      Triagem indisponível
+                    </strong>
+
+                    <p>
+                      O serviço experimental de
+                      triagem não está disponível
+                      neste momento.
+                    </p>
+
+                    <button
+                      type="button"
+                      className="el-triagem-text-link"
+                      onClick={() =>
+                        window.location.reload()
+                      }
+                    >
+                      Verificar novamente
+                    </button>
+
+                  </div>
+
+              )}
+
+              <label className="etc-consent">
+
+                <input
+                  type="checkbox"
+                  checked={aceite}
+                  disabled={ocupado}
+
+                  onChange={evento =>
+                    setAceite(
+                      evento.target.checked
+                    )
+                  }
+                />
+
+                <span>
+                  Entendi que devo utilizar apenas
+                  relatos fictícios, que as informações
+                  serão registradas ao finalizar e
+                  que a triagem não constitui
+                  diagnóstico psicológico.
+                </span>
+
+              </label>
+
+              <button
+                type="button"
+
+                className="el-triagem-btn el-triagem-btn-primary etc-start"
+
+                disabled={
+                  !aceite ||
+
+                  ocupado ||
+
+                  !disponibilidade.verificada ||
+
+                  !disponibilidade.habilitada
+                }
+
+                onClick={iniciar}
+              >
+
+                {operacao === "iniciar"
+
+                  ? "Preparando conversa..."
+
+                  : "Começar minha triagem"
+                }
+
+                <IconeTriagem nome="seta" />
+
+              </button>
+
+              <button
+                type="button"
+                className="el-triagem-text-link etc-skip"
+                disabled={ocupado}
+
+                onClick={() =>
+                  encerrar("/cliente")
+                }
+              >
+                Pular por enquanto
+              </button>
+
+            </div>
 
           ) : (
 
-            /* CONVERSA EM ANDAMENTO */
-
             <>
 
-              {/* HISTÓRICO COMPLETO */}
+              {/* HISTÓRICO DA CONVERSA */}
 
               <div
+                className="etc-chat"
                 ref={chatRef}
-                className="ec-chat ec-chat-expanded"
                 role="log"
+
                 aria-label="Histórico da conversa"
+
                 aria-live="polite"
+
                 aria-relevant="additions"
+
                 aria-busy={aguardandoIA}
               >
-                {mensagens.map((mensagem) => (
-                  <div
-                    key={mensagem.id}
-                    className={`ec-bubble ${
-                      mensagem.papel === "paciente"
-                        ? "ec-user"
-                        : "ec-ai"
-                    }`}
-                  >
-                    <small>
-                      {mensagem.papel === "paciente"
-                        ? "Seu relato fictício"
-                        : "Elora"}
-                    </small>
 
-                    <p>{mensagem.texto}</p>
-                  </div>
-                ))}
+                <div className="etc-chat-date">
+                  Início da conversa
+                </div>
 
-                {/* INDICADOR DE RESPOSTA */}
+                {mensagens.map(mensagem => {
+
+                  const paciente =
+                    mensagem.papel === "paciente";
+
+                  return (
+                    <div
+                      key={mensagem.id}
+
+                      className={`etc-message-row ${
+                        paciente
+
+                          ? "etc-message-user"
+
+                          : "etc-message-assistant"
+                      }`}
+                    >
+
+                      {!paciente && (
+
+                        <span
+                          className="etc-message-avatar"
+                          aria-hidden="true"
+                        >
+
+                          <img
+                            src="/images/logo-elora.png"
+                            alt=""
+                          />
+
+                        </span>
+
+                      )}
+
+                      <div className="etc-message">
+
+                        <small>
+
+                          {paciente
+
+                            ? "Você"
+
+                            : "Elora"
+                          }
+
+                        </small>
+
+                        <p>
+                          {mensagem.texto}
+                        </p>
+
+                      </div>
+
+                    </div>
+                  );
+                })}
+
+                {/* INDICADOR DE PROCESSAMENTO */}
 
                 {aguardandoIA && (
-                  <div
-                    className="ec-bubble ec-ai ec-thinking-bubble"
-                    role="status"
-                  >
-                    <small>Elora</small>
 
-                    <p>
-                      Preparando sua resposta
-                      <span
-                        className="ec-thinking-dots"
+                  <div className="etc-message-row etc-message-assistant">
+
+                    <span
+                      className="etc-message-avatar"
+                      aria-hidden="true"
+                    >
+
+                      <img
+                        src="/images/logo-elora.png"
+                        alt=""
+                      />
+
+                    </span>
+
+                    <div
+                      className="etc-message etc-thinking"
+                      role="status"
+                    >
+
+                      <div
+                        className="etc-dots"
                         aria-hidden="true"
                       >
                         <i />
                         <i />
                         <i />
-                      </span>
-                    </p>
+                      </div>
+
+                      <p>
+                        {tempoResposta >= 10
+
+                          ? "Concluindo o processamento..."
+
+                          : "Elora está preparando a resposta..."
+                        }
+                      </p>
+
+                      {import.meta.env.DEV && (
+
+                        <small>
+                          {tempoResposta}s
+                        </small>
+
+                      )}
+
+                    </div>
+
                   </div>
+
                 )}
+
               </div>
 
-              {/* SITUAÇÃO DE RISCO */}
+              {/* PROTOCOLO DE SEGURANÇA */}
 
               {risco ? (
+
                 <div
-                  className="ec-risk"
+                  className="etc-alert etc-alert-danger"
                   role="alert"
                 >
+
                   <strong>
-                    A conversa automática foi
-                    interrompida.
+                    A conversa automática
+                    foi interrompida.
                   </strong>
 
                   <p>
-                    A Elora não acompanha emergências
-                    nem comunica profissionais
-                    automaticamente. Se houver risco
-                    real e imediato, procure
-                    atendimento de emergência.
-
-                    No Brasil, SAMU: 192; apoio
-                    emocional CVV: 188.
+                    Em uma situação real de risco
+                    imediato, procure atendimento
+                    de emergência. A Elora não
+                    aciona profissionais automaticamente.
                   </p>
+
+                  <p>
+
+                    SAMU:{" "}
+
+                    <a href="tel:192">
+                      192
+                    </a>
+
+                    . Apoio emocional: CVV,{" "}
+
+                    <a href="tel:188">
+                      188
+                    </a>
+
+                    .
+
+                  </p>
+
+                </div>
+
+              ) : estadoIncerto ? (
+
+                <div
+                  className="etc-alert etc-alert-warning"
+                  role="alert"
+                >
+
+                  Não foi possível confirmar
+                  o estado atual da sessão.
+
+                </div>
+
+              ) : operacao === "finalizar" ? (
+
+                <div
+                  className="etc-alert etc-alert-success"
+                  role="status"
+                >
+
+                  <IconeTriagem
+                    nome="documento"
+                  />
+
+                  <span>
+
+                    Organizando seu relato
+                    e registrando sua triagem...
+
+                    {import.meta.env.DEV && (
+                      <> ({tempoResposta}s)</>
+                    )}
+
+                  </span>
+
                 </div>
 
               ) : limiteAtingido ? (
 
-                /* LIMITE ATINGIDO */
+                <div
+                  className="etc-alert etc-alert-success"
+                  role="status"
+                >
 
-                <p className="ec-complete">
-                  Você concluiu as respostas desta
-                  etapa. Pode gerar seu resumo.
-                </p>
+                  <IconeTriagem
+                    nome="check"
+                  />
+
+                  <span>
+                    Você concluiu esta etapa.
+                    Agora pode gerar seu resumo.
+                  </span>
+
+                </div>
 
               ) : (
 
                 /* CAMPO DE RESPOSTA */
 
                 <form
-                  className="ec-compose"
+                  className="etc-compose"
                   onSubmit={enviar}
                 >
-                  <label htmlFor="ec-text">
+
+                  <label htmlFor="etc-text">
                     Sua resposta
                   </label>
 
-                  <textarea
-                    id="ec-text"
-                    ref={campo}
-                    rows={3}
-                    maxLength={1800}
-                    value={texto}
-                    onChange={(evento) =>
-                      setTexto(
-                        evento.target.value
-                      )
-                    }
-                    disabled={ocupado}
-                    placeholder="Digite sua resposta..."
-                  />
+                  <div className="etc-input-box">
 
-                  <div className="ec-compose-bottom">
-                    <small>
-                      {texto.length}/1800 caracteres
-                      {" · "}
-                      {numeroRespostas}/{limiteRespostas}
-                      {" respostas"}
-                    </small>
+                    <textarea
+                      id="etc-text"
 
-                    <button
-                      type="submit"
-                      className="ec-primary"
-                      disabled={
-                        ocupado ||
-                        texto.trim().length < 2
+                      ref={campoRef}
+
+                      rows={2}
+
+                      maxLength={1800}
+
+                      value={texto}
+
+                      disabled={ocupado}
+
+                      placeholder="Conte com suas palavras..."
+
+                      onChange={evento =>
+                        setTexto(
+                          evento.target.value
+                        )
                       }
-                    >
-                      {ocupado
-                        ? "Processando..."
-                        : "Enviar"}
 
-                      <span aria-hidden="true">
-                        →
-                      </span>
-                    </button>
+                      onKeyDown={evento => {
+                        if (
+                          evento.key === "Enter" &&
+
+                          !evento.shiftKey &&
+
+                          !evento.nativeEvent.isComposing
+                        ) {
+                          evento.preventDefault();
+
+                          void enviar();
+                        }
+                      }}
+                    />
+
+                    <div className="etc-input-actions">
+
+                      <small>
+                        {texto.length}/1800
+                      </small>
+
+                      <button
+                        type="submit"
+
+                        className="el-triagem-btn el-triagem-btn-primary"
+
+                        disabled={
+                          ocupado ||
+
+                          texto.trim().length < 2
+                        }
+                      >
+
+                        {aguardandoIA
+
+                          ? "Processando..."
+
+                          : "Enviar"
+                        }
+
+                        <IconeTriagem
+                          nome="enviar"
+                          tamanho={17}
+                        />
+
+                      </button>
+
+                    </div>
+
                   </div>
+
                 </form>
+
               )}
 
               {/* AÇÕES DA SESSÃO */}
 
-              <div className="ec-bottom-actions">
+              <div className="etc-footer">
+
                 <button
                   type="button"
-                  className="ec-secondary"
+
+                  className="el-triagem-text-link etc-end"
+
                   disabled={ocupado}
-                  onClick={encerrar}
+
+                  onClick={() =>
+                    encerrar("/triagem")
+                  }
                 >
-                  Encerrar e apagar sessão
+
+                  {operacao === "encerrar"
+
+                    ? "Encerrando..."
+
+                    : estadoIncerto
+
+                      ? "Retornar ao histórico"
+
+                      : "Encerrar conversa"
+                  }
+
                 </button>
 
-                {!risco && (
-                  <button
-                    type="button"
-                    className="ec-primary"
-                    disabled={
-                      ocupado ||
-                      numeroRespostas < 1
-                    }
-                    onClick={finalizar}
-                  >
-                    {ocupado
-                      ? "Gerando resumo..."
-                      : "Gerar resumo"}
+                {!risco &&
+                  !estadoIncerto && (
 
-                    <span aria-hidden="true">
-                      →
-                    </span>
-                  </button>
+                    <button
+                      type="button"
+
+                      className="el-triagem-btn el-triagem-btn-outline"
+
+                      disabled={
+                        ocupado ||
+
+                        numeroRespostas < 1
+                      }
+
+                      onClick={finalizar}
+                    >
+
+                      {operacao === "finalizar"
+
+                        ? "Salvando triagem..."
+
+                        : "Finalizar triagem"
+                      }
+
+                      <IconeTriagem
+                        nome="seta"
+                        tamanho={18}
+                      />
+
+                    </button>
+
                 )}
-              </div>
-            </>
-          )}
 
-          {/* ERROS */}
+              </div>
+
+              {/* INFORMAÇÕES DA SESSÃO */}
+
+              <div className="etc-session-info">
+
+                <small>
+                  {numeroRespostas}/{limiteRespostas}
+                  {" "}relatos registrados na sessão
+                </small>
+
+                {import.meta.env.DEV && modo && (
+
+                  <small>
+
+                    {modo === "ollama"
+
+                      ? "Ollama local"
+
+                      : modo
+                    }
+
+                  </small>
+
+                )}
+
+              </div>
+
+              {/* INFORMAÇÕES TÉCNICAS
+                  Visíveis somente no ambiente dev */}
+
+              {import.meta.env.DEV &&
+                ultimoTempo !== null && (
+
+                  <div className="etc-session-info">
+
+                    <small>
+
+                      Última resposta:{" "}
+
+                      {
+                        (ultimoTempo / 1000)
+                          .toFixed(2)
+                          .replace(".", ",")
+                      }
+
+                      s
+
+                    </small>
+
+                    {ultimaOrigem && (
+
+                      <small>
+                        {rotuloOrigem()}
+                      </small>
+
+                    )}
+
+                  </div>
+
+              )}
+
+            </>
+
+          )}
 
           {erro && (
-            <p
-              className="ec-error"
+
+            <div
+              className="etc-alert etc-alert-danger"
               role="alert"
             >
+
               {erro}
-            </p>
+
+            </div>
+
           )}
+
         </section>
+
       </main>
-    </div>
+
+    </EstruturaTriagem>
+  );
+}
+
+// =====================================================
+// COMPONENTE PROTEGIDO
+//
+// Não consulta todo o histórico antes de iniciar
+// a conversa. Apenas valida o paciente.
+// =====================================================
+
+export default function TriagemPerguntas() {
+  return (
+    <AcessoTriagem
+      carregarHistorico={false}
+    >
+
+      {usuario => (
+
+        <ConversaTriagem
+          key={usuario.uid}
+          usuario={usuario}
+        />
+
+      )}
+
+    </AcessoTriagem>
   );
 }

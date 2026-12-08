@@ -16,10 +16,6 @@ import {
 } from "node:url";
 
 import {
-  randomUUID,
-} from "node:crypto";
-
-import {
   initializeApp,
   getApps,
   applicationDefault,
@@ -28,6 +24,10 @@ import {
 import {
   getAuth,
 } from "firebase-admin/auth";
+
+import {
+  getFirestore,
+} from "firebase-admin/firestore";
 
 import {
   processarFeedback,
@@ -42,34 +42,19 @@ import {
 } from "./limitesRequisicoes.mjs";
 
 import {
-  buscarConhecimento,
-  fontesDisponibilizadas,
-} from "./biblioteca/busca.mjs";
+  processarTriagem,
+} from "./triagemPersistente.mjs";
 
 import {
-  CONHECIMENTOS,
-} from "./biblioteca/conhecimentos.mjs";
-
-import {
-  perguntasRespondidas,
-  MAX_RESPOSTAS,
-  gerarPergunta,
-  gerarResumo,
-} from "./ia.mjs";
-
-import {
-  AVISO,
   AVISO_TESTE,
-  ORIENTACAO_CRITICA,
-  sinalDeRisco,
 } from "./seguranca.mjs";
 
 // =====================================================
 // ELORA — BACKEND
-// BETA 0.1
+// BETA 0.4
 //
 // Ambiente local e Google Cloud Run.
-// Controle de requisições por UID autenticado.
+// Triagem autenticada e persistente.
 // =====================================================
 
 const RAIZ = dirname(
@@ -203,11 +188,8 @@ if (
 const TEMPO_SESSAO =
   30 * 60 * 1000;
 
-const ABERTURA_TRIAGEM =
-  "Olá, tudo bem? Seja bem-vindo(a) à Elora. " +
-  "O que fez você procurar a Elora hoje? " +
-  "Me conte um pouco sobre você e sobre o que está acontecendo. " +
-  "Pode compartilhar com suas próprias palavras, no seu tempo.";
+// Sessões em andamento ficam em memória.
+// Triagens concluídas são salvas no Firestore.
 
 const sessoes = new Map();
 
@@ -223,25 +205,37 @@ const limitesLocais = new Map();
 // Cloud Run: identidade da conta de serviço.
 // =====================================================
 
-function obterAuth() {
-  const app =
-
+function obterAppFirebase() {
+  return (
     getApps().find(
-      item => item.name === "elora-feedback"
+      item =>
+        item.name === "elora-feedback"
     ) ||
 
     initializeApp(
       {
-        credential: applicationDefault(),
+        credential:
+          applicationDefault(),
 
         projectId:
           process.env.FIREBASE_PROJECT_ID,
       },
 
       "elora-feedback"
-    );
+    )
+  );
+}
 
-  return getAuth(app);
+function obterAuth() {
+  return getAuth(
+    obterAppFirebase()
+  );
+}
+
+function obterFirestore() {
+  return getFirestore(
+    obterAppFirebase()
+  );
 }
 
 // =====================================================
@@ -252,7 +246,6 @@ const controle = criarControleRequisicoes({
   verificarToken: token =>
     obterAuth().verifyIdToken(
       token,
-
       true
     ),
 });
@@ -276,7 +269,6 @@ function enviarJson(
 
   if (res.headersSent) {
     res.end();
-
     return;
   }
 
@@ -333,7 +325,9 @@ async function lerJson(req) {
           "Mensagem muito longa."
         ),
 
-        { status: 413 }
+        {
+          status: 413,
+        }
       );
     }
 
@@ -360,9 +354,13 @@ async function lerJson(req) {
 
   } catch {
     throw Object.assign(
-      new Error("JSON inválido."),
+      new Error(
+        "JSON inválido."
+      ),
 
-      { status: 400 }
+      {
+        status: 400,
+      }
     );
   }
 }
@@ -401,8 +399,7 @@ function limparExpirados() {
 // =====================================================
 // LIMITE EXCLUSIVO DA TRIAGEM LOCAL
 //
-// O limite de 35 requisições por IP não será mais
-// aplicado aos serviços profissionais e feedback.
+// Não interfere nas rotas profissionais e feedback.
 // =====================================================
 
 function excedeuLimiteLocal(req) {
@@ -422,7 +419,6 @@ function excedeuLimiteLocal(req) {
   ) {
     registro = {
       inicio: agora,
-
       total: 0,
     };
   }
@@ -435,107 +431,6 @@ function excedeuLimiteLocal(req) {
   );
 
   return registro.total > 35;
-}
-
-// =====================================================
-// OBTER SESSÃO DA TRIAGEM
-// =====================================================
-
-function obterSessao(id) {
-  const sessao =
-    typeof id === "string"
-
-      ? sessoes.get(id)
-
-      : null;
-
-  if (!sessao) {
-    throw Object.assign(
-      new Error(
-        "Sessão encerrada ou expirada. Recomece a triagem."
-      ),
-
-      { status: 404 }
-    );
-  }
-
-  sessao.atualizadaEm =
-    Date.now();
-
-  return sessao;
-}
-
-// =====================================================
-// CONHECIMENTOS UTILIZADOS
-// =====================================================
-
-function conhecimentosUsados(sessao) {
-  return CONHECIMENTOS.filter(
-    item =>
-      sessao.idsConhecimento.has(
-        item.id
-      )
-  );
-}
-
-// =====================================================
-// VERIFICAR OLLAMA
-// =====================================================
-
-async function conferirOllama() {
-  if (MODO === "demo") return;
-
-  try {
-    const resposta = await fetch(
-      `${OLLAMA_URL.replace(/\/+$/, "")}/api/tags`,
-
-      {
-        signal:
-          AbortSignal.timeout(5000),
-      }
-    );
-
-    if (!resposta.ok) {
-      throw new Error(
-        "O serviço Ollama não respondeu corretamente."
-      );
-    }
-
-    const dados =
-      await resposta.json();
-
-    const instalado =
-      (dados.models ?? []).some(
-        item =>
-
-          item.name === MODELO ||
-
-          item.model === MODELO
-      );
-
-    if (!instalado) {
-      throw new Error(
-        `O modelo ${MODELO} não está instalado. ` +
-
-        `Execute: ollama pull ${MODELO}`
-      );
-    }
-
-  } catch (erro) {
-    if (
-      erro.message?.includes(
-        "não está instalado"
-      )
-    ) {
-      throw erro;
-    }
-
-    throw new Error(
-      "Não foi possível acessar o Ollama local. " +
-
-      "Abra o aplicativo e confira a porta 11434."
-    );
-  }
 }
 
 // =====================================================
@@ -604,16 +499,23 @@ export function criarServidor() {
 
                   : null,
 
-              aviso: AVISO_TESTE,
+              persistenciaTriagem:
+                !EM_NUVEM,
+
+              autenticacaoObrigatoria:
+                true,
+
+              limiteGeracaoMs:
+                7500,
+
+              aviso:
+                AVISO_TESTE,
             }
           );
         }
 
         // =============================================
         // CENTRAL DE FEEDBACK
-        //
-        // Controle por UID autenticado.
-        // Preserva as validações do serviço original.
         // =============================================
 
         if (
@@ -633,6 +535,7 @@ export function criarServidor() {
         //
         // Catálogo
         // Agendamentos
+        // Acompanhamentos
         // Avaliações
         // Plantão psicológico
         // =============================================
@@ -652,7 +555,7 @@ export function criarServidor() {
         }
 
         // =============================================
-        // ROTAS DA TRIAGEM
+        // VALIDAR ROTAS DA TRIAGEM
         // =============================================
 
         if (
@@ -673,13 +576,15 @@ export function criarServidor() {
         }
 
         // =============================================
-        // PROTEÇÃO TEMPORÁRIA DA TRIAGEM NA NUVEM
+        // PROTEÇÃO TEMPORÁRIA NA NUVEM
         //
-        // A integração da IA online será realizada
-        // em uma etapa separada.
+        // A triagem permanece experimental e local.
         // =============================================
 
-        if (EM_NUVEM) {
+       if (
+  EM_NUVEM &&
+  req.url !== "/api/triagem/historico"
+) {
           return enviarJson(
             res,
 
@@ -691,6 +596,10 @@ export function criarServidor() {
             }
           );
         }
+
+        // =============================================
+        // VALIDAR MÉTODO HTTP
+        // =============================================
 
         if (req.method !== "POST") {
           return enviarJson(
@@ -705,8 +614,9 @@ export function criarServidor() {
           );
         }
 
-        // Manter o controle anterior exclusivamente
-        // para a triagem executada localmente.
+        // =============================================
+        // CONTROLE DE REQUISIÇÕES LOCAIS
+        // =============================================
 
         if (excedeuLimiteLocal(req)) {
           return enviarJson(
@@ -723,451 +633,82 @@ export function criarServidor() {
           );
         }
 
+        // =============================================
+        // VALIDAR ROTA ESPECÍFICA
+        // =============================================
+
+        const rotasTriagem = [
+          "/api/triagem/iniciar",
+          "/api/triagem/mensagem",
+          "/api/triagem/finalizar",
+          "/api/triagem/encerrar",
+          "/api/triagem/historico",
+        ];
+
+        if (
+          !rotasTriagem.includes(
+            req.url
+          )
+        ) {
+          return enviarJson(
+            res,
+
+            404,
+
+            {
+              erro:
+                "Rota de triagem não encontrada.",
+            }
+          );
+        }
+
+        // =============================================
+        // LEITURA DOS DADOS
+        // =============================================
+
         const dados =
           await lerJson(req);
 
         // =============================================
-        // INICIAR TRIAGEM
+        // PROCESSADOR DA TRIAGEM BETA 0.4
+        //
+        // Autenticação do paciente.
+        // Controle de propriedade das sessões.
+        // Motor de IA.
+        // Persistência no Firestore.
+        // Consulta do histórico.
         // =============================================
 
-        if (
-          req.url === "/api/triagem/iniciar"
-        ) {
-          await conferirOllama();
+        const resultado =
+          await processarTriagem({
+            req,
 
-          const id =
-            randomUUID();
+            dados,
 
-          sessoes.set(id, {
-            historico: [
-              {
-                papel: "elora",
+            auth:
+              obterAuth(),
 
-                texto: ABERTURA_TRIAGEM,
-              },
-            ],
+            db:
+              obterFirestore(),
 
-            idsConhecimento:
-              new Set(),
+            sessoes,
 
-            atualizadaEm:
-              Date.now(),
+            modo:
+              MODO,
 
-            risco: false,
+            modelo:
+              MODELO,
 
-            ocupado: false,
+            ollamaUrl:
+              OLLAMA_URL,
           });
-
-          return enviarJson(
-            res,
-
-            200,
-
-            {
-              sessaoId: id,
-
-              mensagem:
-                ABERTURA_TRIAGEM,
-
-              numeroRespostas: 0,
-
-              limite:
-                MAX_RESPOSTAS,
-
-              modo: MODO,
-
-              aviso:
-                AVISO_TESTE,
-            }
-          );
-        }
-
-        // =============================================
-        // ENCERRAR TRIAGEM
-        // =============================================
-
-        if (
-          req.url === "/api/triagem/encerrar"
-        ) {
-          obterSessao(
-            dados.sessaoId
-          );
-
-          sessoes.delete(
-            dados.sessaoId
-          );
-
-          return enviarJson(
-            res,
-
-            200,
-
-            {
-              encerrada: true,
-            }
-          );
-        }
-
-        // =============================================
-        // CONVERSAR COM A IA
-        // =============================================
-
-        if (
-          req.url === "/api/triagem/mensagem"
-        ) {
-          const sessao =
-            obterSessao(
-              dados.sessaoId
-            );
-
-          if (sessao.ocupado) {
-            return enviarJson(
-              res,
-
-              409,
-
-              {
-                erro:
-                  "Aguarde a resposta anterior.",
-              }
-            );
-          }
-
-          if (sessao.risco) {
-            return enviarJson(
-              res,
-
-              200,
-
-              {
-                tipo: "risco",
-
-                mensagem:
-                  ORIENTACAO_CRITICA,
-              }
-            );
-          }
-
-          const texto =
-            dados.texto;
-
-          if (
-            typeof texto !== "string" ||
-
-            texto.trim().length < 2 ||
-
-            texto.length > 1800
-          ) {
-            return enviarJson(
-              res,
-
-              400,
-
-              {
-                erro:
-                  "Escreva uma mensagem entre 2 e 1800 caracteres.",
-              }
-            );
-          }
-
-          const total =
-            perguntasRespondidas(
-              sessao.historico
-            );
-
-          if (
-            total >= MAX_RESPOSTAS
-          ) {
-            return enviarJson(
-              res,
-
-              400,
-
-              {
-                erro:
-                  "Limite de mensagens atingido. Finalize o resumo.",
-              }
-            );
-          }
-
-          sessao.ocupado = true;
-
-          try {
-            // =========================================
-            // PROTOCOLO DE SEGURANÇA
-            // =========================================
-
-            if (sinalDeRisco(texto)) {
-              sessao.risco = true;
-
-              return enviarJson(
-                res,
-
-                200,
-
-                {
-                  tipo: "risco",
-
-                  mensagem:
-                    ORIENTACAO_CRITICA,
-                }
-              );
-            }
-
-            // =========================================
-            // CONSTRUIR HISTÓRICO
-            // =========================================
-
-            const historico = [
-              ...sessao.historico,
-
-              {
-                papel: "paciente",
-
-                texto: texto.trim(),
-              },
-            ];
-
-            const busca = historico
-
-              .filter(
-                mensagem =>
-                  mensagem.papel === "paciente"
-              )
-
-              .slice(-3)
-
-              .map(
-                mensagem =>
-                  mensagem.texto
-              )
-
-              .join(" ");
-
-            const conhecimentos =
-              buscarConhecimento(busca);
-
-            // =========================================
-            // GERAR PRÓXIMA PERGUNTA
-            // =========================================
-
-            const resposta =
-              await gerarPergunta({
-                historico,
-
-                conhecimentos,
-
-                model: MODELO,
-
-                ollamaUrl: OLLAMA_URL,
-
-                demo: MODO === "demo",
-              });
-
-            if (
-              resposta.risco === "possivel"
-            ) {
-              sessao.risco = true;
-
-              return enviarJson(
-                res,
-
-                200,
-
-                {
-                  tipo: "risco",
-
-                  mensagem:
-                    ORIENTACAO_CRITICA,
-                }
-              );
-            }
-
-            sessao.historico = [
-              ...historico,
-
-              {
-                papel: "elora",
-
-                texto:
-                  resposta.mensagem.slice(
-                    0,
-                    1500
-                  ),
-              },
-            ];
-
-            for (
-              const item of conhecimentos
-            ) {
-              sessao.idsConhecimento.add(
-                item.id
-              );
-            }
-
-            return enviarJson(
-              res,
-
-              200,
-
-              {
-                tipo: "pergunta",
-
-                mensagem:
-                  resposta.mensagem.slice(
-                    0,
-                    1500
-                  ),
-
-                numeroRespostas:
-                  perguntasRespondidas(
-                    historico
-                  ),
-
-                limite:
-                  MAX_RESPOSTAS,
-              }
-            );
-
-          } finally {
-            sessao.ocupado = false;
-          }
-        }
-
-        // =============================================
-        // GERAR RESUMO DA TRIAGEM
-        // =============================================
-
-        if (
-          req.url === "/api/triagem/finalizar"
-        ) {
-          const sessao =
-            obterSessao(
-              dados.sessaoId
-            );
-
-          if (sessao.ocupado) {
-            return enviarJson(
-              res,
-
-              409,
-
-              {
-                erro:
-                  "Aguarde a resposta anterior.",
-              }
-            );
-          }
-
-          if (sessao.risco) {
-            return enviarJson(
-              res,
-
-              403,
-
-              {
-                erro:
-                  "Em situação de risco, o resumo automático está indisponível.",
-              }
-            );
-          }
-
-          if (
-            !sessao.historico.some(
-              mensagem =>
-                mensagem.papel === "paciente"
-            )
-          ) {
-            return enviarJson(
-              res,
-
-              400,
-
-              {
-                erro:
-                  "Compartilhe ao menos um relato fictício antes de finalizar.",
-              }
-            );
-          }
-
-          sessao.ocupado = true;
-
-          try {
-            const conhecimentos =
-              conhecimentosUsados(
-                sessao
-              );
-
-            const resumo =
-              await gerarResumo({
-                historico:
-                  sessao.historico,
-
-                conhecimentos,
-
-                model: MODELO,
-
-                ollamaUrl: OLLAMA_URL,
-
-                demo: MODO === "demo",
-              });
-
-            const resultado = {
-              ...resumo,
-
-              aviso: AVISO,
-
-              avisoTeste:
-                AVISO_TESTE,
-
-              fontes:
-                fontesDisponibilizadas(
-                  conhecimentos
-                ).map(
-                  fonte => ({
-                    ...fonte,
-
-                    observacao:
-                      "Referência catalogada; não significa que o texto integral tenha sido consultado.",
-                  })
-                ),
-
-              status:
-                "prototipo_sem_validacao_clinica",
-
-              modo: MODO,
-            };
-
-            sessoes.delete(
-              dados.sessaoId
-            );
-
-            return enviarJson(
-              res,
-
-              200,
-
-              resultado
-            );
-
-          } finally {
-            sessao.ocupado = false;
-          }
-        }
-
-        // =============================================
-        // ROTA NÃO ENCONTRADA
-        // =============================================
 
         return enviarJson(
           res,
 
-          404,
+          200,
 
-          {
-            erro:
-              "Rota não encontrada.",
-          }
+          resultado
         );
 
       } catch (erro) {
@@ -1175,7 +716,7 @@ export function criarServidor() {
         // =============================================
         // TRATAMENTO CENTRAL DE ERROS
         //
-        // Não registrar tokens, credenciais,
+        // Não expor tokens, credenciais,
         // informações pessoais ou relatos.
         // =============================================
 
@@ -1190,6 +731,12 @@ export function criarServidor() {
 
             : 502;
 
+        if (status >= 500) {
+          console.error(
+            `[elora-backend] Falha interna: status=${status}`
+          );
+        }
+
         return enviarJson(
           res,
 
@@ -1199,9 +746,7 @@ export function criarServidor() {
             erro:
               status < 500 ||
 
-              status === 503 ||
-
-              !EM_NUVEM
+              status === 503
 
                 ? (
                     erro?.message ||
@@ -1235,29 +780,80 @@ if (
   fileURLToPath(import.meta.url) ===
     resolve(process.argv[1])
 ) {
-  criarServidor().listen(
+  const servidor =
+    criarServidor();
+
+  servidor.listen(
     PORTA,
 
     HOST,
 
     () => {
       console.log(
-        `Elora backend: http://${HOST}:${PORTA} | ambiente ${EM_NUVEM ? "cloud" : "local"}`
+        "=========================================="
       );
 
-      if (
-        !EM_NUVEM &&
+      console.log(
+        "ELORA — BACKEND BETA 0.4"
+      );
 
-        MODO === "ollama"
-      ) {
+      console.log(
+        `Servidor: http://${HOST}:${PORTA}`
+      );
+
+      console.log(
+        `Ambiente: ${EM_NUVEM ? "cloud" : "local"}`
+      );
+
+      console.log(
+        `Triagem: ${EM_NUVEM ? "desabilitada" : "habilitada"}`
+      );
+
+      if (!EM_NUVEM) {
         console.log(
-          `Modelo local: ${MODELO}`
+          `Modo de IA: ${MODO}`
+        );
+
+        if (MODO === "ollama") {
+          console.log(
+            `Modelo local: ${MODELO}`
+          );
+
+          console.log(
+            "Limite de geração: 7500 ms"
+          );
+        }
+
+        console.log(
+          "Persistência: Firebase Firestore"
+        );
+
+        console.log(
+          "Autenticação de pacientes: obrigatória"
+        );
+
+        console.log(
+          "Use somente relatos fictícios."
         );
       }
 
       console.log(
-        "Use somente relatos fictícios. Encerre com Ctrl+C."
+        "=========================================="
       );
     }
   );
+
+  // Remove sessões expiradas mesmo quando
+  // não houver novas requisições.
+
+  const limpeza = setInterval(
+    limparExpirados,
+    60000
+  );
+
+  limpeza.unref();
+
+  servidor.on("close", () => {
+    clearInterval(limpeza);
+  });
 }

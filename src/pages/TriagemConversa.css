@@ -1,0 +1,833 @@
+/* =====================================================
+   ELORA — CONVERSA DE TRIAGEM
+   BETA 0.4
+===================================================== */
+
+.etc-layout {
+  width: min(1500px, 94%);
+
+  margin: 0 auto;
+  padding: 20px 0 30px;
+
+  display: grid;
+
+  grid-template-columns:
+    minmax(220px, 0.65fr)
+    minmax(0, 1.85fr);
+
+  align-items: start;
+
+  gap: clamp(20px, 3vw, 48px);
+}
+
+/* =====================================================
+   APRESENTAÇÃO LATERAL
+===================================================== */
+
+.etc-intro {
+  position: relative;
+  overflow: hidden;
+
+  padding: 20px 0;
+}
+
+.etc-intro > :not(.etc-watermark) {
+  position: relative;
+  z-index: 1;
+}
+
+.etc-watermark {
+  position: absolute;
+
+  right: -30px;
+  top: 55px;
+
+  width: 240px;
+  height: 240px;
+
+  background:
+    url("/images/logo-elora.png")
+    center / contain no-repeat;
+
+  opacity: 0.06;
+  pointer-events: none;
+}
+
+.etc-intro h1 {
+  margin: 12px 0 16px;
+
+  font-family: Georgia, serif;
+  font-size: clamp(32px, 3vw, 45px);
+  line-height: 1.12;
+  letter-spacing: -1.6px;
+  font-weight: 500;
+
+  color: var(--et-blue-dark);
+}
+
+.etc-intro h1 em {
+  color: var(--et-purple-text);
+  font-weight: 400;
+}
+
+.etc-description {
+  max-width: 420px;
+
+  margin: 0 0 23px;
+
+  font-size: 13px;
+  line-height: 1.8;
+  color: #68758b;
+}
+
+/* RECURSOS */
+
+.etc-feature {
+  display: flex;
+  align-items: center;
+
+  gap: 12px;
+
+  margin-bottom: 16px;
+}
+
+.etc-feature > span {
+  display: grid;
+  place-items: center;
+
+  width: 40px;
+  height: 40px;
+
+  flex-shrink: 0;
+
+  border-radius: 12px;
+
+  background: var(--et-purple-light);
+  color: var(--et-purple-text);
+}
+
+.etc-feature strong {
+  font-size: 13px;
+  color: var(--et-blue-dark);
+}
+
+.etc-feature p {
+  margin: 4px 0 0;
+
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--et-muted);
+}
+
+.etc-academic-note {
+  margin-top: 22px;
+  padding-top: 15px;
+
+  border-top: 1px solid var(--et-border);
+
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--et-muted);
+}
+
+.etc-back {
+  margin-top: 14px;
+
+  font-size: 12px;
+}
+
+/* =====================================================
+   PAINEL PRINCIPAL
+===================================================== */
+
+.etc-panel {
+  display: flex;
+  flex-direction: column;
+
+  min-width: 0;
+
+  padding: 18px;
+
+  background: #ffffff;
+
+  border: 1px solid var(--et-border);
+  border-radius: 18px;
+
+  box-shadow:
+    0 12px 40px rgba(60, 37, 79, 0.06);
+}
+
+.etc-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+
+  gap: 12px;
+
+  padding-bottom: 13px;
+
+  border-bottom: 1px solid #eee9f2;
+}
+
+/* =====================================================
+   IDENTIDADE DA ASSISTENTE
+===================================================== */
+
+.etc-assistant {
+  display: flex;
+  align-items: center;
+
+  gap: 11px;
+}
+
+.etc-assistant-avatar {
+  display: grid;
+  place-items: center;
+
+  width: 43px;
+  height: 43px;
+
+  border-radius: 13px;
+
+  background: var(--et-purple-light);
+
+  flex-shrink: 0;
+}
+
+.etc-assistant-avatar img {
+  width: 28px;
+  height: 28px;
+
+  object-fit: contain;
+}
+
+.etc-assistant h2 {
+  margin: 0 0 3px;
+
+  font-size: 18px;
+  font-weight: 700;
+
+  color: var(--et-blue-dark);
+}
+
+.etc-assistant p {
+  margin: 0;
+
+  font-size: 11px;
+  color: var(--et-muted);
+}
+
+/* =====================================================
+   STATUS
+===================================================== */
+
+.etc-status {
+  display: inline-flex;
+  align-items: center;
+
+  gap: 7px;
+
+  padding: 7px 11px;
+
+  background: #f0eaf6;
+
+  border-radius: 30px;
+
+  color: var(--et-purple-text);
+
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.etc-status i {
+  width: 7px;
+  height: 7px;
+
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.etc-status-active {
+  background: #e9f5ed;
+  color: #39825a;
+}
+
+.etc-status-risk {
+  background: #fbe9ed;
+  color: #a1495a;
+}
+
+/* =====================================================
+   APRESENTAÇÃO E CONSENTIMENTO
+===================================================== */
+
+.etc-welcome {
+  padding: 22px 6px 10px;
+}
+
+.etc-welcome h2 {
+  margin: 0 0 13px;
+
+  color: var(--et-blue-dark);
+
+  font-family: Georgia, serif;
+  font-size: 29px;
+  font-weight: 500;
+}
+
+.etc-welcome > p:not(.el-triagem-eyebrow) {
+  margin: 0 0 18px;
+
+  font-size: 13px;
+  line-height: 1.75;
+  color: #69758b;
+}
+
+.etc-welcome-note {
+  display: flex;
+  align-items: flex-start;
+
+  gap: 11px;
+
+  padding: 14px;
+
+  background: #f5f0f9;
+  border: 1px solid #eee6f5;
+  border-radius: 11px;
+
+  color: #805a99;
+}
+
+.etc-welcome-note svg {
+  flex-shrink: 0;
+}
+
+.etc-welcome-note p {
+  margin: 0;
+
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.etc-consent {
+  display: flex;
+  align-items: flex-start;
+
+  gap: 11px;
+
+  margin: 18px 0;
+
+  font-size: 13px;
+  line-height: 1.7;
+  color: #657187;
+}
+
+.etc-consent input {
+  width: 17px;
+  height: 17px;
+
+  flex-shrink: 0;
+  margin-top: 3px;
+
+  accent-color: var(--et-purple-text);
+}
+
+.etc-start {
+  width: 100%;
+  min-height: 45px;
+}
+
+.etc-skip {
+  display: flex;
+  margin: 10px auto 0;
+}
+
+/* =====================================================
+   CHAT
+===================================================== */
+
+.etc-chat {
+  display: flex;
+  flex-direction: column;
+
+  height: clamp(300px, 48vh, 580px);
+
+  gap: 16px;
+
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  margin-top: 13px;
+  padding: 15px;
+
+  background: #faf9fc;
+
+  border: 1px solid #eee9f3;
+  border-radius: 13px;
+
+  scrollbar-width: thin;
+  scrollbar-color: #cdbbde transparent;
+}
+
+.etc-chat-date {
+  align-self: center;
+
+  padding: 5px 12px;
+
+  background: #f1eef5;
+
+  border-radius: 30px;
+
+  color: #9198a7;
+
+  font-size: 10px;
+}
+
+.etc-message-row {
+  display: flex;
+  align-items: flex-start;
+
+  gap: 9px;
+
+  flex-shrink: 0;
+  min-width: 0;
+
+  animation: etc-appear 180ms ease-out;
+}
+
+.etc-message-user {
+  justify-content: flex-end;
+}
+
+.etc-message-assistant {
+  justify-content: flex-start;
+}
+
+.etc-message-avatar {
+  display: grid;
+  place-items: center;
+
+  width: 32px;
+  height: 32px;
+
+  flex-shrink: 0;
+
+  border-radius: 50%;
+
+  background: #ece3f3;
+  color: var(--et-purple-text);
+
+  font-family: Georgia, serif;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.etc-message-avatar img {
+  width: 20px;
+  height: 20px;
+
+  object-fit: contain;
+}
+
+.etc-message {
+  max-width: 86%;
+  min-width: 0;
+
+  padding: 11px 15px;
+
+  border-radius: 5px 16px 16px 16px;
+
+  color: #39455e;
+  background: #eee9f5;
+}
+
+.etc-message small {
+  display: block;
+
+  margin-bottom: 5px;
+
+  font-size: 10px;
+  font-weight: 750;
+
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+
+  color: #795a93;
+}
+
+.etc-message p {
+  margin: 0;
+
+  font-size: 14px;
+  line-height: 1.65;
+
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.etc-message-user .etc-message {
+  background: var(--et-blue);
+  color: #ffffff;
+
+  border-radius: 16px 5px 16px 16px;
+}
+
+.etc-message-user .etc-message small {
+  color: #d4e2f4;
+}
+
+/* ANIMAÇÃO DE ENTRADA */
+
+@keyframes etc-appear {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* =====================================================
+   INDICADOR DE PROCESSAMENTO
+===================================================== */
+
+.etc-thinking {
+  min-width: 130px;
+}
+
+.etc-thinking p {
+  font-size: 12px;
+  color: #826e99;
+}
+
+.etc-thinking small {
+  margin: 6px 0 0;
+}
+
+.etc-dots {
+  display: flex;
+  align-items: center;
+
+  gap: 5px;
+
+  height: 15px;
+
+  margin-bottom: 6px;
+}
+
+.etc-dots i {
+  width: 7px;
+  height: 7px;
+
+  border-radius: 50%;
+
+  background: #9574b0;
+
+  animation: etc-pulse 1.2s infinite;
+}
+
+.etc-dots i:nth-child(2) {
+  animation-delay: 150ms;
+}
+
+.etc-dots i:nth-child(3) {
+  animation-delay: 300ms;
+}
+
+@keyframes etc-pulse {
+  0%, 60%, 100% {
+    opacity: 0.4;
+    transform: translateY(0);
+  }
+
+  30% {
+    opacity: 1;
+    transform: translateY(-4px);
+  }
+}
+
+/* =====================================================
+   CAMPO DE RESPOSTA
+===================================================== */
+
+.etc-compose {
+  margin-top: 12px;
+}
+
+.etc-compose > label {
+  display: block;
+
+  margin-bottom: 7px;
+
+  color: var(--et-blue-dark);
+
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.etc-input-box {
+  padding: 8px 11px;
+
+  border: 1px solid #dcd4e6;
+  border-radius: 12px;
+
+  background: #ffffff;
+
+  transition:
+    border 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.etc-input-box:focus-within {
+  border-color: #ad91c3;
+
+  box-shadow:
+    0 0 0 3px rgba(173, 145, 195, 0.12);
+}
+
+.etc-input-box textarea {
+  display: block;
+
+  width: 100%;
+  min-height: 52px;
+  max-height: 150px;
+
+  padding: 5px 3px;
+
+  border: none;
+  outline: none;
+
+  background: transparent;
+
+  resize: vertical;
+
+  color: var(--et-text);
+
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.etc-input-box textarea::placeholder {
+  color: #959bab;
+}
+
+.etc-input-box textarea:disabled {
+  cursor: not-allowed;
+}
+
+.etc-input-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 10px;
+}
+
+.etc-input-actions small {
+  font-size: 11px;
+  color: var(--et-muted);
+}
+
+.etc-input-actions .el-triagem-btn {
+  min-height: 36px;
+
+  padding: 8px 15px;
+
+  font-size: 12px;
+}
+
+/* =====================================================
+   AÇÕES INFERIORES
+===================================================== */
+
+.etc-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+
+  gap: 10px;
+
+  margin-top: 12px;
+  padding-top: 12px;
+
+  border-top: 1px solid #eee9f2;
+}
+
+.etc-end {
+  color: #a46c7b;
+}
+
+.etc-session-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+
+  gap: 10px;
+
+  margin-top: 9px;
+
+  color: var(--et-muted);
+  font-size: 11px;
+}
+
+/* =====================================================
+   ALERTAS
+===================================================== */
+
+.etc-alert {
+  margin-top: 12px;
+  padding: 12px;
+
+  border: 1px solid transparent;
+  border-radius: 11px;
+
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.etc-alert p {
+  margin: 7px 0 0;
+}
+
+.etc-alert-danger {
+  background: #fcf0f2;
+  border-color: #f0d6df;
+  color: #994b5b;
+}
+
+.etc-alert-warning {
+  background: #fff7e9;
+  border-color: #f0e3cd;
+  color: #89682f;
+}
+
+.etc-alert-success {
+  display: flex;
+  align-items: center;
+
+  gap: 10px;
+
+  background: #eaf6ee;
+  border-color: #d9ecdf;
+  color: #387553;
+}
+
+/* =====================================================
+   RESPONSIVIDADE
+===================================================== */
+
+@media (max-width: 950px) {
+  .etc-layout {
+    grid-template-columns:
+      minmax(210px, 0.65fr)
+      minmax(0, 1.5fr);
+
+    gap: 20px;
+  }
+
+  .etc-panel {
+    padding: 16px;
+  }
+}
+
+@media (max-width: 760px) {
+  .etc-layout {
+    width: 92%;
+
+    padding-top: 15px;
+
+    grid-template-columns: minmax(0, 1fr);
+
+    gap: 14px;
+  }
+
+  .etc-intro {
+    padding: 0;
+  }
+
+  .etc-intro h1 {
+    font-size: 30px;
+    margin: 8px 0 11px;
+  }
+
+  .etc-intro h1 br {
+    display: none;
+  }
+
+  .etc-description {
+    margin-bottom: 0;
+    font-size: 12px;
+  }
+
+  .etc-feature,
+  .etc-watermark {
+    display: none;
+  }
+
+  .etc-academic-note {
+    margin-top: 10px;
+    padding-top: 9px;
+
+    font-size: 11px;
+  }
+
+  .etc-back {
+    margin-top: 7px;
+  }
+
+  .etc-panel {
+    padding: 13px;
+    border-radius: 15px;
+  }
+
+  .etc-chat {
+    height: 46vh;
+    min-height: 280px;
+
+    gap: 14px;
+
+    padding: 12px 9px;
+  }
+
+  .etc-message {
+    padding: 10px 12px;
+
+    max-width: 86%;
+  }
+
+  .etc-message p {
+    font-size: 13px;
+  }
+
+  .etc-message-avatar {
+    width: 26px;
+    height: 26px;
+  }
+
+  .etc-message-avatar img {
+    width: 17px;
+    height: 17px;
+  }
+
+  .etc-footer {
+    gap: 10px;
+  }
+
+  .etc-footer > button {
+    flex: 1;
+  }
+
+  .etc-welcome {
+    padding: 20px 3px 8px;
+  }
+
+  .etc-welcome h2 {
+    font-size: 27px;
+  }
+}

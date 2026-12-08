@@ -1,677 +1,730 @@
+/* =====================================================
+   ELORA — SISTEMA VISUAL DA TRIAGEM
+   BETA 0.4
+===================================================== */
 
-/* ELORA — entrada da triagem (escopo exclusivo triagem-*) */
+.el-triagem {
+  --et-blue: #294c78;
+  --et-blue-dark: #203956;
+  --et-purple: #602773;
+  --et-purple-light: #f0e8f6;
+  --et-purple-text: #82539e;
+  --et-bg: #f7f6fa;
+  --et-text: #38455d;
+  --et-muted: #788397;
+  --et-border: #e5dfea;
+  --et-white: #ffffff;
 
-.triagem-page {
-  --tri-azul: #133768;
-  --tri-roxo: #6e2e91;
+  min-height: 100vh;
+  color: var(--et-text);
 
-  min-height: 100dvh;
-  color: var(--tri-azul);
+  background:
+    radial-gradient(
+      ellipse at 0% 10%,
+      #eee4f4 0%,
+      transparent 45%
+    ),
+    var(--et-bg);
 
-  background: radial-gradient(
-    ellipse at 46% 47%,
-    #f3eefb 0,
-    #fff 57%,
-    #f9f8fd 100%
-  );
-
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: inherit;
 }
 
-.triagem-page *,
-.triagem-page *::before,
-.triagem-page *::after {
+.el-triagem * {
   box-sizing: border-box;
 }
 
-.triagem-page a {
+.el-triagem a {
   text-decoration: none;
 }
 
-.triagem-page a:focus-visible {
-  outline: 3px solid #9f83d7;
+.el-triagem button,
+.el-triagem textarea {
+  font: inherit;
+}
+
+.el-triagem button {
+  cursor: pointer;
+}
+
+.el-triagem button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.el-triagem button:focus-visible,
+.el-triagem a:focus-visible {
+  outline: 3px solid #a88ac0;
   outline-offset: 4px;
 }
 
-/* HEADER */
+/* CABEÇALHO */
 
-.triagem-header {
+.el-triagem-header {
+  min-height: 76px;
+  padding: 15px 5%;
+
   display: flex;
-  justify-content: space-between;
   align-items: center;
-
-  min-height: 94px;
-
-  padding: 14px max(
-    32px,
-    calc((100vw - 1510px) / 2)
-  );
+  justify-content: space-between;
+  gap: 16px;
 
   background: linear-gradient(
-    100deg,
-    #6a318e,
-    #642a89 65%,
-    #6a318d
+    110deg,
+    #55216d,
+    #78378e
   );
 
-  color: #fff;
+  color: #ffffff;
 }
 
-.triagem-brand {
-  display: inline-flex;
-  gap: 12px;
+.el-triagem-brand {
+  display: flex;
   align-items: center;
-  color: white;
-}
-
-.triagem-brand img {
-  width: 43px;
-  height: 43px;
-  object-fit: contain;
-  filter: brightness(0) invert(1);
-}
-
-.triagem-brand span {
-  font: 400 49px/1 Georgia, serif;
-  letter-spacing: -2px;
-}
-
-.triagem-sair {
-  display: inline-flex;
   gap: 10px;
-  align-items: center;
-  color: #fff;
 
-  font-size: 14px;
-  font-weight: 700;
+  padding: 0;
+  border: none;
+  background: transparent;
+
+  color: #ffffff;
 }
 
-/* LAYOUT */
+.el-triagem-brand img {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+}
 
-.triagem-layout {
-  display: grid;
+.el-triagem-brand span {
+  font-family: Georgia, serif;
+  font-weight: 700;
+  font-size: 38px;
+  letter-spacing: -2px;
+  line-height: 1;
+}
 
-  grid-template-columns:
-    minmax(0, 1.12fr)
-    minmax(0, 1fr);
-
+.el-triagem-voltar {
+  display: inline-flex;
   align-items: center;
+  gap: 9px;
 
-  gap: clamp(48px, 6vw, 110px);
+  padding: 10px 13px;
 
-  width: min(
-    1510px,
-    calc(100% - 90px)
+  border: 1px solid #ffffff30;
+  border-radius: 10px;
+
+  background: #ffffff0d;
+  color: #ffffff;
+  font-size: 13px;
+}
+
+.el-triagem-voltar:hover:not(:disabled) {
+  background: #ffffff20;
+}
+
+/* ESTRUTURA */
+
+.el-triagem-container {
+  width: min(1280px, 92%);
+  margin: 0 auto;
+  padding: 30px 0 50px;
+}
+
+.el-triagem-eyebrow {
+  margin: 0 0 13px;
+
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 2.6px;
+
+  color: var(--et-purple-text);
+}
+
+/* BANNER */
+
+.el-triagem-hero {
+  position: relative;
+  overflow: hidden;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 25px;
+  padding: 38px 42px;
+  margin-bottom: 25px;
+
+  background: linear-gradient(
+    115deg,
+    #eee4f6,
+    #e6edf7
   );
 
-  min-height: calc(100dvh - 94px);
-
-  margin: auto;
-  padding: 55px 0 80px;
+  border: 1px solid #e6dfef;
+  border-radius: 24px;
 }
 
-/* LADO ESQUERDO */
-
-.triagem-intro {
-  position: relative;
-  isolation: isolate;
-}
-
-.triagem-intro > :not(.triagem-marca-dagua) {
+.el-triagem-hero-content {
   position: relative;
   z-index: 1;
 }
 
-.triagem-marca-dagua {
-  position: absolute;
-  z-index: 0;
-  pointer-events: none;
+.el-triagem-hero h1 {
+  margin: 0 0 15px;
 
-  width: clamp(220px, 25vw, 390px);
-  height: clamp(220px, 25vw, 390px);
+  color: var(--et-blue-dark);
 
-  top: 13%;
-  right: -12%;
-
-  background: #b290d7;
-  opacity: 0.34;
-
-  -webkit-mask:
-    url("/images/logo-elora.png")
-    center / contain no-repeat;
-
-  mask:
-    url("/images/logo-elora.png")
-    center / contain no-repeat;
+  font-family: Georgia, serif;
+  font-size: clamp(35px, 4vw, 56px);
+  font-weight: 500;
+  letter-spacing: -1.6px;
 }
 
-.triagem-eyebrow {
-  margin: 0 0 24px;
-
-  color: #17478d;
-
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 3px;
-}
-
-.triagem-intro h1 {
-  max-width: 680px;
-  margin: 0;
-
-  font: 400 clamp(
-    48px,
-    5vw,
-    82px
-  ) / 1.04 Georgia, serif;
-
-  letter-spacing: -2.7px;
-}
-
-.triagem-intro h1 em {
-  color: #6d70cc;
+.el-triagem-hero h1 em {
+  color: var(--et-purple-text);
   font-weight: 400;
 }
 
-.triagem-descricao {
-  max-width: 570px;
-  margin: 34px 0 0;
+.el-triagem-hero-description {
+  max-width: 600px;
+  margin: 0;
 
-  color: #51678b;
-
-  font-size: 18px;
+  font-size: 14px;
   line-height: 1.8;
+  color: #637087;
 }
 
-/* TEMPO */
+.el-triagem-hero-watermark {
+  position: absolute;
+  right: 20px;
+  top: -50px;
 
-.triagem-tempo {
-  display: flex;
-  align-items: center;
+  width: 280px;
+  height: 280px;
 
-  gap: 15px;
-  margin-top: 60px;
+  background:
+    url("/images/logo-elora.png")
+    center / contain no-repeat;
+
+  opacity: 0.05;
+  pointer-events: none;
 }
 
-.triagem-tempo-icone {
+.el-triagem-hero-symbol {
+  position: relative;
+
   display: grid;
   place-items: center;
 
-  width: 53px;
-  height: 53px;
+  width: 125px;
+  height: 125px;
 
-  border-radius: 50%;
+  border: 1px solid #ffffff90;
+  border-radius: 38px;
 
-  color: #3557aa;
-  background: #e9e7f8;
+  background: #ffffff45;
+  color: #956db0;
 
-  font-size: 28px;
-}
-
-.triagem-tempo strong,
-.triagem-tempo small {
-  display: block;
-}
-
-.triagem-tempo strong {
-  font-size: 14px;
-}
-
-.triagem-tempo small {
-  margin-top: 5px;
-  color: #5a7094;
-  font-size: 13px;
-}
-
-.triagem-nota {
-  display: flex;
-  gap: 14px;
-
-  max-width: 580px;
-  margin: 37px 0 0;
-
-  color: #60749a;
-
-  font-size: 13px;
-  line-height: 1.7;
-}
-
-.triagem-nota span {
-  color: #7987d9;
-  font-size: 20px;
-}
-
-/* LADO DIREITO */
-
-.triagem-caminho {
-  padding: 12px 0;
-}
-
-.triagem-progresso {
-  display: flex;
-  align-items: center;
-
-  gap: 16px;
-  margin-bottom: 60px;
-}
-
-.triagem-progresso strong {
-  color: #666bc2;
-  font: 400 20px Georgia, serif;
-}
-
-.triagem-progresso span {
-  width: 120px;
-  height: 2px;
-
-  background: linear-gradient(
-    90deg,
-    #5ea8ff 35%,
-    #e4e7ef 35%
-  );
-}
-
-.triagem-progresso small {
-  color: #64789a;
-  font-size: 12px;
-}
-
-.triagem-caminho .triagem-eyebrow {
-  margin-bottom: 18px;
-}
-
-.triagem-caminho h2 {
-  margin: 0 0 38px;
-
-  font: 400 clamp(
-    31px,
-    3.1vw,
-    46px
-  ) / 1.18 Georgia, serif;
-
-  letter-spacing: -1px;
-}
-
-/* ETAPAS */
-
-.triagem-temas {
-  border-top: 1px solid #e1e4ed;
-}
-
-.triagem-tema {
-  display: grid;
-  grid-template-columns: 48px 1fr;
-
-  align-items: center;
-
-  gap: 14px;
-  min-height: 79px;
-
-  border-bottom: 1px solid #e1e4ed;
-}
-
-.triagem-tema > span {
-  color: #667ea5;
-  font-size: 13px;
-}
-
-.triagem-tema p {
-  margin: 0;
-  font: 400 20px Georgia, serif;
-}
-
-/* BOTÕES */
-
-.triagem-acoes {
-  display: flex;
-  flex-wrap: wrap;
-
-  gap: 21px;
-  margin-top: 43px;
-}
-
-.triagem-continuar,
-.triagem-pular {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-
-  gap: 26px;
-  min-height: 58px;
-
-  padding: 13px 28px;
-
-  border-radius: 999px;
-
-  font-size: 15px;
-  font-weight: 700;
-}
-
-.triagem-continuar {
-  min-width: 240px;
-
-  background: #133768;
-  color: #fff;
-}
-
-.triagem-continuar span {
-  font-size: 22px;
-  font-weight: 400;
-}
-
-.triagem-pular {
-  min-width: 225px;
-
-  background: transparent;
-  border: 1px solid #21467e;
-  color: #143768;
-}
-
-.triagem-continuar:hover {
-  background: #1e4b83;
-}
-
-.triagem-pular:hover {
-  background: #edf0fc;
-}
-
-.triagem-rodape-acao {
-  margin: 22px 0 0;
-  color: #62769b;
-  font-size: 13px;
-}
-
-/* TABLET */
-
-@media (max-width: 1000px) {
-  .triagem-layout {
-    grid-template-columns: 1fr;
-
-    gap: 45px;
-    min-height: auto;
-
-    max-width: 690px;
-    padding: 58px 0;
-  }
-
-  .triagem-marca-dagua {
-    right: 4%;
-    top: 10%;
-    width: 230px;
-    height: 230px;
-  }
-
-  .triagem-tempo {
-    margin-top: 32px;
-  }
-
-  .triagem-progresso {
-    margin-bottom: 35px;
-  }
-}
-
-/* CELULAR */
-
-@media (max-width: 600px) {
-  .triagem-header {
-    min-height: 72px;
-    padding: 12px 18px;
-  }
-
-  .triagem-brand img {
-    width: 32px;
-    height: 32px;
-  }
-
-  .triagem-brand span {
-    font-size: 37px;
-  }
-
-  .triagem-sair {
-    font-size: 12px;
-  }
-
-  .triagem-layout {
-    width: calc(100% - 38px);
-    padding: 38px 0 55px;
-  }
-
-  .triagem-intro h1 {
-    font-size: clamp(
-      41px,
-      10vw,
-      58px
-    );
-  }
-
-  .triagem-descricao {
-    margin-top: 22px;
-    font-size: 15px;
-  }
-
-  .triagem-eyebrow {
-    font-size: 10px;
-    letter-spacing: 2px;
-  }
-
-  .triagem-caminho h2 {
-    font-size: 31px;
-    margin-bottom: 25px;
-  }
-
-  .triagem-tema {
-    min-height: 67px;
-  }
-
-  .triagem-tema p {
-    font-size: 17px;
-  }
-
-  .triagem-acoes {
-    margin-top: 25px;
-  }
-
-  .triagem-continuar,
-  .triagem-pular {
-    width: 100%;
-  }
-
-  .triagem-marca-dagua {
-    right: 0;
-    opacity: 0.22;
-  }
-}
-
-
-/* ============================================
-   ELORA — TRIAGEM RESPONSIVA
-   Ajuste de proporções para zoom em 100%
-   ============================================ */
-
-.triagem-page {
-  min-height: 100vh;
-  min-height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  overflow-x: clip;
-  overflow-y: visible;
-}
-
-/* Cabeçalho um pouco mais compacto */
-.triagem-header {
-  height: 88px;
-  min-height: 88px;
-  padding-top: 0;
-  padding-bottom: 0;
   flex-shrink: 0;
 }
 
-/* Conteúdo central */
-.triagem-layout {
-  width: min(1580px, calc(100% - 100px));
-  min-height: auto;
-  flex: 1 0 auto;
-  padding: 20px 0 24px;
+/* DASHBOARD */
 
+.el-triagem-dashboard {
   display: grid;
+
   grid-template-columns:
-    minmax(0, 1.06fr)
-    minmax(0, 1fr);
+    minmax(0, 1.65fr)
+    minmax(260px, 0.85fr);
+
+  gap: 24px;
+  align-items: start;
+}
+
+.el-triagem-main,
+.el-triagem-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+.el-triagem-card {
+  padding: 28px;
+
+  background: var(--et-white);
+  border: 1px solid var(--et-border);
+  border-radius: 21px;
+
+  box-shadow:
+    0 10px 35px rgba(63, 39, 84, 0.04);
+}
+
+.el-triagem-card h2 {
+  margin: 0 0 12px;
+
+  font-size: 21px;
+  font-weight: 650;
+  color: var(--et-blue-dark);
+}
+
+.el-triagem-card p:not(.el-triagem-eyebrow) {
+  font-size: 14px;
+  line-height: 1.75;
+  color: #758096;
+}
+
+/* ESTADO SEM TRIAGEM */
+
+.el-triagem-empty {
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: clamp(36px, 4.5vw, 86px);
+
+  padding: 40px 28px;
+  text-align: center;
 }
 
-/* Coluna esquerda */
-.triagem-intro {
-  min-height: 0;
+.el-triagem-empty h2 {
+  margin-top: 17px;
+
+  font-family: Georgia, serif;
+  font-size: 29px;
+  font-weight: 500;
 }
 
-.triagem-eyebrow {
-  margin-bottom: 11px;
+.el-triagem-empty > p {
+  max-width: 470px;
+  margin: 0 0 25px;
 }
 
-.triagem-intro h1 {
-  font-size: clamp(49px, 4.3vw, 78px);
-  line-height: 1.04;
-  margin-bottom: 16px;
+.el-triagem-empty .el-triagem-text-link {
+  margin-top: 18px;
 }
 
-.triagem-descricao {
-  line-height: 1.55;
+.el-triagem-icone-grande {
+  display: grid;
+  place-items: center;
+
+  width: 76px;
+  height: 76px;
+
+  background: var(--et-purple-light);
+  color: var(--et-purple-text);
+
+  border-radius: 23px;
+  flex-shrink: 0;
 }
 
-.triagem-tempo {
-  margin-top: 20px;
+.el-triagem-empty .el-triagem-icone-grande {
+  margin-bottom: 18px;
 }
 
-.triagem-nota {
-  margin-top: 20px;
+.el-triagem-icone-success {
+  background: #eaf6ef;
+  color: #3c8962;
 }
 
-/* Coluna direita */
-.triagem-caminho {
-  padding-top: 0;
-  padding-bottom: 0;
+.el-triagem-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+
+  padding: 7px 11px;
+
+  border-radius: 30px;
+
+  font-size: 11px;
+  font-weight: 700;
 }
 
-.triagem-progresso {
-  margin-bottom: 27px;
+.el-triagem-status-pendente {
+  color: #86639c;
+  background: #f2ebf7;
 }
 
-.triagem-etapa-label {
-  margin-bottom: 8px;
+.el-triagem-status-concluida {
+  color: #39825a;
+  background: #eaf6ee;
 }
 
-.triagem-caminho h2 {
-  font-size: clamp(32px, 2.7vw, 48px);
-  line-height: 1.12;
-  margin-bottom: 12px;
+/* ÚLTIMA TRIAGEM */
+
+.el-triagem-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+
+  margin-bottom: 24px;
 }
 
-.triagem-temas {
-  margin-top: 20px;
+.el-triagem-latest h2 {
+  font-family: Georgia, serif;
+  font-size: 29px;
+  font-weight: 500;
 }
 
-.triagem-tema {
-  min-height: 64px;
+.el-triagem-latest-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 25px;
 }
 
-.triagem-acao {
-  margin-top: 22px;
+/* BOTÕES COMPARTILHADOS */
+
+.el-triagem-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+
+  min-height: 44px;
+  padding: 12px 22px;
+
+  border: 1px solid transparent;
+  border-radius: 11px;
+
+  font-size: 13px;
+  font-weight: 650;
+
+  transition:
+    background 180ms ease,
+    transform 180ms ease;
 }
 
-.triagem-footer {
-  min-height: 40px;
-  padding-top: 8px;
-  padding-bottom: 8px;
+.el-triagem-btn-primary {
+  background: var(--et-blue);
+  color: #ffffff;
 }
 
-/* Notebooks e monitores com pouca altura */
-@media (min-width: 801px) and (max-height: 820px) {
-  .triagem-header {
-    height: 78px;
-    min-height: 78px;
-  }
+.el-triagem-btn-primary:hover:not(:disabled) {
+  background: var(--et-blue-dark);
+}
 
-  .triagem-layout {
-    padding-top: 12px;
-    padding-bottom: 14px;
-  }
+.el-triagem-btn-outline {
+  border-color: #cfd9e8;
+  background: #ffffff;
+  color: var(--et-blue);
+}
 
-  .triagem-intro h1 {
-    font-size: clamp(44px, 4vw, 68px);
-  }
+.el-triagem-btn-outline:hover:not(:disabled) {
+  background: #f3f6fb;
+}
 
-  .triagem-tempo {
-    margin-top: 16px;
-  }
+.el-triagem-text-link {
+  color: var(--et-blue);
+  font-size: 13px;
+  font-weight: 600;
 
-  .triagem-nota {
-    margin-top: 14px;
-  }
+  padding: 7px 0;
+  border: none;
+  background: transparent;
+}
 
-  .triagem-progresso {
-    margin-bottom: 18px;
-  }
+.el-triagem-text-link:hover {
+  text-decoration: underline;
+}
 
-  .triagem-temas {
-    margin-top: 15px;
-  }
+/* HISTÓRICO */
 
-  .triagem-tema {
-    min-height: 58px;
-  }
+.el-triagem-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
 
-  .triagem-acao {
-    margin-top: 16px;
+  margin-bottom: 20px;
+}
+
+.el-triagem-section-heading h2 {
+  margin: 0;
+}
+
+.el-triagem-count {
+  display: grid;
+  place-items: center;
+
+  width: 35px;
+  height: 35px;
+
+  border-radius: 10px;
+  background: var(--et-purple-light);
+  color: var(--et-purple-text);
+
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.el-triagem-history-empty {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+
+  padding: 20px;
+
+  background: #f9f8fb;
+  border: 1px dashed #ded5e7;
+  border-radius: 13px;
+
+  color: var(--et-purple-text);
+}
+
+.el-triagem-history-empty svg {
+  flex-shrink: 0;
+}
+
+.el-triagem-history-empty strong {
+  font-size: 13px;
+  color: var(--et-blue-dark);
+}
+
+.el-triagem-history-empty p {
+  margin: 5px 0 0;
+}
+
+.el-triagem-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.el-triagem-history-item {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+
+  padding: 15px;
+
+  border: 1px solid #e9e4ee;
+  border-radius: 13px;
+
+  color: var(--et-blue);
+
+  transition:
+    background 180ms ease,
+    border-color 180ms ease;
+}
+
+.el-triagem-history-item:hover {
+  background: #f9f6fc;
+  border-color: #cbb8dd;
+}
+
+.el-triagem-history-icon {
+  display: grid;
+  place-items: center;
+
+  width: 44px;
+  height: 44px;
+
+  border-radius: 13px;
+  background: var(--et-purple-light);
+  color: var(--et-purple-text);
+
+  flex-shrink: 0;
+}
+
+.el-triagem-history-info {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 5px;
+
+  min-width: 0;
+}
+
+.el-triagem-history-info strong {
+  font-size: 14px;
+}
+
+.el-triagem-history-info small {
+  color: var(--et-muted);
+  font-size: 12px;
+}
+
+.el-triagem-history-info span {
+  color: #3c8962;
+  font-size: 11px;
+}
+
+/* COLUNA AUXILIAR */
+
+.el-triagem-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+
+  margin-top: 25px;
+}
+
+.el-triagem-step > span {
+  display: grid;
+  place-items: center;
+
+  width: 37px;
+  height: 37px;
+
+  flex-shrink: 0;
+
+  border-radius: 11px;
+  background: #f1eaf7;
+  color: var(--et-purple-text);
+
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.el-triagem-step strong {
+  color: var(--et-blue-dark);
+  font-size: 14px;
+}
+
+.el-triagem-step p {
+  margin: 4px 0 0;
+}
+
+.el-triagem-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+
+  padding: 20px;
+
+  border: 1px solid #e7dcec;
+  border-radius: 16px;
+  background: #f3edf7;
+
+  color: #77588c;
+}
+
+.el-triagem-notice > svg {
+  flex-shrink: 0;
+}
+
+.el-triagem-notice strong {
+  font-size: 13px;
+}
+
+.el-triagem-notice p {
+  margin: 7px 0 0;
+
+  font-size: 12px;
+  line-height: 1.75;
+}
+
+/* ACESSO E CARREGAMENTO */
+
+.el-triagem-acesso {
+  width: min(550px, 92%);
+  margin: 60px auto;
+}
+
+.el-triagem-acesso .el-triagem-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 16px;
+
+  padding: 45px 30px;
+}
+
+.el-triagem-acesso h1 {
+  margin: 0;
+  font-size: 25px;
+  color: var(--et-blue-dark);
+}
+
+.el-triagem-acesso p {
+  margin: 0;
+}
+
+.el-triagem-spinner {
+  width: 35px;
+  height: 35px;
+
+  border-radius: 50%;
+  border: 3px solid #e8deef;
+  border-top-color: var(--et-purple-text);
+
+  animation: el-triagem-spin 0.8s linear infinite;
+}
+
+@keyframes el-triagem-spin {
+  to {
+    transform: rotate(360deg);
   }
 }
 
-/* Tablet e celular */
-@media (max-width: 800px) {
-  .triagem-layout {
-    width: min(620px, calc(100% - 40px));
-    min-height: auto;
-    padding: 30px 0 38px;
-    grid-template-columns: 1fr;
-    gap: 32px;
+/* RESPONSIVIDADE */
+
+@media (max-width: 900px) {
+  .el-triagem-dashboard {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .triagem-intro {
-    min-height: auto;
-    padding: 0;
-  }
-
-  .triagem-intro h1 {
-    font-size: clamp(42px, 8vw, 62px);
-  }
-
-  .triagem-caminho h2 {
-    font-size: clamp(30px, 5vw, 40px);
+  .el-triagem-hero {
+    padding: 30px;
   }
 }
 
-@media (max-width: 480px) {
-  .triagem-header {
-    height: 72px;
-    min-height: 72px;
+@media (max-width: 600px) {
+  .el-triagem-header {
+    min-height: 65px;
+    padding: 12px 4%;
   }
 
-  .triagem-layout {
-    width: calc(100% - 36px);
-    padding-top: 24px;
-    gap: 26px;
+  .el-triagem-brand span {
+    font-size: 31px;
   }
 
-  .triagem-intro h1 {
-    font-size: clamp(36px, 10vw, 44px);
+  .el-triagem-brand img {
+    width: 29px;
+    height: 29px;
   }
 
-  .triagem-caminho h2 {
-    font-size: clamp(29px, 8vw, 34px);
+  .el-triagem-voltar {
+    font-size: 11px;
+    padding: 9px;
   }
 
-  .triagem-tema {
-    min-height: 58px;
+  .el-triagem-container {
+    padding-top: 20px;
+  }
+
+  .el-triagem-hero {
+    padding: 27px 22px;
+    border-radius: 17px;
+  }
+
+  .el-triagem-hero-symbol {
+    display: none;
+  }
+
+  .el-triagem-card {
+    padding: 22px;
+    border-radius: 17px;
+  }
+
+  .el-triagem-empty {
+    padding: 30px 20px;
+  }
+
+  .el-triagem-latest-actions {
+    flex-direction: column;
+  }
+
+  .el-triagem-history-item {
+    padding: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .el-triagem *,
+  .el-triagem *::before,
+  .el-triagem *::after {
+    transition: none !important;
+    animation: none !important;
   }
 }

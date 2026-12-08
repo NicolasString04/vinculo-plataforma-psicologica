@@ -1,476 +1,819 @@
+import {
+  useState,
+} from "react";
 
-import { useState } from "react";
 import {
   Link,
-  useLocation,
   useNavigate,
+  useSearchParams,
 } from "react-router-dom";
 
-import { signOut } from "firebase/auth";
-import { auth } from "../firebase";
+import {
+  signOut,
+} from "firebase/auth";
+
+import {
+  auth,
+} from "../firebase";
+
+import {
+  AcessoTriagem,
+  EstruturaTriagem,
+  IconeTriagem,
+} from "./Triagem";
+
+import {
+  obterTriagemTemporaria,
+  formatarDataTriagem,
+} from "../services/triagemTemporaria";
 
 import "./TriagemFinal.css";
 
 // =====================================================
-// ÍCONES
-// =====================================================
-
-function IconeCoracao() {
-  return (
-    <svg
-      viewBox="0 0 48 48"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M24 40 8.5 24.8C-1 15.1 12 2 21 11l3 3 3-3c9-9 22 4.1 12.5 13.8L24 40Z" />
-    </svg>
-  );
-}
-
-function IconeInformacao() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 11v5" />
-      <circle
-        cx="12"
-        cy="7.5"
-        r="0.9"
-        fill="currentColor"
-        stroke="none"
-      />
-    </svg>
-  );
-}
-
-function IconeSeta() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M4 12h16m-6-6 6 6-6 6" />
-    </svg>
-  );
-}
-
-// =====================================================
-// EXPORTAR O RESUMO TEMPORÁRIO
+// ELORA — RESUMO DA TRIAGEM
+// BETA 0.4
 //
-// Mantido apenas porque o histórico ainda não
-// está conectado ao Firebase.
+// Consulta de triagens persistidas no Firestore.
 // =====================================================
 
-function montarTextoResumo(resumo) {
-  const manifestacoes = Array.isArray(
-    resumo.manifestacoes
-  )
-    ? resumo.manifestacoes
-    : [];
+// =====================================================
+// EXPORTAR RESUMO DO PACIENTE
+// =====================================================
 
-  const lacunas = Array.isArray(resumo.lacunas)
-    ? resumo.lacunas
-    : [];
+function baixarResumo(registro) {
+  const resumo =
+    registro.resumo;
 
-  const fontes = Array.isArray(resumo.fontes)
-    ? resumo.fontes
-    : [];
+  const conteudo = [
+    "ELORA — RESUMO DE TRIAGEM EXPERIMENTAL",
 
-  return [
-    "ELORA — RESUMO DA TRIAGEM EXPERIMENTAL",
     "",
-    "Documento de teste. Não constitui diagnóstico.",
+
+    `Data: ${formatarDataTriagem(
+      registro.criadoEm
+    )}`,
+
+    `Identificador: ${registro.id}`,
+
+    `Relatos registrados: ${registro.totalRelatos}`,
+
     "",
+
+    "Documento experimental de teste.",
+
+    "Não constitui diagnóstico psicológico.",
+
+    "",
+
     "SÍNTESE DO RELATO",
-    resumo.sintese || "Não informada.",
+
+    resumo.sintese,
+
     "",
+
     "CONTEXTO",
-    resumo.contexto || "Não informado.",
+
+    resumo.contexto ||
+      "Não informado.",
+
     "",
-    "MANIFESTAÇÕES MENCIONADAS",
 
-    ...manifestacoes.map((item) => {
-      const evidencias = Array.isArray(
-        item.evidenciasDoRelato
-      )
-        ? item.evidenciasDoRelato
-        : [];
+    "RELATOS ORGANIZADOS",
 
-      return [
-        item.descricao || "Não informada.",
-        `Evidências: ${evidencias.join("; ")}`,
-        `Ressalva: ${item.ressalva || ""}`,
+    ...resumo.manifestacoes.flatMap(
+      item => [
+        item.descricao,
+
+        ...item.evidenciasDoRelato,
+
+        item.ressalva,
+
         "",
-      ].join("\n");
-    }),
-
-    "",
-    "INFORMAÇÕES A ESCLARECER",
-    ...lacunas,
-    "",
-    "REFERÊNCIAS RELACIONADAS",
-
-    ...fontes.map(
-      (fonte) =>
-        `${fonte.titulo || "Referência"} — ${
-          fonte.url || "Sem URL"
-        }`
+      ]
     ),
 
     "",
-    resumo.aviso || "",
-    resumo.avisoTeste || "",
+
+    "INFORMAÇÕES A ESCLARECER",
+
+    ...resumo.lacunas,
+
+    "",
+
+    resumo.aviso,
+
+    resumo.avisoTeste,
+
   ].join("\n");
+
+  const arquivo =
+    new Blob(
+      [conteudo],
+
+      {
+        type:
+          "text/plain;charset=utf-8",
+      }
+    );
+
+  const url =
+    URL.createObjectURL(
+      arquivo
+    );
+
+  const link =
+    document.createElement("a");
+
+  link.href = url;
+
+  link.download =
+    `elora-triagem-${registro.id.slice(0, 8)}.txt`;
+
+  document.body.appendChild(
+    link
+  );
+
+  link.click();
+
+  link.remove();
+
+  window.setTimeout(
+    () =>
+      URL.revokeObjectURL(url),
+
+    1000
+  );
 }
 
 // =====================================================
-// COMPONENTE PRINCIPAL
+// VISUALIZAÇÃO INDIVIDUAL
 // =====================================================
 
-export default function TriagemResumo() {
-  const navigate = useNavigate();
-  const { state } = useLocation();
+function ResumoPaciente({
+  usuario,
+}) {
+  const navigate =
+    useNavigate();
 
-  const resumo = state?.resumo ?? null;
+  const [parametros] =
+    useSearchParams();
 
-  const [saindo, setSaindo] = useState(false);
-  const [erro, setErro] = useState("");
+  const [saindo, setSaindo] =
+    useState(false);
 
-  const destinoInicio = auth.currentUser
-    ? "/cliente"
-    : "/";
+  const [erro, setErro] =
+    useState("");
+
+  const id =
+    parametros.get("id");
+
+  // O histórico já foi consultado
+  // pelo componente AcessoTriagem.
+
+  const registro =
+    obterTriagemTemporaria(
+      usuario.uid,
+
+      id
+    );
 
   // ===================================================
   // SAIR DA CONTA
   // ===================================================
 
-  async function sairDaConta() {
+  async function sair() {
     if (saindo) return;
 
+    const confirmado =
+      window.confirm(
+        "Deseja sair da sua conta? " +
+        "Suas triagens concluídas permanecerão registradas."
+      );
+
+    if (!confirmado) {
+      return;
+    }
+
     setSaindo(true);
+
     setErro("");
 
     try {
-      if (auth.currentUser) {
-        await signOut(auth);
-      }
+      await signOut(auth);
 
-      navigate("/login", {
-        replace: true,
-      });
+      navigate(
+        "/login",
+
+        {
+          replace: true,
+        }
+      );
+
     } catch {
       setErro(
-        "Não foi possível sair da conta. Tente novamente."
+        "Não foi possível sair da conta. " +
+        "Tente novamente."
       );
-    } finally {
+
       setSaindo(false);
     }
   }
 
   // ===================================================
-  // BUSCAR PSICÓLOGO
+  // BAIXAR DOCUMENTO
   // ===================================================
 
-  function buscarPsicologo() {
-    navigate(
-      auth.currentUser
-        ? "/cliente"
-        : "/login",
-      {
-        replace: true,
-      }
-    );
+  function exportarResumo() {
+    if (
+      !registro ||
+
+      saindo ||
+
+      auth.currentUser?.uid !==
+        usuario.uid
+    ) {
+      return;
+    }
+
+    const confirmado =
+      window.confirm(
+        "Deseja baixar uma cópia do seu resumo de triagem? " +
+        "O arquivo ficará armazenado neste dispositivo."
+      );
+
+    if (!confirmado) {
+      return;
+    }
+
+    try {
+      setErro("");
+
+      baixarResumo(
+        registro
+      );
+
+    } catch {
+      setErro(
+        "Não foi possível exportar o resumo."
+      );
+    }
   }
 
   // ===================================================
-  // BAIXAR RESUMO
+  // REGISTRO NÃO DISPONÍVEL
   // ===================================================
 
-  function baixarResumo() {
-    if (!resumo) return;
-
-    const conteudo = montarTextoResumo(resumo);
-
-    const arquivo = new Blob([conteudo], {
-      type: "text/plain;charset=utf-8",
-    });
-
-    const url = URL.createObjectURL(arquivo);
-
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "elora-resumo-triagem.txt";
-
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-
-    setTimeout(() => {
-      URL.revokeObjectURL(url);
-    }, 1000);
-  }
-
-  // ===================================================
-  // ACESSO DIRETO SEM RESUMO
-  // ===================================================
-
-  if (!resumo) {
+  if (!registro) {
     return (
-      <div className="tf-page">
-        <header className="tf-header">
-          <Link
-            to="/"
-            className="tf-brand"
-            aria-label="Elora — início"
-          >
-            <img
-              src="/images/logo-elora.png"
-              alt=""
-            />
-            <span>elora</span>
-          </Link>
+      <EstruturaTriagem
+        usuario={usuario}
 
-          <Link
-            to={destinoInicio}
-            className="tf-header-exit"
-          >
-            Voltar ao início
-            <span aria-hidden="true">×</span>
-          </Link>
-        </header>
+        voltarPara="/triagem"
 
-        <main className="tf-indisponivel">
-          <p className="tf-eyebrow">
-            SEU ESPAÇO DE CUIDADO
-          </p>
+        voltarTexto="Voltar à triagem"
 
-          <h1>Resumo não disponível</h1>
+        ocupado={saindo}
 
-          <p>
-            Não encontramos os dados da triagem
-            nesta navegação. Como o histórico
-            ainda não está integrado ao Firebase,
-            o resumo não pode ser recuperado aqui.
-          </p>
+        onSair={sair}
+      >
 
-          <Link
-            to="/triagem"
-            className="tf-btn tf-btn-primary"
-          >
-            Voltar à triagem
-          </Link>
+        <main className="el-triagem-acesso">
+
+          <div className="el-triagem-card">
+
+            <span className="el-triagem-icone-grande">
+
+              <IconeTriagem
+                nome="documento"
+                tamanho={30}
+              />
+
+            </span>
+
+            <h1>
+              Resumo não disponível
+            </h1>
+
+            <p>
+              Não foi possível localizar esta
+              triagem entre os registros disponíveis
+              da sua conta.
+            </p>
+
+            <p>
+              Retorne ao histórico para consultar
+              suas triagens concluídas.
+            </p>
+
+            <Link
+              to="/triagem"
+
+              className="el-triagem-btn el-triagem-btn-primary"
+            >
+              Voltar às minhas triagens
+            </Link>
+
+            {erro && (
+
+              <p role="alert">
+                {erro}
+              </p>
+
+            )}
+
+          </div>
+
         </main>
-      </div>
+
+      </EstruturaTriagem>
     );
   }
 
+  const resumo =
+    registro.resumo;
+
   // ===================================================
-  // INTERFACE — TRIAGEM CONCLUÍDA
+  // INTERFACE PRINCIPAL
   // ===================================================
 
   return (
-    <div className="tf-page">
+    <EstruturaTriagem
+      usuario={usuario}
 
-      {/* =============================================
-          CABEÇALHO
-      ============================================= */}
+      voltarPara="/triagem"
 
-      <header className="tf-header">
+      voltarTexto="Minhas triagens"
 
-        <Link
-          to="/"
-          className="tf-brand"
-          aria-label="Elora — início"
-        >
-          <img
-            src="/images/logo-elora.png"
-            alt=""
-          />
+      ocupado={saindo}
 
-          <span>elora</span>
-        </Link>
+      onSair={sair}
+    >
 
-        <Link
-          to={destinoInicio}
-          className="tf-header-exit"
-        >
-          Sair da triagem
-          <span aria-hidden="true">×</span>
-        </Link>
+      <main className="etf-container">
 
-      </header>
+        {/* BANNER */}
 
-      {/* =============================================
-          CONTEÚDO
-      ============================================= */}
+        <section className="etf-hero">
 
-      <main className="tf-layout">
+          <span className="etf-hero-icon">
 
-        {/* ===========================================
-            ESQUERDA — TRIAGEM CONCLUÍDA
-        =========================================== */}
+            <IconeTriagem
+              nome="check"
+              tamanho={30}
+            />
 
-        <section
-          className="tf-left"
-          aria-labelledby="tf-titulo"
-        >
-          <div
-            className="tf-watermark"
-            aria-hidden="true"
-          />
+          </span>
 
-          <p className="tf-eyebrow">
-            UM ESPAÇO PARA VOCÊ
-          </p>
+          <div>
 
-          <h1 id="tf-titulo">
-            Triagem
-            <br />
-            <em>concluída.</em>
-          </h1>
-
-          <p className="tf-description">
-            Você compartilhou um relato fictício,
-            e a Elora organizou as informações
-            para apoiar a compreensão inicial,
-            sem atribuir diagnósticos.
-          </p>
-
-          <p className="tf-academic-note">
-            <span aria-hidden="true">✳</span>
-
-            Protótipo do TCC. Use apenas
-            relatos fictícios.
-          </p>
-        </section>
-
-        {/* ===========================================
-            DIREITA — OBRIGADO POR COMPARTILHAR
-        =========================================== */}
-
-        <section
-          className="tf-card"
-          aria-labelledby="tf-agradecimento"
-        >
-
-          {/* TÍTULO E CORAÇÃO */}
-
-          <div className="tf-card-heading">
-
-            <span className="tf-heart">
-              <IconeCoracao />
-            </span>
-
-            <h2 id="tf-agradecimento">
-              Obrigado por{" "}
-              <em>compartilhar!!</em>
-            </h2>
-
-          </div>
-
-          {/* MENSAGEM PRINCIPAL */}
-
-          <h3 className="tf-card-title">
-            Seu cuidado pode continuar
-            no seu ritmo.
-          </h3>
-
-          <p className="tf-card-description">
-            Conheça os psicólogos disponíveis
-            e escolha, com calma, um profissional
-            para lhe atender.
-          </p>
-
-          {/* =========================================
-              AÇÕES
-          ========================================= */}
-
-          <div className="tf-actions">
-
-            <button
-              type="button"
-              className="tf-btn tf-btn-secondary"
-              onClick={sairDaConta}
-              disabled={saindo}
-            >
-              {saindo
-                ? "Saindo..."
-                : "Sair da conta"}
-            </button>
-
-            <button
-              type="button"
-              className="tf-btn tf-btn-primary"
-              onClick={buscarPsicologo}
-              disabled={saindo}
-            >
-              Buscar psicólogo
-
-              <IconeSeta />
-            </button>
-
-          </div>
-
-          {erro && (
-            <p
-              className="tf-error"
-              role="alert"
-            >
-              {erro}
+            <p className="el-triagem-eyebrow">
+              SEU ESPAÇO DE CUIDADO
             </p>
-          )}
 
-          {/* =========================================
-              HISTÓRICO DE TRIAGENS
-          ========================================= */}
-
-          <div className="tf-divider" />
-
-          <div className="tf-history">
-
-            <span className="tf-info-icon">
-              <IconeInformacao />
-            </span>
+            <h1>
+              Triagem <em>concluída.</em>
+            </h1>
 
             <p>
-              Em breve, seu histórico de triagens
-              estará disponível na aba{" "}
-              <strong>Triagens</strong> da sua conta,
-              para realizar uma nova triagem ou
-              baixar seus resumos.
-
-              <span className="tf-history-warning">
-                Nesta versão de teste, o histórico
-                ainda não é salvo automaticamente.
-              </span>
+              Confira as informações organizadas
+              durante sua conversa com a Elora.
+              Seu resumo está registrado na sua conta.
             </p>
 
           </div>
 
-          {/* DOWNLOAD TEMPORÁRIO DISCRETO */}
-
-
-
         </section>
 
+        <div className="etf-layout">
+
+          {/* COLUNA PRINCIPAL */}
+
+          <section className="etf-main">
+
+            <div className="el-triagem-card">
+
+              {/* CABEÇALHO DO RESUMO */}
+
+              <div className="etf-heading">
+
+                <span className="etf-icon">
+
+                  <IconeTriagem
+                    nome="documento"
+                    tamanho={24}
+                  />
+
+                </span>
+
+                <div>
+
+                  <h2>
+                    Seu resumo de triagem
+                  </h2>
+
+                  <small>
+
+                    {formatarDataTriagem(
+                      registro.criadoEm
+                    )}
+
+                    {" · "}
+
+                    {registro.totalRelatos}
+
+                    {" relato(s)"}
+
+                  </small>
+
+                </div>
+
+                <span className="el-triagem-status el-triagem-status-concluida">
+                  Concluída
+                </span>
+
+              </div>
+
+              <div className="etf-divider" />
+
+              {/* SÍNTESE DO RELATO */}
+
+              <section className="etf-section">
+
+                <h3>
+                  Síntese do relato
+                </h3>
+
+                <div className="etf-summary">
+
+                  {resumo.sintese}
+
+                </div>
+
+              </section>
+
+              {/* CONTEXTO */}
+
+              {resumo.contexto && (
+
+                <section className="etf-section">
+
+                  <h3>
+                    Contexto
+                  </h3>
+
+                  <p>
+                    {resumo.contexto}
+                  </p>
+
+                </section>
+
+              )}
+
+              {/* RELATOS ORGANIZADOS */}
+
+              {resumo.manifestacoes.length > 0 && (
+
+                <details className="etf-details">
+
+                  <summary>
+                    Relatos organizados
+                  </summary>
+
+                  <div className="etf-detail-content">
+
+                    {resumo.manifestacoes.map(
+                      (item, indice) => (
+
+                        <div
+                          key={indice}
+
+                          className="etf-report-item"
+                        >
+
+                          <strong>
+
+                            {item.descricao ||
+
+                              `Relato ${indice + 1}`
+
+                            }
+
+                          </strong>
+
+                          {item.evidenciasDoRelato.map(
+                            (evidencia, numero) => (
+
+                              <p key={numero}>
+                                {evidencia}
+                              </p>
+
+                            )
+                          )}
+
+                          {item.ressalva && (
+
+                            <small>
+                              {item.ressalva}
+                            </small>
+
+                          )}
+
+                        </div>
+
+                      )
+                    )}
+
+                  </div>
+
+                </details>
+
+              )}
+
+              {/* INFORMAÇÕES A ESCLARECER */}
+
+              {resumo.lacunas.length > 0 && (
+
+                <details className="etf-details">
+
+                  <summary>
+                    Informações a esclarecer
+                  </summary>
+
+                  <div className="etf-detail-content">
+
+                    <ul>
+
+                      {resumo.lacunas.map(
+                        (item, indice) => (
+
+                          <li key={indice}>
+                            {item}
+                          </li>
+
+                        )
+                      )}
+
+                    </ul>
+
+                  </div>
+
+                </details>
+
+              )}
+
+              {/* AVISO EXPERIMENTAL */}
+
+              <div className="etf-disclaimer">
+
+                <IconeTriagem
+                  nome="info"
+                  tamanho={20}
+                />
+
+                <p>
+                  Este resumo foi organizado
+                  automaticamente a partir dos relatos
+                  apresentados durante a triagem
+                  experimental.
+
+                  Não constitui diagnóstico
+                  psicológico e não substitui
+                  avaliação profissional.
+                </p>
+
+              </div>
+
+            </div>
+
+          </section>
+
+          {/* COLUNA AUXILIAR */}
+
+          <aside className="etf-sidebar">
+
+            <div className="el-triagem-card">
+
+              <p className="el-triagem-eyebrow">
+                PRÓXIMOS PASSOS
+              </p>
+
+              <h2>
+                Seu cuidado continua.
+              </h2>
+
+              <p>
+                Conheça os profissionais disponíveis
+                ou retorne às suas triagens
+                quando desejar.
+              </p>
+
+              <div className="etf-actions">
+
+                {/* BUSCAR PSICÓLOGO */}
+
+                <Link
+                  to="/cliente"
+
+                  className="el-triagem-btn el-triagem-btn-primary"
+                >
+
+                  Buscar psicólogo
+
+                  <IconeTriagem
+                    nome="seta"
+                    tamanho={18}
+                  />
+
+                </Link>
+
+                {/* HISTÓRICO */}
+
+                <Link
+                  to="/triagem"
+
+                  className="el-triagem-btn el-triagem-btn-outline"
+                >
+
+                  <IconeTriagem
+                    nome="historico"
+                    tamanho={18}
+                  />
+
+                  Minhas triagens
+
+                </Link>
+
+                {/* NOVA TRIAGEM */}
+
+                <Link
+                  to="/triagem/perguntas"
+
+                  className="el-triagem-btn el-triagem-btn-outline"
+                >
+
+                  <IconeTriagem
+                    nome="adicionar"
+                    tamanho={18}
+                  />
+
+                  Realizar nova triagem
+
+                </Link>
+
+              </div>
+
+              <div className="etf-divider" />
+
+              {/* BAIXAR RESUMO */}
+
+              <button
+                type="button"
+
+                className="el-triagem-text-link etf-download"
+
+                disabled={saindo}
+
+                onClick={exportarResumo}
+              >
+
+                <IconeTriagem
+                  nome="baixar"
+                  tamanho={18}
+                />
+
+                Baixar resumo de teste
+
+              </button>
+
+              {/* SAIR */}
+
+              <button
+                type="button"
+
+                className="el-triagem-text-link etf-logout"
+
+                disabled={saindo}
+
+                onClick={sair}
+              >
+
+                {saindo
+
+                  ? "Saindo..."
+
+                  : "Sair da conta"
+                }
+
+              </button>
+
+              {erro && (
+
+                <p
+                  className="etf-error"
+                  role="alert"
+                >
+
+                  {erro}
+
+                </p>
+
+              )}
+
+            </div>
+
+            {/* HISTÓRICO PERMANENTE */}
+
+            <div className="el-triagem-notice">
+
+              <IconeTriagem
+                nome="historico"
+                tamanho={23}
+              />
+
+              <div>
+
+                <strong>
+                  Histórico de triagens
+                </strong>
+
+                <p>
+                  Esta triagem foi registrada
+                  na sua conta.
+                </p>
+
+                <p>
+                  Você poderá consultar seu resumo
+                  posteriormente ou realizar uma
+                  nova triagem quando desejar.
+                </p>
+
+                <p>
+                  Uma nova triagem não substitui
+                  os registros anteriores.
+                </p>
+
+              </div>
+
+            </div>
+
+            {/* AVISO ACADÊMICO */}
+
+            <div className="el-triagem-notice">
+
+              <IconeTriagem
+                nome="escudo"
+                tamanho={23}
+              />
+
+              <div>
+
+                <strong>
+                  Ambiente experimental
+                </strong>
+
+                <p>
+                  Utilize exclusivamente
+                  relatos fictícios.
+                  Esta funcionalidade ainda
+                  não possui validação clínica.
+                </p>
+
+              </div>
+
+            </div>
+
+          </aside>
+
+        </div>
+
       </main>
-    </div>
+
+    </EstruturaTriagem>
+  );
+}
+
+// =====================================================
+// COMPONENTE PROTEGIDO
+//
+// Consulta o histórico persistente antes de
+// disponibilizar o resumo solicitado.
+// =====================================================
+
+export default function TriagemResumo() {
+  return (
+    <AcessoTriagem
+      carregarHistorico={true}
+    >
+
+      {usuario => (
+
+        <ResumoPaciente
+          key={usuario.uid}
+          usuario={usuario}
+        />
+
+      )}
+
+    </AcessoTriagem>
   );
 }
