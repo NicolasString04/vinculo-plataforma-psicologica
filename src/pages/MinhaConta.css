@@ -1335,9 +1335,60 @@
   object-position: center;
   border-radius: 50%;
 }
-/* Mantém o menu central na mesma posição da home (que tem a seta da conta). */
-@media (min-width: 911px) {
-  .mc-topbar-acoes {
-    padding-right: 20px;
-  }
+
+.mc-conta-wrap {
+  position: relative;
+}
+
+.mc-avatar-botao {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 24px;
+  background: transparent;
+  color: #fff;
+}
+
+.mc-sino-indicador {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid #3a1346;
+  border-radius: 50%;
+  background: #f0a85e;
+}
+
+.mc-popover-lista {
+  display: grid;
+  gap: 8px;
+  right: 0;
+}
+
+.mc-popover-lista p,
+.mc-popover-lista small {
+  margin: 0;
+  color: #77637e;
+  font-size: 12px;
+}
+
+.mc-popover-lista a,
+.mc-popover-lista button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid #d8a7e2;
+  border-radius: 12px;
+  background: #fff;
+  color: #6f2c91;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
 }

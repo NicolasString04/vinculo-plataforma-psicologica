@@ -27,6 +27,9 @@ import {
 
 import { auth, db } from "../firebase";
 import { requisitosSenha } from "./RequisitosSenha";
+import usePlantaoPaciente from "../hooks/usePlantaoPaciente";
+import { usePropostasPaciente } from "./cliente/AgendamentoPaciente";
+import { tituloPlantao } from "./cliente/PlantaoPaciente";
 import "./MinhaConta.css";
 
 // =====================================================
@@ -499,6 +502,20 @@ export default function MinhaConta() {
 
   const [notificacoes, setNotificacoes] =
     useState(false);
+
+  const [menuConta, setMenuConta] =
+    useState(false);
+
+  const propostasPaciente =
+    usePropostasPaciente(perfil?.uid);
+
+  const plantaoPaciente =
+    usePlantaoPaciente(perfil?.uid);
+
+  const qtdPropostas =
+    propostasPaciente.pronto
+      ? propostasPaciente.quantidade
+      : 0;
 
   const [
     formSenhaAberto,
@@ -1172,38 +1189,112 @@ export default function MinhaConta() {
                 className="mc-icone-topo"
                 aria-label="Avisos"
                 aria-expanded={notificacoes}
-                onClick={() =>
-                  setNotificacoes(
-                    (valor) => !valor
-                  )
-                }
+                onClick={() => {
+                  setNotificacoes((valor) => !valor);
+                  setMenuConta(false);
+                }}
+                style={{ position: "relative" }}
               >
                 <Icone nome="sino" />
+
+                {(qtdPropostas > 0 ||
+                  plantaoPaciente.notificacao) && (
+                  <span
+                    className="mc-sino-indicador"
+                    aria-hidden="true"
+                  />
+                )}
               </button>
 
               {notificacoes && (
-                <div className="mc-popover">
-                  A central de notificações será
-                  integrada ao sistema de atendimentos.
+                <div className="mc-popover mc-popover-lista">
+                  <strong>Notificações</strong>
+
+                  {qtdPropostas > 0 && (
+                    <>
+                      <p>
+                        <strong>
+                          {qtdPropostas === 1
+                            ? "Nova proposta de atendimento"
+                            : `${qtdPropostas} propostas de atendimento`}
+                        </strong>
+                        <br />
+                        Você possui sessões aguardando sua confirmação.
+                      </p>
+
+                      <Link
+                        to="/cliente/atendimentos"
+                        state={{ aba: "recebidos" }}
+                      >
+                        Ver propostas
+                      </Link>
+                    </>
+                  )}
+
+                  {plantaoPaciente.notificacao && (
+                    <>
+                      <p>
+                        {tituloPlantao(plantaoPaciente.notificacao)}
+                        {" · "}
+                        {plantaoPaciente.notificacao.psicologoNome ||
+                          "Plantão"}
+                      </p>
+
+                      <Link to="/cliente/atendimentos">
+                        Ver solicitação
+                      </Link>
+                    </>
+                  )}
+
+                  {qtdPropostas === 0 &&
+                    !plantaoPaciente.notificacao && (
+                      <p>Nenhuma notificação no momento.</p>
+                    )}
                 </div>
               )}
             </div>
 
             {/* FOTO REAL OU INICIAIS */}
 
-            <span
-              className="mc-avatar-topo"
-              title={perfil.nome}
-            >
-              {fotoURL ? (
-                <img
-                  src={fotoURL}
-                  alt=""
-                />
-              ) : (
-                iniciais(perfil.nome)
+            <div className="mc-conta-wrap">
+              <button
+                type="button"
+                className="mc-avatar-botao"
+                aria-label="Abrir menu da conta"
+                aria-expanded={menuConta}
+                onClick={() => {
+                  setMenuConta((valor) => !valor);
+                  setNotificacoes(false);
+                }}
+              >
+                <span
+                  className="mc-avatar-topo"
+                  title={perfil.nome}
+                >
+                  {fotoURL ? (
+                    <img
+                      src={fotoURL}
+                      alt=""
+                    />
+                  ) : (
+                    iniciais(perfil.nome)
+                  )}
+                </span>
+
+                <span aria-hidden="true">⌄</span>
+              </button>
+
+              {menuConta && (
+                <div className="mc-popover mc-popover-lista">
+                  <strong>{perfil.nome}</strong>
+                  <small>{perfil.email}</small>
+
+                  <button type="button" onClick={sair}>
+                    Sair da conta
+                  </button>
+                </div>
               )}
-            </span>
+            </div>
           </div>
         </div>
       </header>
