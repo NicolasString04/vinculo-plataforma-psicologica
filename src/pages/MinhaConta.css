@@ -65,28 +65,15 @@
 .mc-topbar {
   position: relative;
   z-index: 20;
-
   color: #fff;
-
-  background: linear-gradient(
-    105deg,
-    #55205f 0%,
-    #3c1149 80%,
-    #431550 100%
-  );
+  background: linear-gradient(105deg, #572166, #32113f 78%);
 }
 
 .mc-topbar-interno {
   display: flex;
   align-items: center;
-
-  gap: clamp(14px, 2.5vw, 36px);
-
-  width: min(
-    1490px,
-    calc(100% - 70px)
-  );
-
+  gap: clamp(20px, 3vw, 45px);
+  width: min(1460px, calc(100% - 64px));
   min-height: 70px;
   margin-inline: auto;
 }
@@ -96,32 +83,25 @@
 .mc-logo {
   display: inline-flex;
   align-items: center;
-
   gap: 8px;
   flex-shrink: 0;
+  text-decoration: none;
 }
 
 .mc-logo img {
-  width: 39px;
-  height: 39px;
-
+  width: 40px;
+  height: 40px;
   object-fit: contain;
   filter: brightness(0) invert(1);
 }
 
 .mc-logo span {
   color: #fff;
-
-  font-family: var(
-    --elora-heading-font,
-    Georgia,
-    serif
-  );
-
+  font-family: var(--elora-heading-font, Georgia, serif);
   font-size: 43px;
   font-weight: 700;
   line-height: 1;
-  letter-spacing: -1.5px;
+  letter-spacing: -1.8px;
 }
 
 /* NAVEGAÇÃO */
@@ -130,30 +110,22 @@
   display: flex;
   align-items: center;
   justify-content: center;
-
   flex: 1;
-  gap: clamp(5px, 1vw, 17px);
+  gap: clamp(8px, 1.5vw, 19px);
   min-width: 0;
 }
 
 .mc-nav a {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-
-  gap: 8px;
-
-  min-height: 40px;
-  padding: 9px 13px;
-
+  gap: 7px;
+  padding: 11px 12px;
   border-radius: 999px;
-
   color: #fff;
-
+  text-decoration: none;
   font-size: 13px;
   font-weight: 700;
   white-space: nowrap;
-
   transition: background 0.2s ease;
 }
 
@@ -167,16 +139,9 @@
 }
 
 .mc-nav a.mc-nav-ativo {
-  color: #4d1b61;
-  background: #efcff6;
-
-  box-shadow:
-    0 5px 14px rgba(
-      32,
-      5,
-      41,
-      0.1
-    );
+  color: #fff;
+  background: rgba(172, 73, 191, 0.66);
+  box-shadow: none;
 }
 
 /* HEADER — AÇÕES */
@@ -184,8 +149,7 @@
 .mc-topbar-acoes {
   display: flex;
   align-items: center;
-
-  gap: 16px;
+  gap: 14px;
   margin-left: auto;
 }
 
@@ -247,21 +211,16 @@
 .mc-avatar-topo {
   display: grid;
   place-items: center;
-
   flex-shrink: 0;
-
-  width: 42px;
-  height: 42px;
-
-  border: 1px solid #d8a7e2;
+  width: 39px;
+  height: 39px;
+  border: 1px solid #c68ed8;
   border-radius: 50%;
   overflow: hidden;
-
-  background: #a34bb6;
+  background: #9040ac;
   color: #fff;
-
   font-weight: 800;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .mc-avatar-topo img {
@@ -1124,10 +1083,10 @@
    RESPONSIVIDADE — NOTEBOOKS
 ===================================================== */
 
-@media (max-width: 1290px) {
+@media (max-width: 1250px) {
   .mc-topbar-interno {
     width: calc(100% - 36px);
-    gap: 13px;
+    gap: 18px;
   }
 
   .mc-nav {
@@ -1135,12 +1094,12 @@
   }
 
   .mc-nav a {
-    gap: 5px;
-    padding: 9px 8px;
-
+    padding: 10px 8px;
     font-size: 12px;
   }
+}
 
+@media (max-width: 1290px) {
   .mc-layout {
     grid-template-columns:
       minmax(230px, 270px)
@@ -1375,4 +1334,10 @@
   object-fit: cover;
   object-position: center;
   border-radius: 50%;
+}
+/* Mantém o menu central na mesma posição da home (que tem a seta da conta). */
+@media (min-width: 911px) {
+  .mc-topbar-acoes {
+    padding-right: 20px;
+  }
 }

@@ -52,35 +52,26 @@
 .ma-header {
   position: relative;
   z-index: 20;
-
-  background: linear-gradient(
-    105deg,
-    #5a205f 0%,
-    #421448 70%,
-    #37123f 100%
-  );
-
+  background: linear-gradient(105deg, #572166, #32113f 78%);
   color: #fff;
 }
 
 .ma-header-interno {
   display: flex;
   align-items: center;
-  gap: 28px;
-
-  width: min(1490px, calc(100% - 64px));
-  min-height: 74px;
-
+  gap: clamp(20px, 3vw, 45px);
+  width: min(1460px, calc(100% - 64px));
+  min-height: 70px;
   margin: auto;
 }
 
 .ma-marca {
   display: inline-flex;
   align-items: center;
-
-  gap: 9px;
+  gap: 8px;
   color: #fff;
   flex-shrink: 0;
+  text-decoration: none;
 }
 
 .ma-marca img {
@@ -111,30 +102,23 @@
   display: flex;
   align-items: center;
   justify-content: center;
-
-  gap: clamp(7px, 1.7vw, 23px);
+  gap: clamp(8px, 1.5vw, 19px);
   flex: 1;
-
   min-width: 0;
 }
 
 .ma-nav a {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-
   gap: 7px;
-  padding: 11px 13px;
-
+  padding: 11px 12px;
   border-radius: 999px;
-
   color: #fff;
-
+  text-decoration: none;
   font-size: 13px;
   font-weight: 700;
   white-space: nowrap;
-
-  transition: background 180ms ease;
+  transition: background 0.2s ease;
 }
 
 .ma-nav a:hover {
@@ -142,10 +126,9 @@
 }
 
 .ma-nav .ma-nav-ativo {
-  color: #472056;
-  background: #f0d8f8;
-
-  box-shadow: 0 4px 12px rgba(25, 5, 36, 0.12);
+  color: #fff;
+  background: rgba(172, 73, 191, 0.66);
+  box-shadow: none;
 }
 
 /* CONTA */
@@ -159,29 +142,25 @@
 .ma-conta-botao {
   display: inline-flex;
   align-items: center;
-
-  gap: 7px;
-  padding: 4px 7px;
-
+  gap: 8px;
+  padding: 0;
   border: 0;
+  border-radius: 24px;
   background: transparent;
   color: #fff;
 }
 
 .ma-iniciais {
+  position: relative;
   overflow: hidden;
   display: grid;
   place-items: center;
-
-  width: 42px;
-  height: 42px;
-
-  border: 1px solid #cf92de;
+  width: 39px;
+  height: 39px;
+  border: 1px solid #c68ed8;
   border-radius: 50%;
-
-  background: #9639a7;
+  background: #9040ac;
   color: #fff;
-
   font-size: 13px;
   font-weight: 800;
 }
@@ -1223,21 +1202,23 @@
    RESPONSIVIDADE — NOTEBOOKS
 ===================================================== */
 
-@media (max-width: 1280px) {
+@media (max-width: 1250px) {
   .ma-header-interno {
     width: calc(100% - 36px);
-    gap: 13px;
+    gap: 18px;
   }
 
   .ma-nav {
-    gap: 3px;
+    gap: 2px;
   }
 
   .ma-nav a {
-    font-size: 11px;
-    padding: 10px 9px;
+    font-size: 12px;
+    padding: 10px 8px;
   }
+}
 
+@media (max-width: 1280px) {
   .ma-atendimento {
     grid-template-columns:
       60px
@@ -1516,4 +1497,11 @@
 
 .ma-iniciais {
   position: relative;
+}
+
+/* Mantém o menu central na mesma posição da home (que tem o sino). */
+@media (min-width: 981px) {
+  .ma-nav {
+    margin-right: 52px;
+  }
 }
