@@ -93,16 +93,16 @@ export default function Atendimentos() {
             <tbody>
               {visiveis.map((a) => (
                 <tr key={a.id}>
-                  <td>{a.psicologo}</td>
-                  <td>{a.paciente}</td>
-                  <td>{a.tipo === "espontaneo" ? "Plantão" : "Agendado"}</td>
-                  <td>{dataHora(a.inicioEm)}</td>
-                  <td>
+                  <td data-label="Psicólogo">{a.psicologo}</td>
+                  <td data-label="Paciente">{a.paciente}</td>
+                  <td data-label="Tipo">{a.tipo === "espontaneo" ? "Plantão" : "Agendado"}</td>
+                  <td data-label="Início">{dataHora(a.inicioEm)}</td>
+                  <td data-label="Situação">
                     <span className="adm-tag">
                       {ROTULO_STATUS_ATENDIMENTO[a.status] ?? a.status}
                     </span>
                   </td>
-                  <td>{dataHora(a.criadoEm)}</td>
+                  <td data-label="Criado em">{dataHora(a.criadoEm)}</td>
                 </tr>
               ))}
 

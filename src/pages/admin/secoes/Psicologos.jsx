@@ -122,7 +122,7 @@ export default function Psicologos() {
             <tbody>
               {visiveis.map((p) => (
                 <tr key={p.uid}>
-                  <td>
+                  <td data-label="Nome">
                     <button
                       type="button"
                       className="adm-link"
@@ -132,15 +132,15 @@ export default function Psicologos() {
                     </button>
                     {p.contaTeste && <span className="adm-tag">teste</span>}
                   </td>
-                  <td>{p.crp || "—"}</td>
-                  <td>
+                  <td data-label="CRP">{p.crp || "—"}</td>
+                  <td data-label="Situação">
                     {ROTULO_STATUS[p.statusVerificacao] ?? p.statusVerificacao}
                     {bloqueado(p) && (
                       <span className="adm-tag adm-tag-aviso">bloqueado</span>
                     )}
                   </td>
-                  <td>{dataCurta(p.criadoEm)}</td>
-                  <td className="adm-acoes">
+                  <td data-label="Cadastro">{dataCurta(p.criadoEm)}</td>
+                  <td data-label="Ações" className="adm-acoes">
                     <button type="button" onClick={() => setDetalhe(p)}>
                       Ver
                     </button>

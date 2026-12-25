@@ -109,17 +109,17 @@ export default function Pacientes() {
             <tbody>
               {visiveis.map((p) => (
                 <tr key={p.uid}>
-                  <td>{p.nome || "—"}</td>
-                  <td>{p.email || "—"}</td>
-                  <td>{dataCurta(p.criadoEm)}</td>
-                  <td>
+                  <td data-label="Nome">{p.nome || "—"}</td>
+                  <td data-label="E-mail">{p.email || "—"}</td>
+                  <td data-label="Cadastro">{dataCurta(p.criadoEm)}</td>
+                  <td data-label="Situação">
                     {p.bloqueado ? (
                       <span className="adm-tag adm-tag-aviso">bloqueado</span>
                     ) : (
                       <span className="adm-tag adm-tag-ok">ativo</span>
                     )}
                   </td>
-                  <td className="adm-acoes">
+                  <td data-label="Ações" className="adm-acoes">
                     <button
                       type="button"
                       className="adm-perigo"

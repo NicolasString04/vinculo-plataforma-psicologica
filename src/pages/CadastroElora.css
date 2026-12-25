@@ -1193,3 +1193,11 @@
     transition: none !important;
   }
 }
+
+
+/* Celular: os enfeites do fundo não podem criar rolagem lateral */
+@media (max-width: 980px) {
+  .cadastro-elora-page {
+    overflow-x: clip;
+  }
+}

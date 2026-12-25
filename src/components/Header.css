@@ -187,6 +187,12 @@
   outline-offset: 4px;
 }
 
+/* "Entrar" dentro do menu: só aparece em celulares pequenos */
+
+.elora-nav-entrar {
+  display: none;
+}
+
 /* =========================================================
    NOTEBOOKS
 ========================================================= */
@@ -275,6 +281,21 @@
     background: rgba(255, 255, 255, 0.10);
     opacity: 1;
   }
+
+  .elora-navigation a.elora-nav-entrar {
+    display: none;
+  }
+
+  /* Alvo de toque confortável para o menu */
+  .elora-menu-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .elora-navigation a,
+  .elora-navigation button {
+    min-height: 44px;
+  }
 }
 
 /* TELAS PEQUENAS */
@@ -282,6 +303,13 @@
 @media (max-width: 480px) {
   .elora-login-button {
     display: none;
+  }
+
+  /* O botão do topo some; "Entrar" passa a ser o 1º item do menu */
+  .elora-navigation a.elora-nav-entrar {
+    display: block;
+    font-weight: 700;
+    background: rgba(255, 255, 255, 0.14);
   }
 
   .elora-register-button {

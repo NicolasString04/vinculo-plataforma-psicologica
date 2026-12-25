@@ -48,7 +48,8 @@
 }
 
 .al-marca {
-  display: inline-flex;
+  display: flex;
+  width: fit-content;
   align-items: center;
   gap: 10px;
   margin-bottom: 18px;

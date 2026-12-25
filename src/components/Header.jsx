@@ -46,6 +46,14 @@ export default function Header({ onAccountClick }) {
           }`}
           aria-label="Navegação principal"
         >
+          <Link
+            to="/login"
+            className="elora-nav-entrar"
+            onClick={closeMenu}
+          >
+            Entrar
+          </Link>
+
           <a
             href="/#como-funciona"
             onClick={closeMenu}

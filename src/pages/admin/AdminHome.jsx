@@ -50,6 +50,7 @@ export default function AdminHome() {
 
   const [estado, setEstado] = useState("carregando");
   const [usuario, setUsuario] = useState(null);
+  const [menuAberto, setMenuAberto] = useState(false);
 
   useEffect(
     () =>
@@ -132,17 +133,40 @@ export default function AdminHome() {
   return (
     <div className="adm-layout">
       <aside className="adm-lateral">
-        <Link className="adm-marca" to="/admin" aria-label="Painel Elora">
-          <img src="/images/logo-elora.png" alt="" />
-          <span>Elora</span>
-        </Link>
+        <div className="adm-lateral-topo">
+          <Link
+            className="adm-marca"
+            to="/admin"
+            aria-label="Painel Elora"
+            onClick={() => setMenuAberto(false)}
+          >
+            <img src="/images/logo-elora.png" alt="" />
+            <span>Elora</span>
+          </Link>
 
-        <nav aria-label="Seções do painel">
+          <button
+            type="button"
+            className="adm-menu-btn"
+            aria-label={menuAberto ? "Fechar menu" : "Abrir menu"}
+            aria-expanded={menuAberto}
+            aria-controls="adm-menu"
+            onClick={() => setMenuAberto((v) => !v)}
+          >
+            {menuAberto ? "×" : "☰"}
+          </button>
+        </div>
+
+        <nav
+          id="adm-menu"
+          className={menuAberto ? "aberto" : ""}
+          aria-label="Seções do painel"
+        >
           {MENU.map((m) => (
             <NavLink
               key={m.id}
               to={m.rota}
               end={m.id === "painel"}
+              onClick={() => setMenuAberto(false)}
               className={({ isActive }) =>
                 isActive ? "ativo" : ""
               }

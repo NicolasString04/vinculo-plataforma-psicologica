@@ -433,6 +433,7 @@
 }
 
 .adm-atividade li {
+  justify-items: start;
   display: grid;
   grid-template-columns: 110px 1fr auto;
   align-items: center;
@@ -666,6 +667,11 @@
 
 .adm-erro { background: #fde8e8; color: #8a1c1c; }
 .adm-alerta { background: #fff4dc; color: #6b4a00; }
+
+/* Texto corrido com trecho em negrito: não pode virar colunas */
+.adm-alerta {
+  display: block;
+}
 .adm-sucesso { background: #d8f2e5; color: #1f6b46; }
 
 .adm-nota {
@@ -719,44 +725,101 @@
   font-size: 0.9rem;
 }
 
-/* ---------- Telas pequenas ---------- */
+/* ---------- Celular e tablet ---------- */
+
+.adm-lateral-topo {
+  display: block;
+}
+
+.adm-menu-btn {
+  display: none;
+}
 
 @media (max-width: 900px) {
   .adm-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
   }
 
   .adm-lateral {
-    position: static;
+    position: sticky;
+    top: 0;
+    z-index: 30;
     height: auto;
-    flex-direction: row;
+    padding: 8px 14px;
+  }
+
+  .adm-lateral-topo {
+    display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 10px;
-    overflow-x: auto;
+    justify-content: space-between;
   }
 
   .adm-marca {
     flex-direction: row;
     margin: 0;
-    font-size: 1.2rem;
+    font-size: 1.3rem;
   }
 
   .adm-marca img {
-    width: 32px;
-    height: 32px;
+    width: 34px;
+    height: 34px;
+  }
+
+  .adm-layout .adm-menu-btn {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    background: transparent;
+    color: #fff;
+    border-radius: 12px;
+    font-size: 1.5rem;
+    line-height: 1;
+  }
+
+  .adm-layout .adm-menu-btn:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
   }
 
   .adm-lateral nav {
-    display: flex;
+    display: none;
+    padding: 8px 0 6px;
+  }
+
+  .adm-lateral nav.aberto {
+    display: grid;
   }
 
   .adm-lateral nav a {
-    white-space: nowrap;
+    min-height: 46px;
   }
 
   .adm-lateral-rodape {
     display: none;
+  }
+
+  .adm-topo {
+    padding-top: 16px;
+  }
+
+  .adm-topo h1 {
+    font-size: 1.35rem;
+  }
+
+  .adm-layout button,
+  .adm-aviso button {
+    min-height: 40px;
+  }
+
+  .adm-filtros input,
+  .adm-filtros select,
+  .adm-campo-linha select {
+    min-height: 44px;
+    font-size: 16px; /* evita o zoom automático do iPhone */
   }
 
   .adm-atividade li {
@@ -766,5 +829,88 @@
 
   .adm-layout .adm-reporte-topo {
     grid-template-columns: 1fr;
+    justify-items: start;
+    gap: 6px;
+  }
+}
+
+@media (max-width: 700px) {
+  .adm-selo {
+    display: none;
+  }
+
+  .adm-conteudo {
+    padding-inline: 14px;
+  }
+
+  .adm-painel {
+    padding: 16px;
+  }
+
+  .adm-hbarras li {
+    grid-template-columns: 84px 1fr 28px;
+  }
+
+  /* Tabelas viram cartões: cada linha fica legível sem rolar de lado */
+  .adm-tabela,
+  .adm-tabela tbody {
+    display: block;
+  }
+
+  .adm-tabela thead {
+    display: none;
+  }
+
+  .adm-tabela tr {
+    display: grid;
+    gap: 6px;
+    margin-bottom: 10px;
+    padding: 12px;
+    border: 1px solid var(--adm-borda);
+    border-radius: 12px;
+  }
+
+  .adm-tabela td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    padding: 2px 0;
+    border: 0;
+    text-align: right;
+  }
+
+  .adm-tabela td::before {
+    content: attr(data-label);
+    flex: none;
+    color: var(--adm-muted);
+    font-weight: 600;
+    text-align: left;
+  }
+
+  .adm-tabela td:not([data-label])::before {
+    display: none;
+  }
+
+  .adm-tabela td.adm-acoes {
+    justify-content: flex-start;
+    padding-top: 8px;
+  }
+
+  .adm-tabela td.adm-acoes::before {
+    display: none;
+  }
+
+  .adm-tabela td.adm-vazio {
+    display: block;
+  }
+
+  .adm-dl {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .adm-dl dd {
+    margin-bottom: 8px;
   }
 }
