@@ -1952,3 +1952,31 @@
     transition-duration: 0.01ms !important;
   }
 }
+/* Menu lateral acompanha a rolagem (computador): fica à vista abaixo da barra
+   superior, com "Precisa de ajuda?" sempre no rodapé da tela. */
+@media (min-width: 901px) {
+  .ps-sidebar {
+    position: sticky;
+    top: 86px;
+    align-self: start;
+
+    height: calc(100vh - 104px);
+    margin-bottom: 0;
+    padding: 26px 15px 22px;
+    gap: 16px;
+
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+
+  .ps-sidebar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .ps-ajuda {
+    flex-shrink: 0;
+    margin-top: auto;
+    margin-bottom: 0;
+  }
+}
