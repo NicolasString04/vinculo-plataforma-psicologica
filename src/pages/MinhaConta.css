@@ -63,8 +63,9 @@
 ===================================================== */
 
 .mc-topbar {
-  position: relative;
-  z-index: 20;
+  position: sticky;
+  top: 0;
+  z-index: 40;
   color: #fff;
   background: linear-gradient(105deg, #572166, #32113f 78%);
 }

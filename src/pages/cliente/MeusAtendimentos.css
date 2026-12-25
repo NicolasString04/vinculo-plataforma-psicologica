@@ -50,8 +50,9 @@
 ===================================================== */
 
 .ma-header {
-  position: relative;
-  z-index: 20;
+  position: sticky;
+  top: 0;
+  z-index: 40;
   background: linear-gradient(105deg, #572166, #32113f 78%);
   color: #fff;
 }
