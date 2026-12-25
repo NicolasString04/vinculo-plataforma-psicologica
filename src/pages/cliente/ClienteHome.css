@@ -81,8 +81,10 @@
    HEADER
 ===================================================== */
 
+/* Sem caixa própria: o header sticky passa a acompanhar a página inteira
+   (o banner já tem seu próprio position: relative). */
 .eh-topo {
-  position: relative;
+  display: contents;
 }
 
 .eh-header {
