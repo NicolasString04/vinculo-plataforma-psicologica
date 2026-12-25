@@ -53,6 +53,10 @@ import PacientesPsicologo from "./PacientesPsicologo";
 import RelatoriosPsicologo from "./RelatoriosPsicologo";
 import AgendamentoPsicologo from "./AgendamentoPsicologo";
 
+import Paginacao, {
+  usePaginacao,
+} from "../../components/Paginacao";
+
 import "./PsicologoHome.css";
 
 // =====================================================
@@ -1894,6 +1898,9 @@ export default function PsicologoHome() {
     usuario?.uid,
   ]);
 
+  const paginacaoRegistros = usePaginacao(concluidos);
+
+
   const avaliacoes =
     useAvaliacoesAtendimentos(
       podeRegistrar
@@ -3530,7 +3537,7 @@ export default function PsicologoHome() {
 
                   <div className="ps-solicitacoes-lista">
 
-                    {concluidos.map(item => {
+                    {paginacaoRegistros.itens.map(item => {
                       const registro =
                         avaliacoes.porId[item.id];
 
@@ -3656,6 +3663,11 @@ export default function PsicologoHome() {
                     })}
 
                   </div>
+
+                  <Paginacao
+                    controle={paginacaoRegistros}
+                    rotulo="registros"
+                  />
 
                 </>
 
