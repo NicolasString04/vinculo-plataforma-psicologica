@@ -90,19 +90,20 @@
   align-items: center;
   gap: clamp(18px, 3vw, 44px);
 
-  width: min(1500px, calc(100% - 48px));
+  /* Barra de ponta a ponta, como o cabeçalho do paciente */
+  width: 100%;
   min-height: 70px;
-  margin-inline: auto;
-  padding: 8px 25px;
+  margin-inline: 0;
+  padding: 8px max(25px, calc((100% - 1500px) / 2 + 25px));
 
   color: #fff;
   background: rgba(42, 11, 48, 0.97);
 
-  border: 1px solid rgba(236, 191, 246, 0.15);
-  border-top: 0;
-  border-radius: 0 0 23px 23px;
+  border: 0;
+  border-bottom: 1px solid rgba(236, 191, 246, 0.15);
+  border-radius: 0;
 
-  box-shadow: 0 10px 32px rgba(20, 2, 28, 0.3);
+  box-shadow: 0 8px 26px rgba(20, 2, 28, 0.28);
 }
 
 .ps-marca {
@@ -1620,7 +1621,7 @@
 
 @media (max-width: 1100px) {
   .ps-topbar {
-    width: calc(100% - 22px);
+    width: 100%;
   }
 
   .ps-nav-superior {
