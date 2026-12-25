@@ -24,6 +24,10 @@ import {
   buscarPacientesVinculados,
 } from "../../services/acessosPacientesBeta";
 
+import Paginacao, {
+  usePaginacao,
+} from "../../components/Paginacao";
+
 import "./RelatoriosPsicologo.css";
 
 // ======================================================
@@ -1081,6 +1085,11 @@ function RelatoriosConteudo({
     filtroStatus,
   ]);
 
+  const paginacaoRelatorios = usePaginacao(
+    lista,
+    `${filtroStatus}|${termoBusca}|${pacienteBusca?.uid || ""}`
+  );
+
   const quantidadeRascunhos =
     listaFiltradaPaciente.filter(
       (item) => item.status === "rascunho"
@@ -1546,7 +1555,7 @@ function RelatoriosConteudo({
               </thead>
 
               <tbody>
-                {lista.map((relatorio) => (
+                {paginacaoRelatorios.itens.map((relatorio) => (
                   <tr key={relatorio.id}>
                     <td>
                       <span className="rp-celula-pessoa">
@@ -1625,6 +1634,11 @@ function RelatoriosConteudo({
                 ))}
               </tbody>
             </table>
+
+            <Paginacao
+              controle={paginacaoRelatorios}
+              rotulo="relatórios"
+            />
           </div>
         )}
       </section>

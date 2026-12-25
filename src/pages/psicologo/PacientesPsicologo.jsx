@@ -24,6 +24,10 @@ import {
   permissoesAcompanhamento,
 } from "../../services/acompanhamentosFirebase";
 
+import Paginacao, {
+  usePaginacao,
+} from "../../components/Paginacao";
+
 import "./PacientesPsicologo.css";
 
 // =====================================================
@@ -1053,6 +1057,12 @@ export default function PacientesPsicologo({
     buscaLocal,
   ]);
 
+  const paginacaoPacientes =
+    usePaginacao(
+      listaDaAba,
+      `${aba}|${buscaLocal}`
+    );
+
   // ===================================================
   // PACIENTE SELECIONADO
   //
@@ -1434,19 +1444,6 @@ export default function PacientesPsicologo({
 
       aria-label="Meus Pacientes"
     >
-
-      <header className="pp-topo">
-
-        <h2>
-          Meus Pacientes
-        </h2>
-
-        <p>
-          Seu espaço profissional, organizado em
-          um só lugar.
-        </p>
-
-      </header>
 
       <div className="pp-painel">
 
@@ -1971,7 +1968,7 @@ export default function PacientesPsicologo({
 
                   {listaDaAba.length > 0 ? (
 
-                    listaDaAba.map(
+                    paginacaoPacientes.itens.map(
                       paciente => {
                         const selecionado =
                           !pacienteDaBusca &&
@@ -2082,6 +2079,11 @@ export default function PacientesPsicologo({
                     </div>
 
                   ) : null}
+
+                  <Paginacao
+                    controle={paginacaoPacientes}
+                    rotulo="pacientes"
+                  />
 
                 </>
 

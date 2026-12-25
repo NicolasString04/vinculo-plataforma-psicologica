@@ -1208,13 +1208,17 @@ export default function AgendaPsicologo({
 
                       <strong>
                         <Icone nome="history" tamanho={16} />
-                        Outros agendamentos do paciente
+                        {historicoPaciente.length >= 5
+                          ? "Últimos 5 agendamentos do paciente"
+                          : historicoPaciente.length === 1
+                            ? "Último agendamento do paciente"
+                            : `Últimos ${historicoPaciente.length} agendamentos do paciente`}
                       </strong>
 
                       <ul className="ag-historico-lista">
 
                         {historicoPaciente
-                          .slice(0, 6)
+                          .slice(0, 5)
                           .map(item => (
 
                             <li key={item.id}>
