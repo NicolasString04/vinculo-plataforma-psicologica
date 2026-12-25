@@ -1702,3 +1702,27 @@
     transition: none !important;
   }
 }
+/* Modal de novo relatório / edição: ocupa quase a página toda. */
+@media (min-width: 901px) {
+  .rp-overlay:not(.rp-overlay-detalhe) {
+    padding: 18px;
+  }
+
+  .rp-overlay:not(.rp-overlay-detalhe) .rp-modal {
+    width: min(1760px, 100%);
+    height: calc(100dvh - 36px);
+    max-height: none;
+  }
+
+  .rp-overlay:not(.rp-overlay-detalhe) .rp-modal-scroll {
+    padding: 24px 36px 16px;
+  }
+
+  .rp-overlay:not(.rp-overlay-detalhe) .rp-box-anotacoes textarea {
+    min-height: clamp(360px, 52vh, 720px);
+  }
+
+  .rp-overlay:not(.rp-overlay-detalhe) .rp-triagem-vazia {
+    min-height: clamp(360px, 52vh, 720px);
+  }
+}
