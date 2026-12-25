@@ -5,6 +5,7 @@ import {
   useState,
 } from "react";
 
+import { imprimirRelatorio } from "../../utils/imprimirRelatorio";
 import {
   addDoc,
   collection,
@@ -595,6 +596,31 @@ function VisualizarRelatorio({
                   Editar rascunho
                 </button>
               )}
+
+            <button
+              type="button"
+              className="rp-detalhe-botao-pdf"
+              onClick={() =>
+                imprimirRelatorio({
+                  titulo: "Relatório de atendimento",
+                  paciente:
+                    relatorio.pacienteNome ||
+                    "Paciente não informado",
+                  data: exibirData(
+                    relatorio.dataAtendimento
+                  ),
+                  hora: relatorio.horaAtendimento,
+                  status: exibirStatus(relatorio.status),
+                  profissional:
+                    relatorio.profissionalNome ||
+                    "Profissional não informado",
+                  anotacoes: relatorio.anotacoes,
+                })
+              }
+            >
+              <Icone nome="arquivo" tamanho={17} />
+              Salvar PDF / Imprimir
+            </button>
 
             <button
               type="button"

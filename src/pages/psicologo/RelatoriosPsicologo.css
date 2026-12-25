@@ -1756,3 +1756,24 @@
     overflow: auto;
   }
 }
+
+.rp-detalhe-botao-pdf {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #9b3fb8, #6f2c91);
+  color: #fff;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.rp-detalhe-botao-pdf:hover {
+  filter: brightness(1.08);
+}
