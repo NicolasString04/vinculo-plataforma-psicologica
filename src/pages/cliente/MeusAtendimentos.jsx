@@ -775,6 +775,7 @@ export default function MeusAtendimentos() {
   const [detalheId, setDetalheId] = useState(null);
   const [menuAberto, setMenuAberto] = useState(false);
   const [contaAberta, setContaAberta] = useState(false);
+  const [sinoAberto, setSinoAberto] = useState(false);
 
   const [
     agendamentosReais,
@@ -847,6 +848,7 @@ export default function MeusAtendimentos() {
         setAvaliacaoId(null);
         setMenuAberto(false);
         setContaAberta(false);
+        setSinoAberto(false);
 
         if (!conta) {
           setCarregando(false);
@@ -1460,6 +1462,91 @@ export default function MeusAtendimentos() {
             </Link>
           </nav>
 
+          <div className="ma-acoes">
+
+          <div className="ma-sino-wrap">
+
+            <button
+              type="button"
+              className="ma-sino-botao"
+              aria-label={`Notificações: ${(contadores.recebidos || 0) + (plantao.notificacao ? 1 : 0)} pendentes`}
+              aria-expanded={sinoAberto}
+              onClick={() => {
+                setSinoAberto(atual => !atual);
+                setContaAberta(false);
+              }}
+            >
+              <Icone nome="bell" tamanho={20} />
+
+              {((contadores.recebidos || 0) > 0 ||
+                plantao.notificacao) && (
+                <span
+                  className="ma-sino-indicador"
+                  aria-hidden="true"
+                />
+              )}
+            </button>
+
+            {sinoAberto && (
+              <div className="ma-conta-popover">
+
+                <strong>Notificações</strong>
+
+                {(contadores.recebidos || 0) > 0 && (
+                  <>
+                    <p>
+                      <strong>
+                        {contadores.recebidos === 1
+                          ? "Nova proposta de atendimento"
+                          : `${contadores.recebidos} propostas de atendimento`}
+                      </strong>
+                      <br />
+                      Você possui sessões aguardando sua confirmação.
+                    </p>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAba("recebidos");
+                        setSinoAberto(false);
+                      }}
+                    >
+                      Ver propostas
+                    </button>
+                  </>
+                )}
+
+                {plantao.notificacao && (
+                  <>
+                    <p>
+                      {tituloPlantao(plantao.notificacao)}
+                      {" · "}
+                      {plantao.notificacao.psicologoNome ||
+                        "Plantão"}
+                    </p>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEstadoPlantaoAberto(true);
+                        setSinoAberto(false);
+                      }}
+                    >
+                      Ver solicitação
+                    </button>
+                  </>
+                )}
+
+                {(contadores.recebidos || 0) === 0 &&
+                  !plantao.notificacao && (
+                    <p>Nenhuma notificação no momento.</p>
+                  )}
+
+              </div>
+            )}
+
+          </div>
+
           <div className="ma-conta-wrap">
 
             <button
@@ -1467,9 +1554,10 @@ export default function MeusAtendimentos() {
               className="ma-conta-botao"
               aria-expanded={contaAberta}
               aria-label="Abrir menu da conta"
-              onClick={() =>
-                setContaAberta(atual => !atual)
-              }
+              onClick={() => {
+                setContaAberta(atual => !atual);
+                setSinoAberto(false);
+              }}
             >
               <AvatarPerfil
                 className="ma-iniciais"
@@ -1498,6 +1586,8 @@ export default function MeusAtendimentos() {
 
               </div>
             )}
+
+          </div>
 
           </div>
 

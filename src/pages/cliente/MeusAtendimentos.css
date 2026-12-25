@@ -1499,9 +1499,49 @@
   position: relative;
 }
 
-/* Mantém o menu central na mesma posição da home (que tem o sino). */
-@media (min-width: 981px) {
-  .ma-nav {
-    margin-right: 52px;
+.ma-acoes {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.ma-acoes .ma-conta-wrap {
+  margin-left: 0;
+}
+
+.ma-sino-wrap {
+  position: relative;
+}
+
+.ma-sino-botao {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #fff;
+}
+
+.ma-sino-indicador {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid #3a1346;
+  border-radius: 50%;
+  background: #f0a85e;
+}
+
+@media (max-width: 980px) {
+  .ma-acoes {
+    margin-left: 0;
   }
 }
