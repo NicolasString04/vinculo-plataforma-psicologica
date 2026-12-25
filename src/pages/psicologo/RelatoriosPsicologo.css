@@ -1755,6 +1755,25 @@
     min-height: 0;
     overflow: auto;
   }
+
+  /* Histórico: faixa compacta que nunca é espremida; aberto,
+     rola só a lista, sem empurrar o restante. */
+  .rp-overlay:not(.rp-overlay-detalhe) .rp-historico {
+    flex: none;
+    margin-top: 12px;
+  }
+
+  .rp-overlay:not(.rp-overlay-detalhe) .rp-historico > button {
+    align-items: center;
+    min-height: 48px;
+    padding: 12px 21px;
+    line-height: 1.2;
+  }
+
+  .rp-overlay:not(.rp-overlay-detalhe) .rp-historico-conteudo {
+    max-height: min(190px, 24vh);
+    overflow-y: auto;
+  }
 }
 
 .rp-detalhe-botao-pdf {
