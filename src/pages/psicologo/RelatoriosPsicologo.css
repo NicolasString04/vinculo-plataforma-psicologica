@@ -1707,27 +1707,52 @@
     transition: none !important;
   }
 }
-/* Modal de novo relatório / edição: ocupa quase a página toda. */
+/* Modal de novo relatório / edição: ocupa quase a página toda,
+   sem rolagem — as anotações e a triagem preenchem o espaço livre. */
 @media (min-width: 901px) {
   .rp-overlay:not(.rp-overlay-detalhe) {
-    padding: 18px;
+    padding: 14px;
   }
 
   .rp-overlay:not(.rp-overlay-detalhe) .rp-modal {
     width: min(1760px, 100%);
-    height: calc(100dvh - 36px);
+    height: calc(100dvh - 28px);
     max-height: none;
   }
 
+  .rp-overlay:not(.rp-overlay-detalhe) .rp-modal-topo {
+    padding: 16px 28px 13px;
+  }
+
   .rp-overlay:not(.rp-overlay-detalhe) .rp-modal-scroll {
-    padding: 24px 36px 16px;
+    display: flex;
+    flex-direction: column;
+    padding: 16px 32px 12px;
+  }
+
+  .rp-overlay:not(.rp-overlay-detalhe) .rp-dados {
+    flex: none;
+    margin-bottom: 14px;
+  }
+
+  .rp-overlay:not(.rp-overlay-detalhe) .rp-corpo-duas-colunas {
+    flex: 1 1 auto;
+    min-height: 240px;
+  }
+
+  .rp-overlay:not(.rp-overlay-detalhe) .rp-box-anotacoes,
+  .rp-overlay:not(.rp-overlay-detalhe) .rp-box-triagem {
+    min-height: 0;
+    overflow: hidden;
   }
 
   .rp-overlay:not(.rp-overlay-detalhe) .rp-box-anotacoes textarea {
-    min-height: clamp(360px, 52vh, 720px);
+    min-height: 120px;
+    resize: none;
   }
 
   .rp-overlay:not(.rp-overlay-detalhe) .rp-triagem-vazia {
-    min-height: clamp(360px, 52vh, 720px);
+    min-height: 0;
+    overflow: auto;
   }
 }
