@@ -249,13 +249,16 @@
 }
 
 .eh-avatar-header img {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 50% 22%;
-  transform: scale(1.35);
-  transform-origin: 50% 28%;
+}
+
+.eh-avatar-header {
+  position: relative;
 }
 
 /* POPOVERS */
