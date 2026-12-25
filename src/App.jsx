@@ -20,6 +20,8 @@ import { PosTriagem } from "./pages/Portais";
 import ClienteHome from "./pages/cliente/ClienteHome";
 import MeusAtendimentos from "./pages/cliente/MeusAtendimentos";
 import PsicologoHome from "./pages/psicologo/PsicologoHome";
+import AdminHome from "./pages/admin/AdminHome";
+import AdminLogin from "./pages/admin/AdminLogin";
 
 import SalaAtendimentoDemo
   from "./pages/atendimento/SalaAtendimento";
@@ -90,6 +92,18 @@ export default function App() {
             element={<PsicologoHome />}
           />
 
+          {/* PAINEL ADMINISTRATIVO */}
+
+          <Route
+            path="/admin/login"
+            element={<AdminLogin />}
+          />
+
+          <Route
+            path="/admin/:aba?"
+            element={<AdminHome />}
+          />
+
           {/* CENTRAL DE TRIAGEM */}
 
           <Route
@@ -156,4 +170,4 @@ export default function App() {
       </ControleSessaoElora>
     </BrowserRouter>
   );
-}
+}

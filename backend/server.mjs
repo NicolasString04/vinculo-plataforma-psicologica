@@ -38,6 +38,10 @@ import {
 } from "./profissional.mjs";
 
 import {
+  processarAdmin,
+} from "./admin.mjs";
+
+import {
   criarControleRequisicoes,
 } from "./limitesRequisicoes.mjs";
 
@@ -531,6 +535,26 @@ export function criarServidor() {
         }
 
         // =============================================
+        // API ADMINISTRATIVA
+        //
+        // Exige permissão `admin` no token.
+        // =============================================
+
+        if (
+          req.url?.startsWith(
+            "/api/admin/"
+          )
+        ) {
+          return await controle.executar(
+            req,
+
+            res,
+
+            processarAdmin
+          );
+        }
+
+        // =============================================
         // API PROFISSIONAL
         //
         // Catálogo
@@ -856,4 +880,4 @@ if (
   servidor.on("close", () => {
     clearInterval(limpeza);
   });
-}
+}

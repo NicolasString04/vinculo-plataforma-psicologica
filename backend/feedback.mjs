@@ -7,7 +7,10 @@ import {
 } from "firebase-admin/app";
 
 import { getAuth } from "firebase-admin/auth";
-import { getFirestore } from "firebase-admin/firestore";
+import {
+  getFirestore,
+  FieldValue,
+} from "firebase-admin/firestore";
 
 import { randomUUID } from "node:crypto";
 
@@ -541,8 +544,46 @@ function nomeArea(area) {
 }
 
 // ================================================
-// ENVIO DO E-MAIL
+// REGISTRO PARA O PAINEL ADMINISTRATIVO
+//
+// Guarda título, descrição e metadados. Os anexos
+// seguem apenas por e-mail (somente os nomes ficam).
 // ================================================
+
+async function salvarReportes(
+  feedback,
+  identificacao,
+  uid,
+  protocolo
+) {
+  try {
+    const banco = obterFirebaseFirestore();
+    const lote = banco.batch();
+
+    feedback.relatos.forEach((relato, indice) => {
+      lote.set(
+        banco.collection("reportes").doc(),
+        {
+          protocolo,
+          ordem: indice + 1,
+          tipo: relato.tipo,
+          titulo: relato.titulo,
+          descricao: relato.descricao,
+          area: feedback.area,
+          tipoConta: identificacao.tipo,
+          usuarioUid: uid,
+          anexos: relato.nomesArquivos.length,
+          status: "novo",
+          criadoEm: FieldValue.serverTimestamp(),
+        }
+      );
+    });
+
+    await lote.commit();
+  } catch {
+    console.error("[Elora Feedback] falha_registro_reporte");
+  }
+}
 
 // ================================================
 // ENVIO DO E-MAIL
@@ -767,6 +808,16 @@ export async function processarFeedback(req, res) {
       identificacao
     );
 
+    // 6.1 Guardar o relato para o painel administrativo.
+    // Falha aqui não impede a confirmação do envio.
+
+    await salvarReportes(
+      feedback,
+      identificacao,
+      usuarioAutenticado.uid,
+      protocolo
+    );
+
     // 7. Confirmar o envio
 
     return responder(200, {
@@ -798,4 +849,4 @@ export async function processarFeedback(req, res) {
         : "Não foi possível encaminhar o feedback. Tente novamente.",
     });
   }
-}
+}

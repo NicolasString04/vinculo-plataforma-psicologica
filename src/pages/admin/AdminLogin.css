@@ -1,0 +1,184 @@
+.al-root {
+  --al-roxo: #742394;
+  --al-escuro: #2c1038;
+  --al-muted: #685875;
+  --al-borda: #e3d6ea;
+
+  position: relative;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  overflow: hidden;
+  color: var(--al-escuro);
+  font-family: var(--elora-body-font, "Inter", system-ui, sans-serif);
+
+  background:
+    radial-gradient(
+      1200px 600px at 15% -10%,
+      rgba(150, 70, 180, 0.55),
+      transparent 60%
+    ),
+    radial-gradient(
+      900px 500px at 100% 100%,
+      rgba(95, 40, 120, 0.7),
+      transparent 60%
+    ),
+    linear-gradient(135deg, #22082b, #3a1648 55%, #5a2b70);
+}
+
+.al-brilho {
+  position: absolute;
+  inset: auto -120px -160px auto;
+  width: 420px;
+  height: 420px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.06);
+  filter: blur(2px);
+  pointer-events: none;
+}
+
+.al-cartao {
+  position: relative;
+  width: min(100%, 420px);
+  padding: 34px 32px 28px;
+  background: rgba(255, 252, 255, 0.97);
+  border-radius: 20px;
+  box-shadow: 0 30px 80px rgba(20, 4, 28, 0.45);
+}
+
+.al-marca {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+  color: var(--al-roxo);
+  font-size: 1.4rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.al-marca img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+}
+
+.al-selo {
+  display: inline-block;
+  margin: 0 0 8px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #efe3f5;
+  color: var(--al-roxo);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.al-cartao h1 {
+  margin: 0 0 6px;
+  font-size: 1.7rem;
+  line-height: 1.15;
+}
+
+.al-sub {
+  margin: 0 0 22px;
+  color: var(--al-muted);
+  font-size: 0.92rem;
+}
+
+.al-cartao form {
+  display: grid;
+  gap: 6px;
+}
+
+.al-cartao label {
+  margin-top: 8px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.al-cartao input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 11px 13px;
+  border: 1px solid var(--al-borda);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--al-escuro);
+  font: inherit;
+}
+
+.al-cartao input:focus {
+  outline: 3px solid rgba(116, 35, 148, 0.25);
+  border-color: var(--al-roxo);
+}
+
+.al-senha {
+  position: relative;
+}
+
+.al-senha input {
+  padding-right: 84px;
+}
+
+.al-ver {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  border: 0;
+  background: transparent;
+  color: var(--al-roxo);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.al-erro {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fde8e8;
+  color: #8a1c1c;
+  font-size: 0.88rem;
+}
+
+.al-entrar {
+  margin-top: 14px;
+  padding: 12px;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #8a2fb0, #5f1c80);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s;
+  box-shadow: 0 10px 24px rgba(95, 28, 128, 0.35);
+}
+
+.al-entrar:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.al-entrar:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.al-rodape {
+  margin: 20px 0 0;
+  text-align: center;
+  color: var(--al-muted);
+  font-size: 0.85rem;
+}
+
+.al-rodape a {
+  color: var(--al-roxo);
+  font-weight: 600;
+}

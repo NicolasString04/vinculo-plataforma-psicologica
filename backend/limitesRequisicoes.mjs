@@ -42,6 +42,58 @@ const ROTAS = new Map([
     "/api/feedback",
     ["POST", "feedback", 10, HORA],
   ],
+
+  // Painel administrativo.
+
+  [
+    "/api/admin/resumo",
+    ["GET", "admin", 30, MINUTO],
+  ],
+
+  [
+    "/api/admin/psicologos",
+    ["GET", "admin", 30, MINUTO],
+  ],
+
+  [
+    "/api/admin/psicologos/status",
+    ["POST", "admin", 20, MINUTO],
+  ],
+
+  [
+    "/api/admin/pacientes",
+    ["GET", "admin", 30, MINUTO],
+  ],
+
+  [
+    "/api/admin/pacientes/status",
+    ["POST", "admin", 20, MINUTO],
+  ],
+
+  [
+    "/api/admin/reportes",
+    ["GET", "admin", 30, MINUTO],
+  ],
+
+  [
+    "/api/admin/reportes/status",
+    ["POST", "admin", 30, MINUTO],
+  ],
+
+  [
+    "/api/admin/atendimentos",
+    ["GET", "admin", 30, MINUTO],
+  ],
+
+  [
+    "/api/admin/admins",
+    ["GET", "admin", 20, MINUTO],
+  ],
+
+  [
+    "/api/admin/admins/alterar",
+    ["POST", "admin", 10, MINUTO],
+  ],
 ]);
 
 // Acompanhamento psicologico — BETA 0.3.
@@ -369,4 +421,4 @@ export function criarControleRequisicoes({
   return {
     executar,
   };
-}
+}
