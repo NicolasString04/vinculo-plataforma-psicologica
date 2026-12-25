@@ -1796,3 +1796,11 @@
 .rp-detalhe-botao-pdf:hover {
   filter: brightness(1.08);
 }
+
+.rp-detalhe-profissional small {
+  display: block;
+  margin-top: 2px;
+  color: #7a5a8a;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+}

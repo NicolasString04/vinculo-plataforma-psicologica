@@ -28,6 +28,7 @@ export function imprimirRelatorio({
   hora,
   status,
   profissional,
+  crp,
   anotacoes,
 }) {
   const quadro = document.createElement("iframe");
@@ -60,6 +61,7 @@ export function imprimirRelatorio({
     <dt>Paciente</dt><dd>${esc(paciente)}</dd>
     <dt>Data do atendimento</dt><dd>${esc(data)}${hora ? " · " + esc(hora) : ""}</dd>
     <dt>Profissional</dt><dd>${esc(profissional)}</dd>
+    ${crp ? `<dt>CRP</dt><dd>${esc(crp)}</dd>` : ""}
     <dt>Situação</dt><dd>${esc(status)}</dd>
   </dl>
   <h2>Anotações</h2>

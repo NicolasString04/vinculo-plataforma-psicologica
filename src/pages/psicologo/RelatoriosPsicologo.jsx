@@ -326,6 +326,7 @@ function VisualizarRelatorio({
   relatorio,
   onFechar,
   onEditar,
+  crp = "",
 }) {
   const modalRef = useRef(null);
   const fecharRef = useRef(null);
@@ -550,6 +551,8 @@ function VisualizarRelatorio({
                 {relatorio.profissionalNome ||
                   "Profissional não informado"}
               </strong>
+
+              {crp && <small>CRP {crp}</small>}
             </div>
           </section>
         </div>
@@ -614,6 +617,7 @@ function VisualizarRelatorio({
                   profissional:
                     relatorio.profissionalNome ||
                     "Profissional não informado",
+                  crp,
                   anotacoes: relatorio.anotacoes,
                 })
               }
@@ -1978,6 +1982,7 @@ function RelatoriosConteudo({
       {visualizando && (
         <VisualizarRelatorio
           relatorio={visualizando}
+          crp={crp}
           onFechar={() => setVisualizando(null)}
           onEditar={
             !aberto &&
