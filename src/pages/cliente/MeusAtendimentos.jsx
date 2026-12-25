@@ -1462,7 +1462,7 @@ export default function MeusAtendimentos() {
             </Link>
           </nav>
 
-          <div className="ma-acoes">
+          <div className="ma-topo-acoes">
 
           <div className="ma-sino-wrap">
 
