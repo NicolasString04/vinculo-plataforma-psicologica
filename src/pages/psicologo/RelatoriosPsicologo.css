@@ -613,17 +613,22 @@
 }
 
 .rp-select-agenda {
-  margin-top: 7px;
-
+  /* Ocupa o lugar do campo "Sem atendimento selecionado" */
+  display: block;
   width: 100%;
+  min-height: 53px;
 
-  padding: 7px;
+  padding: 8px 13px;
 
   border: 1px solid #cda6de;
+  border-radius: 12px;
 
   background: #fffaff;
+  color: #2a123b;
 
-  border-radius: 8px;
+  font: inherit;
+  font-size: 0.87rem;
+  font-weight: 700;
 }
 
 .rp-auxiliar {

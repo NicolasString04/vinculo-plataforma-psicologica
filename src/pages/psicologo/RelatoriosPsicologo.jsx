@@ -1737,15 +1737,20 @@ function RelatoriosConteudo({
                     Data e horário do atendimento
                   </label>
 
-                  <div className="rp-campo-fixo">
-                    {carregandoAgenda
-                      ? "Buscando agendamentos..."
-                      : quando?.data
-                        ? `${exibirData(quando.data)} • ${quando.hora || "—"}`
-                        : "Sem atendimento selecionado"}
-                  </div>
+                  {(vinculoBloqueado ||
+                    carregandoAgenda ||
+                    agendamentos.length === 0) && (
+                    <div className="rp-campo-fixo">
+                      {carregandoAgenda
+                        ? "Buscando agendamentos..."
+                        : quando?.data
+                          ? `${exibirData(quando.data)} • ${quando.hora || "—"}`
+                          : "Sem atendimento selecionado"}
+                    </div>
+                  )}
 
                   {!vinculoBloqueado &&
+                    !carregandoAgenda &&
                     agendamentos.length > 0 && (
                       <select
                         className="rp-select-agenda"
