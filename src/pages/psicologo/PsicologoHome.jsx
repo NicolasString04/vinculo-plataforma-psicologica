@@ -1041,6 +1041,32 @@ function ResumoAcompanhamentos({
 // COMPONENTE PRINCIPAL
 // =====================================================
 
+// Calcula o "top" do menu lateral fixo: nunca abaixo de 86px (barra superior)
+// e, se o menu for mais alto que a tela, sobe o bastante para o fim aparecer.
+function acompanharLateral(el) {
+  if (!el) return undefined;
+
+  const ajustar = () => {
+    const topo = Math.min(
+      86,
+      window.innerHeight - el.offsetHeight - 16
+    );
+
+    el.style.setProperty("--ps-side-top", `${topo}px`);
+  };
+
+  ajustar();
+
+  const observador = new ResizeObserver(ajustar);
+  observador.observe(el);
+  window.addEventListener("resize", ajustar);
+
+  return () => {
+    observador.disconnect();
+    window.removeEventListener("resize", ajustar);
+  };
+}
+
 export default function PsicologoHome() {
   const navigate = useNavigate();
 
@@ -2521,7 +2547,7 @@ export default function PsicologoHome() {
 
         {/* MENU LATERAL */}
 
-        <aside className="ps-sidebar">
+        <aside className="ps-sidebar" ref={acompanharLateral}>
 
           <div className="ps-identidade">
 
