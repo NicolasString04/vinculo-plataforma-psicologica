@@ -15,6 +15,12 @@ import {
   origemSolicitacao,
 } from "../../services/agendamentosFirebase";
 
+import {
+  carregarBloqueios,
+  salvarBloqueios,
+  LIMITE_LEMBRETE,
+} from "../../services/bloqueiosAgendaFirebase";
+
 import BotaoEntrarSessao
   from "../atendimento/BotaoEntrarSessao";
 
@@ -136,6 +142,13 @@ function Icone({ nome, tamanho = 20 }) {
 
     left: (
       <path d="m15 18-6-6 6-6" />
+    ),
+
+    lock: (
+      <>
+        <rect x="5" y="11" width="14" height="10" rx="2" />
+        <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+      </>
     ),
 
     right: (
@@ -271,6 +284,113 @@ export default function AgendaPsicologo({
   ] = useState("");
 
   const cancelandoRef = useRef(false);
+
+  // ===================================================
+  // BLOQUEIO DE DIAS
+  // ===================================================
+
+  const [bloqueios, setBloqueios] = useState({});
+  const [modoBloqueio, setModoBloqueio] = useState(false);
+  const [diasMarcados, setDiasMarcados] = useState([]);
+  const [lembreteBloqueio, setLembreteBloqueio] = useState("");
+  const [salvandoBloqueio, setSalvandoBloqueio] = useState(false);
+  const [erroBloqueio, setErroBloqueio] = useState("");
+  const [avisoBloqueio, setAvisoBloqueio] = useState("");
+
+  useEffect(() => {
+    if (!uid) return undefined;
+
+    let vivo = true;
+
+    carregarBloqueios(uid)
+      .then(dias => {
+        if (vivo) setBloqueios(dias);
+      })
+      .catch(() => {
+        if (vivo) {
+          setErroBloqueio(
+            "Não foi possível carregar os dias bloqueados."
+          );
+        }
+      });
+
+    return () => {
+      vivo = false;
+    };
+  }, [uid]);
+
+  function alternarModoBloqueio() {
+    setModoBloqueio(atual => !atual);
+    setDiasMarcados([]);
+    setLembreteBloqueio("");
+    setErroBloqueio("");
+    setAvisoBloqueio("");
+  }
+
+  function marcarDia(iso) {
+    setAvisoBloqueio("");
+
+    setDiasMarcados(atuais =>
+      atuais.includes(iso)
+        ? atuais.filter(d => d !== iso)
+        : [...atuais, iso].sort()
+    );
+  }
+
+  async function gravarBloqueios(novos, mensagemOk) {
+    setSalvandoBloqueio(true);
+    setErroBloqueio("");
+
+    try {
+      const salvo = await salvarBloqueios(uid, novos);
+
+      setBloqueios(salvo);
+      setDiasMarcados([]);
+      setLembreteBloqueio("");
+      setAvisoBloqueio(mensagemOk);
+      setModoBloqueio(false);
+
+    } catch {
+      setErroBloqueio(
+        "Não foi possível salvar o bloqueio. Verifique sua conexão e se as regras do Firestore foram publicadas."
+      );
+
+    } finally {
+      setSalvandoBloqueio(false);
+    }
+  }
+
+  function confirmarBloqueio(comLembrete) {
+    if (!diasMarcados.length || salvandoBloqueio) return;
+
+    const novos = { ...bloqueios };
+    const texto = comLembrete
+      ? lembreteBloqueio.trim()
+      : "";
+
+    for (const dia of diasMarcados) {
+      novos[dia] = { lembrete: texto };
+    }
+
+    gravarBloqueios(
+      novos,
+      diasMarcados.length === 1
+        ? "Dia bloqueado."
+        : `${diasMarcados.length} dias bloqueados.`
+    );
+  }
+
+  function desbloquearMarcados() {
+    if (!diasMarcados.length || salvandoBloqueio) return;
+
+    const novos = { ...bloqueios };
+
+    for (const dia of diasMarcados) {
+      delete novos[dia];
+    }
+
+    gravarBloqueios(novos, "Dia(s) desbloqueado(s).");
+  }
 
   // ===================================================
   // ATUALIZAR RELÓGIO
@@ -706,6 +826,49 @@ export default function AgendaPsicologo({
 
           </div>
 
+          <div className="ag-bloqueio-barra">
+
+            <button
+              type="button"
+              className={`ag-bloqueio-botao ${
+                modoBloqueio ? "ativo" : ""
+              }`}
+              aria-pressed={modoBloqueio}
+              onClick={alternarModoBloqueio}
+            >
+              <Icone nome="lock" tamanho={17} />
+
+              {modoBloqueio ? "Cancelar bloqueio" : "Bloquear"}
+            </button>
+
+            {modoBloqueio && (
+              <span className="ag-bloqueio-dica">
+                {diasMarcados.length
+                  ? `${diasMarcados.length} dia(s) selecionado(s)`
+                  : "Selecione no calendário os dias que deseja bloquear."}
+              </span>
+            )}
+
+            {avisoBloqueio && (
+              <span
+                className="ag-bloqueio-ok"
+                role="status"
+              >
+                {avisoBloqueio}
+              </span>
+            )}
+
+            {erroBloqueio && (
+              <span
+                className="ag-bloqueio-erro"
+                role="alert"
+              >
+                {erroBloqueio}
+              </span>
+            )}
+
+          </div>
+
           <div className="ag-calendario-controles">
 
             <button
@@ -756,14 +919,29 @@ export default function AgendaPsicologo({
                   className={[
                     "ag-dia-mes",
                     iso === hoje ? "hoje" : "",
-                    iso === diaSelecionado
+                    !modoBloqueio && iso === diaSelecionado
                       ? "selecionado"
                       : "",
                     quantidadePorDia[iso]
                       ? "com-atendimento"
                       : "",
+                    bloqueios[iso] ? "bloqueado" : "",
+                    diasMarcados.includes(iso)
+                      ? "marcado"
+                      : "",
                   ].join(" ")}
+                  disabled={modoBloqueio && iso < hoje}
+                  aria-pressed={
+                    modoBloqueio
+                      ? diasMarcados.includes(iso)
+                      : undefined
+                  }
                   onClick={() => {
+                    if (modoBloqueio) {
+                      marcarDia(iso);
+                      return;
+                    }
+
                     selecionarDia(iso);
                     setCalendarioAberto(false);
                   }}
@@ -780,12 +958,23 @@ export default function AgendaPsicologo({
                       {" "}atendimento(s)
                     </span>
 
-                  ) : (
+                  ) : bloqueios[iso] ? null : (
 
                     <span className="ag-sem-marcador">
                       —
                     </span>
 
+                  )}
+
+                  {bloqueios[iso] && (
+                    <span
+                      className="ag-marcador-bloqueio"
+                      title={bloqueios[iso].lembrete || "Dia bloqueado"}
+                    >
+                      <Icone nome="lock" tamanho={12} />
+
+                      {bloqueios[iso].lembrete || "Bloqueado"}
+                    </span>
                   )}
 
                 </button>
@@ -802,10 +991,107 @@ export default function AgendaPsicologo({
 
           </div>
 
+          {modoBloqueio && diasMarcados.length > 0 && (
+
+            <div
+              className="ag-bloqueio-painel"
+              role="group"
+              aria-label="Confirmar bloqueio"
+            >
+
+              {diasMarcados.some(d => !bloqueios[d]) && (
+                <>
+                  <p className="ag-bloqueio-aviso">
+                    <Icone nome="lock" tamanho={16} />
+
+                    Os dias selecionados ficarão indisponíveis
+                    para novos agendamentos.
+                    Atendimentos já marcados não serão cancelados
+                    {diasMarcados.some(
+                      d => quantidadePorDia[d]
+                    )
+                      ? ` (há ${diasMarcados.reduce(
+                          (total, d) =>
+                            total + (quantidadePorDia[d] || 0),
+                          0
+                        )} atendimento(s)/proposta(s) nos dias escolhidos).`
+                      : "."}
+                  </p>
+
+                  <label
+                    className="ag-bloqueio-rotulo"
+                    htmlFor="ag-lembrete-bloqueio"
+                  >
+                    Quer adicionar um lembrete para o bloqueio?
+                  </label>
+
+                  <input
+                    id="ag-lembrete-bloqueio"
+                    type="text"
+                    className="ag-bloqueio-campo"
+                    placeholder="Viagem final de ano"
+                    maxLength={LIMITE_LEMBRETE}
+                    value={lembreteBloqueio}
+                    disabled={salvandoBloqueio}
+                    onChange={evento =>
+                      setLembreteBloqueio(evento.target.value)
+                    }
+                  />
+                </>
+              )}
+
+              <div className="ag-bloqueio-acoes">
+
+                {diasMarcados.some(d => !bloqueios[d]) && (
+                  <>
+                    <button
+                      type="button"
+                      className="ag-bloqueio-secundario"
+                      disabled={salvandoBloqueio}
+                      onClick={() => confirmarBloqueio(false)}
+                    >
+                      Não
+                    </button>
+
+                    <button
+                      type="button"
+                      className="ag-bloqueio-principal"
+                      disabled={salvandoBloqueio}
+                      onClick={() => confirmarBloqueio(true)}
+                    >
+                      {salvandoBloqueio
+                        ? "Salvando..."
+                        : "Confirmar"}
+                    </button>
+                  </>
+                )}
+
+                {diasMarcados.some(d => bloqueios[d]) && (
+                  <button
+                    type="button"
+                    className="ag-bloqueio-secundario"
+                    disabled={salvandoBloqueio}
+                    onClick={desbloquearMarcados}
+                  >
+                    Desbloquear dia(s) selecionado(s)
+                  </button>
+                )}
+
+              </div>
+
+            </div>
+
+          )}
+
           <div className="ag-legenda">
             <span>
               <i className="ag-legenda-ponto" />
               Dias com atendimentos ou propostas
+            </span>
+
+            <span>
+              <i className="ag-legenda-ponto bloqueado" />
+              Dias bloqueados
             </span>
           </div>
 

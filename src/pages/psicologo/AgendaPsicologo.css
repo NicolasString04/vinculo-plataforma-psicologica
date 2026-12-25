@@ -1018,3 +1018,188 @@
   font-size: 0.82rem;
   line-height: 1.5;
 }
+
+/* =====================================================
+   BLOQUEIO DE DIAS
+===================================================== */
+
+.ag-bloqueio-barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin: 0 0 14px;
+}
+
+.ag-bloqueio-botao {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid #b377cc;
+  border-radius: 12px;
+  background: #fffaff;
+  color: #5b2377;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.ag-bloqueio-botao:hover {
+  background: #f2e0f9;
+}
+
+.ag-bloqueio-botao.ativo {
+  border-color: transparent;
+  background: linear-gradient(135deg, #9b3fb8, #6f2c91);
+  color: #fff;
+}
+
+.ag-bloqueio-dica {
+  color: #725781;
+  font-size: 0.82rem;
+}
+
+.ag-bloqueio-ok {
+  color: #1f7a45;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.ag-bloqueio-erro {
+  color: #a1283d;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.ag-dia-mes.bloqueado {
+  background: repeating-linear-gradient(
+    135deg,
+    #f4ecf7,
+    #f4ecf7 8px,
+    #efe4f3 8px,
+    #efe4f3 16px
+  );
+  border-color: #cdb4d8;
+}
+
+.ag-dia-mes.marcado {
+  background: #e9ccf5;
+  border: 2px solid #8130a7;
+  box-shadow: 0 0 0 3px rgba(129, 48, 167, 0.15);
+}
+
+.ag-dia-mes:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ag-marcador-bloqueio {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 4px 7px;
+  overflow: hidden;
+  border-radius: 9px;
+  background: #d9c6e3;
+  color: #4a1d60;
+  font-size: 0.69rem;
+  font-weight: 800;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ag-legenda-ponto.bloqueado {
+  background: #b9a0c6;
+}
+
+.ag-bloqueio-painel {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+  padding: 16px 18px;
+  border: 1px solid #d8b8e6;
+  border-radius: 16px;
+  background: #fbf1ff;
+}
+
+.ag-bloqueio-aviso {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 0;
+  color: #5b2377;
+  font-size: 0.83rem;
+  line-height: 1.5;
+}
+
+.ag-bloqueio-aviso svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.ag-bloqueio-rotulo {
+  color: #3f1654;
+  font-size: 0.88rem;
+  font-weight: 800;
+}
+
+.ag-bloqueio-campo {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid #cda6de;
+  border-radius: 12px;
+  background: #fff;
+  color: #2a123b;
+  font: inherit;
+  font-size: 0.92rem;
+}
+
+.ag-bloqueio-campo::placeholder {
+  color: #2a123b;
+  opacity: 0.32;
+}
+
+.ag-bloqueio-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.ag-bloqueio-acoes button {
+  min-height: 42px;
+  padding: 0 20px;
+  border-radius: 12px;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.ag-bloqueio-secundario {
+  border: 1px solid #b377cc;
+  background: #fff;
+  color: #5b2377;
+}
+
+.ag-bloqueio-principal {
+  border: 0;
+  background: linear-gradient(135deg, #9b3fb8, #6f2c91);
+  color: #fff;
+}
+
+.ag-bloqueio-acoes button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+@media (max-width: 700px) {
+  .ag-bloqueio-acoes button {
+    flex: 1 1 100%;
+  }
+}

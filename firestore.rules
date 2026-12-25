@@ -1783,6 +1783,42 @@ service cloud.firestore {
     }
 
     // =================================================
+    // DIAS BLOQUEADOS NA AGENDA
+    //
+    // Somente o próprio profissional lê e grava.
+    // O backend consulta o documento (Admin SDK) para
+    // impedir novos agendamentos nas datas bloqueadas.
+    // =================================================
+
+    function bloqueioAgendaValido(uid, dados) {
+      return dados.keys().hasOnly([
+        'psicologoUid',
+        'dias',
+        'atualizadoEm'
+      ])
+        && dados.psicologoUid == uid
+        && dados.dias is map
+        && dados.dias.size() <= 366
+        && dados.atualizadoEm == request.time;
+    }
+
+    match /bloqueiosAgenda/{psicologoUid} {
+      allow get: if acessoDisponibilidade(
+        psicologoUid
+      );
+
+      allow create, update: if acessoDisponibilidade(
+        psicologoUid
+      )
+        && bloqueioAgendaValido(
+          psicologoUid,
+          request.resource.data
+        );
+
+      allow list, delete: if false;
+    }
+
+    // =================================================
     // ACOMPANHAMENTO PSICOLÓGICO — BETA 0.3
     //
     // Somente os participantes podem consultar o

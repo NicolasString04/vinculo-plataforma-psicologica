@@ -197,6 +197,27 @@ export function gerarHorariosLivres(
 }
 
 // =====================================================
+// DIAS BLOQUEADOS PELO PSICÓLOGO
+// (coleção bloqueiosAgenda/{uid} → dias: { "AAAA-MM-DD": {...} })
+// =====================================================
+
+export function diaBloqueado(snap, data) {
+  if (!snap?.exists) return false;
+
+  const dias = snap.data()?.dias;
+
+  return Boolean(
+    dias &&
+    typeof dias === "object" &&
+    Object.prototype.hasOwnProperty.call(dias, data) &&
+    dias[data]
+  );
+}
+
+const MENSAGEM_DIA_BLOQUEADO =
+  "O profissional não atende nesta data. Escolha outro dia.";
+
+// =====================================================
 // VALIDAÇÕES DO FIREBASE
 // =====================================================
 
@@ -388,6 +409,22 @@ export async function consultarHorariosLivres(
     };
   }
 
+  const bloqueio = await db
+    .doc(`bloqueiosAgenda/${psicologoUid}`)
+    .get();
+
+  if (diaBloqueado(bloqueio, data)) {
+    return {
+      configurado: true,
+      bloqueado: true,
+      data,
+      duracao: config.duracao,
+      intervalo: config.intervalo,
+      revisao: config.revisao,
+      horarios: [],
+    };
+  }
+
   return {
     configurado: true,
 
@@ -547,6 +584,14 @@ async function criar(db, conta, dados) {
           409,
           "Os horários foram alterados. Recarregue a disponibilidade."
         );
+      }
+
+      const bloqueio = await tx.get(
+        db.doc(`bloqueiosAgenda/${p}`)
+      );
+
+      if (diaBloqueado(bloqueio, data)) {
+        throw falha(409, MENSAGEM_DIA_BLOQUEADO);
       }
 
       const slot = gerarHorariosLivres(
@@ -899,6 +944,17 @@ async function decidir(
         // Conferir novamente a disponibilidade.
 
         if (!antiga) {
+          const bloqueio = await tx.get(
+            db.doc(`bloqueiosAgenda/${p}`)
+          );
+
+          if (diaBloqueado(bloqueio, a.data)) {
+            throw falha(
+              409,
+              "Esta data está bloqueada na sua agenda. Recuse a solicitação ou desbloqueie o dia."
+            );
+          }
+
           const config = configValida(
             disp,
             p
