@@ -14,6 +14,9 @@ import { auth } from "../firebase";
 import usePlantaoPaciente
   from "../hooks/usePlantaoPaciente";
 
+import useFotoPerfil from "../hooks/useFotoPerfil";
+import AvatarPerfil from "./AvatarPerfil";
+
 import {
   useMeuAcompanhamento,
 } from "../pages/cliente/MeuAcompanhamento";
@@ -167,6 +170,9 @@ export default function CabecalhoPacienteTriagem({
 
   const plantao =
     usePlantaoPaciente(usuario?.uid);
+
+  const fotoPerfil =
+    useFotoPerfil(usuario?.uid);
 
   const possuiAcompanhamento =
     acompanhamento.atual?.status === "ativo";
@@ -340,6 +346,8 @@ export default function CabecalhoPacienteTriagem({
             Início
           </Link>
 
+          {(possuiAcompanhamento ||
+            possuiSolicitacaoPendente) && (
           <Link
             to="/cliente#eh-profissionais"
             onClick={evento =>
@@ -362,9 +370,10 @@ export default function CabecalhoPacienteTriagem({
               ? "Meu acompanhamento"
               : possuiSolicitacaoPendente
                 ? "Acompanhamento"
-                : "Buscar Psicólogo(a)"}
+                : "Acompanhamento"}
 
           </Link>
+          )}
 
           <Link
             to="/cliente/atendimentos"
@@ -441,7 +450,7 @@ export default function CabecalhoPacienteTriagem({
               <Icone tipo="sino" />
 
               {(totalNotificacoes > 0 ||
-                plantao.pedido) && (
+                plantao.notificacao) && (
                 <span
                   className="et-notificacao-indicador"
                   aria-hidden="true"
@@ -521,14 +530,14 @@ export default function CabecalhoPacienteTriagem({
 
                 )}
 
-                {plantao.pedido && (
+                {plantao.notificacao && (
 
                   <div className="et-notificacao-item">
 
                     <p>
-                      {tituloPlantao(plantao.pedido)}
+                      {tituloPlantao(plantao.notificacao)}
                       {" · "}
-                      {plantao.pedido.psicologoNome ||
+                      {plantao.notificacao.psicologoNome ||
                         "Plantão"}
                     </p>
 
@@ -556,7 +565,7 @@ export default function CabecalhoPacienteTriagem({
                 )}
 
                 {totalNotificacoes === 0 &&
-                  !plantao.pedido &&
+                  !plantao.notificacao &&
                   !propostas.erro &&
                   !plantao.erro &&
                   !acompanhamento.erro && (
@@ -596,9 +605,10 @@ export default function CabecalhoPacienteTriagem({
               }}
             >
 
-              <span className="eh-avatar-header">
-                {iniciais(nome)}
-              </span>
+              <AvatarPerfil
+                foto={fotoPerfil}
+                iniciais={iniciais(nome)}
+              />
 
               <span aria-hidden="true">
                 ⌄

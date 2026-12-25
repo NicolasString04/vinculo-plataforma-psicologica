@@ -797,12 +797,12 @@ export function SalaAtendimento({
       const mobile = window.matchMedia("(max-width: 760px)").matches;
       const desejado = modo || cameraModoRef.current;
       nova = await navigator.mediaDevices.getUserMedia({
-        audio: tipo === "audio" ? { echoCancellation: true, noiseSuppression: true, autoGainControl: true } : false,
+        audio: tipo === "audio" ? { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: { ideal: 1 }, sampleRate: { ideal: 48000 } } : false,
         video: tipo === "video" ? {
           facingMode: modo ? { exact: desejado } : { ideal: desejado },
-          width: { ideal: mobile ? 640 : 1280 },
+          width: { ideal: mobile ? 854 : 1280 },
           height: { ideal: mobile ? 480 : 720 },
-          frameRate: { ideal: 24, max: 30 },
+          frameRate: { ideal: 30, min: 15, max: 30 },
         } : false,
       });
       if (!podeAlterarMidia(g)) { pararTracks(nova); return; }

@@ -169,6 +169,7 @@
 }
 
 .ma-iniciais {
+  overflow: hidden;
   display: grid;
   place-items: center;
 
@@ -1502,4 +1503,11 @@
     transition: none !important;
     scroll-behavior: auto !important;
   }
+}
+
+.ma-iniciais img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }

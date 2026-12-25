@@ -44,6 +44,9 @@ import useAvaliacoesAtendimentos from "../../hooks/useAvaliacoesAtendimentos";
 
 import useCatalogoBeta from "../../hooks/useCatalogoBeta";
 import usePlantaoPaciente from "../../hooks/usePlantaoPaciente";
+import Paginacao, { usePaginacao } from "../../components/Paginacao";
+import useFotoPerfil from "../../hooks/useFotoPerfil";
+import AvatarPerfil from "../../components/AvatarPerfil";
 
 import PlantaoPaciente, {
   tituloPlantao,
@@ -741,6 +744,7 @@ export default function MeusAtendimentos() {
 
   const [perfil, setPerfil] = useState(null);
   const plantao = usePlantaoPaciente(perfil?.uid);
+  const fotoPerfil = useFotoPerfil(perfil?.uid);
 
   const [
     estadoPlantaoAberto,
@@ -1223,6 +1227,8 @@ export default function MeusAtendimentos() {
     agora
   );
 
+  const paginacaoAtendimentos = usePaginacao(filtrados, aba);
+
   const primeiroNome =
     (perfil?.nome || "Paciente").trim().split(/\s+/)[0];
 
@@ -1434,11 +1440,6 @@ export default function MeusAtendimentos() {
               Início
             </Link>
 
-            <Link to="/cliente#eh-profissionais">
-              <Icone nome="search" tamanho={18} />
-              Buscar Psicólogo(a)
-            </Link>
-
             <Link
               to="/cliente/atendimentos"
               className="ma-nav-ativo"
@@ -1470,9 +1471,11 @@ export default function MeusAtendimentos() {
                 setContaAberta(atual => !atual)
               }
             >
-              <span className="ma-iniciais">
-                {iniciais(perfil.nome)}
-              </span>
+              <AvatarPerfil
+                className="ma-iniciais"
+                foto={fotoPerfil}
+                iniciais={iniciais(perfil.nome)}
+              />
 
               <span aria-hidden="true">⌄</span>
             </button>
@@ -1593,13 +1596,13 @@ export default function MeusAtendimentos() {
 
         {/* PLANTÃO PSICOLÓGICO */}
 
-        {plantao.pedido && (
+        {plantao.notificacao && (
           <div className="ma-aviso-demo" role="status">
 
             <span>
-              {tituloPlantao(plantao.pedido)}
+              {tituloPlantao(plantao.notificacao)}
               {" · "}
-              {plantao.pedido.psicologoNome ||
+              {plantao.notificacao.psicologoNome ||
                 "Plantão Psicológico"}
             </span>
 
@@ -1717,7 +1720,7 @@ export default function MeusAtendimentos() {
 
                 <div className="ma-lista">
 
-                  {filtrados.map(atendimento => (
+                  {paginacaoAtendimentos.itens.map(atendimento => (
                     <CartaoAtendimento
                       key={atendimento.id}
                       atendimento={atendimento}
@@ -1732,6 +1735,16 @@ export default function MeusAtendimentos() {
                       onAvaliar={abrirAvaliacao}
                     />
                   ))}
+
+                  <Paginacao
+                    controle={paginacaoAtendimentos}
+                    rotulo="atendimentos"
+                    aoMudar={() =>
+                      document
+                        .querySelector(".ma-lista")
+                        ?.scrollIntoView({ behavior: "smooth", block: "start" })
+                    }
+                  />
 
                 </div>
 

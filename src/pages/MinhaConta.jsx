@@ -1142,11 +1142,6 @@ export default function MinhaConta() {
               Início
             </Link>
 
-            <Link to="/cliente#eh-profissionais">
-              <Icone nome="busca" />
-              Buscar Psicólogo(a)
-            </Link>
-
             <Link to="/cliente/atendimentos">
               <Icone nome="calendario" />
               Meus Atendimentos

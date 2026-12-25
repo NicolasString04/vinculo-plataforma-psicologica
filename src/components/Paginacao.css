@@ -1,0 +1,74 @@
+.elp-paginacao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin: 24px 0 8px;
+  padding: 14px 18px;
+  border: 1px solid #eaddef;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.85);
+}
+
+.elp-resumo {
+  margin: 0;
+  color: #6d5a77;
+  font-size: 13px;
+}
+
+.elp-botoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.elp-botoes button {
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid #d8a7e2;
+  border-radius: 12px;
+  background: #fff;
+  color: #6f2c91;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.elp-botoes button:hover:not(:disabled) {
+  background: #f5e8fa;
+}
+
+.elp-botoes button.ativo {
+  border-color: transparent;
+  background: linear-gradient(135deg, #9b3fb8, #6f2c91);
+  color: #fff;
+}
+
+.elp-botoes button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.elp-reticencias {
+  padding: 0 4px;
+  color: #8a7a93;
+}
+
+@media (max-width: 600px) {
+  .elp-paginacao {
+    justify-content: center;
+    text-align: center;
+  }
+
+  .elp-botoes {
+    justify-content: center;
+  }
+
+  .elp-nav {
+    flex: 1 1 40%;
+  }
+}

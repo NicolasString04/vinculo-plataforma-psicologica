@@ -734,6 +734,41 @@ export function iniciarConexaoSala({
     };
   }
 
+  // Ajusta qualidade/fluidez do que enviamos: prioriza movimento
+  // contínuo (menos travadas) e limita o bitrate para não saturar
+  // redes móveis. Falhas aqui nunca derrubam a chamada.
+  async function otimizarEnvio(transceptor, tipo) {
+    const sender = transceptor?.sender;
+    const track = sender?.track;
+    if (!sender || !track) return;
+    try {
+      track.contentHint = tipo === "video" ? "motion" : "speech";
+    } catch { /* navegador sem contentHint */ }
+    try {
+      const params = sender.getParameters();
+      if (!params.encodings?.length) params.encodings = [{}];
+      const movel = window.matchMedia?.("(max-width: 760px)").matches;
+      const alvo = tipo === "video"
+        ? { maxBitrate: movel ? 900_000 : 1_800_000, maxFramerate: 30, priority: "high", networkPriority: "high" }
+        : { maxBitrate: 48_000, priority: "high", networkPriority: "high" };
+      let mudou = false;
+      for (const [k, v] of Object.entries(alvo)) {
+        if (params.encodings[0][k] !== v) { params.encodings[0][k] = v; mudou = true; }
+      }
+      if (tipo === "video" && params.degradationPreference !== "maintain-framerate") {
+        params.degradationPreference = "maintain-framerate";
+        mudou = true;
+      }
+      if (mudou) await sender.setParameters(params);
+    } catch { /* parâmetros não suportados */ }
+  }
+
+  function otimizarTodosEnvios() {
+    for (const tipo of ["audio", "video"]) {
+      void otimizarEnvio(transceptoresAtuais[tipo], tipo);
+    }
+  }
+
   function sincronizarFaixas(atual, g) {
     const tarefa = filaMidia.catch(() => {}).then(async () => {
       if (!peerAtivo(atual, g)) return false;
@@ -744,6 +779,7 @@ export function iniciarConexaoSala({
         if (!peerAtivo(atual, g)) return false;
         const track = faixaLocal(tipo);
         if (transceptor.sender.track !== track) await transceptor.sender.replaceTrack(track);
+        await otimizarEnvio(transceptor, tipo);
       }
       if (!peerAtivo(atual, g)) return false;
       publicarEstadoMidia();
@@ -775,7 +811,12 @@ export function iniciarConexaoSala({
     fecharPeer();
 
     const atual =
-      new RTCPeerConnection(ice);
+      new RTCPeerConnection({
+        ...ice,
+        // Candidatos ICE coletados antes: a chamada conecta mais rápido.
+        iceCandidatePoolSize: 4,
+        bundlePolicy: "max-bundle",
+      });
 
     peer = atual;
 
@@ -869,6 +910,7 @@ export function iniciarConexaoSala({
         aoEstado?.("desconectado");
       } else if (estado === "connected" || (!estado && ["connected", "completed"].includes(iceEstado))) {
         aoEstado?.("conectado");
+        otimizarTodosEnvios();
       } else {
         aoEstado?.("conectando");
       }

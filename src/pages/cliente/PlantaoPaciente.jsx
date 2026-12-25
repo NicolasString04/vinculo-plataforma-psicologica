@@ -3,6 +3,7 @@ import { doc, onSnapshot } from "firebase/firestore";
 import { auth, db } from "../../firebase";
 import BotaoEntrarSessao from "../atendimento/BotaoEntrarSessao";
 import { Link } from "react-router-dom";
+import { marcarPlantaoLido, plantaoFoiLido } from "../../utils/plantaoLido";
 import "./PlantaoPaciente.css";
 
 const TITULOS = {
@@ -18,15 +19,6 @@ export function tituloPlantao(pedido) {
 function chaveLida(uid, pedido) {
   return pedido ? `elora:plantao:lido:${uid}:${pedido.id}:${pedido.status}` : "";
 }
-function foiLida(chave) {
-  try { return Boolean(chave && sessionStorage.getItem(chave)); }
-  catch { return false; }
-}
-function marcarLida(chave) {
-  try { if (chave) sessionStorage.setItem(chave, "1"); }
-  catch { /* Estado local continua funcionando. */ }
-}
-
 export default function PlantaoPaciente({ uid, controle, profissional = null, abrirEstado = false, onFechar, bloqueado = false }) {
   const { pedido, verificado, carregando, erro, erroAcao, ocupado } = controle;
   const [motivo, setMotivo] = useState("");
@@ -39,7 +31,7 @@ export default function PlantaoPaciente({ uid, controle, profissional = null, ab
   const chave = chaveLida(uid, pedido);
   const pendente = pedido?.status === "pendente";
   const recente = pedido && (pendente || agora - pedido.expiraEm < 5 * 60000);
-  const automatico = verificado && recente && chave !== lido && !foiLida(chave);
+  const automatico = verificado && recente && chave !== lido && !plantaoFoiLido(uid, pedido);
   const aberto = !bloqueado && Boolean(profissional || abrirEstado || automatico);
   const formulario = Boolean(profissional && !pendente);
   const aceitoId = !formulario && pedido?.status === "aceito" ? pedido.agendamentoId : null;
@@ -84,7 +76,7 @@ export default function PlantaoPaciente({ uid, controle, profissional = null, ab
   }, [uid, aceitoId, aberto, verificado, pedido?.id, pedido?.psicologoUid]);
   function fechar() {
     if (ocupado) return;
-    marcarLida(chave);
+    marcarPlantaoLido(uid, pedido);
     setLido(chave);
     controle.limparErro();
     onFechar?.();
@@ -122,7 +114,7 @@ export default function PlantaoPaciente({ uid, controle, profissional = null, ab
           </> : <>
             <p role="status">{pedido.mensagem || tituloPlantao(pedido)}</p>
             {pedido.status === "aceito" && <>
-              {verificado && atendimento ? <div onClickCapture={() => marcarLida(chave)}><BotaoEntrarSessao agendamento={atendimento} className="epp-principal" /></div> : <p>{erroSala || "Confirmando acesso à sala no Firebase..."}</p>}
+              {verificado && atendimento ? <div onClickCapture={() => marcarPlantaoLido(uid, pedido)}><BotaoEntrarSessao agendamento={atendimento} className="epp-principal" /></div> : <p>{erroSala || "Confirmando acesso à sala no Firebase..."}</p>}
               <Link className="epp-secundario" to="/cliente/atendimentos" onClick={fechar}>Meus atendimentos</Link>
             </>}
           </>}

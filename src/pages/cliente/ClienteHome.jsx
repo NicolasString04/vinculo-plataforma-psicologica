@@ -26,6 +26,9 @@ import FeedbackElora from "../../components/FeedbackElora";
 
 import useCatalogoBeta from "../../hooks/useCatalogoBeta";
 import usePlantaoPaciente from "../../hooks/usePlantaoPaciente";
+import Paginacao, { usePaginacao } from "../../components/Paginacao";
+import useFotoPerfil from "../../hooks/useFotoPerfil";
+import AvatarPerfil from "../../components/AvatarPerfil";
 
 import PlantaoPaciente, {
   tituloPlantao,
@@ -274,6 +277,7 @@ export default function ClienteHome() {
   // ===================================================
 
   const plantao = usePlantaoPaciente(usuario?.uid);
+  const fotoPerfil = useFotoPerfil(usuario?.uid);
 
   const [
     profissionalPlantao,
@@ -695,6 +699,12 @@ export default function ClienteHome() {
     psicologoReferenciaUid,
   ]);
 
+  const paginacaoProfissionais = usePaginacao(
+    resultados,
+    `${tipoAtendimento}|${busca}|${ordenacao}|${JSON.stringify(filtros)}`
+  );
+
+
   // ===================================================
   // GERENCIAMENTO DOS FILTROS
   // ===================================================
@@ -938,17 +948,13 @@ export default function ClienteHome() {
                 Início
               </Link>
 
+              {(possuiAcompanhamento ||
+                possuiSolicitacaoPendente) && (
               <a
                 href="#eh-profissionais"
                 onClick={() => {
                   setMenuMobileAberto(false);
-
-                  if (
-                    possuiAcompanhamento ||
-                    possuiSolicitacaoPendente
-                  ) {
-                    abrirAcompanhamento();
-                  }
+                  abrirAcompanhamento();
                 }}
               >
 
@@ -964,9 +970,10 @@ export default function ClienteHome() {
                   ? "Meu acompanhamento"
                   : possuiSolicitacaoPendente
                     ? "Acompanhamento"
-                    : "Buscar Psicólogo(a)"}
+                    : "Acompanhamento"}
 
               </a>
+              )}
 
               <Link
                 to="/cliente/atendimentos"
@@ -1041,7 +1048,7 @@ export default function ClienteHome() {
 
                   <Icone tipo="sino" />
 
-                  {(totalNotificacoes > 0 || plantao.pedido) && (
+                  {(totalNotificacoes > 0 || plantao.notificacao) && (
 
                     <span
                       aria-hidden="true"
@@ -1151,14 +1158,14 @@ export default function ClienteHome() {
 
                     {/* PLANTÃO */}
 
-                    {plantao.pedido ? (
+                    {plantao.notificacao ? (
 
                       <>
 
                         <p>
-                          {tituloPlantao(plantao.pedido)}
+                          {tituloPlantao(plantao.notificacao)}
                           {" · "}
-                          {plantao.pedido.psicologoNome ||
+                          {plantao.notificacao.psicologoNome ||
                             "Plantão"}
                         </p>
 
@@ -1183,7 +1190,7 @@ export default function ClienteHome() {
                     ) : null}
 
                     {totalNotificacoes === 0 &&
-                      !plantao.pedido &&
+                      !plantao.notificacao &&
                       !plantao.erro &&
                       !propostasPaciente.erro && (
 
@@ -1217,9 +1224,10 @@ export default function ClienteHome() {
                   }}
                 >
 
-                  <span className="eh-avatar-header">
-                    {iniciais(usuario.nome || usuario.email)}
-                  </span>
+                  <AvatarPerfil
+                    foto={fotoPerfil}
+                    iniciais={iniciais(usuario.nome || usuario.email)}
+                  />
 
                   <span aria-hidden="true">⌄</span>
 
@@ -1895,7 +1903,7 @@ export default function ClienteHome() {
 
                   <div className="eh-lista">
 
-                    {resultados.map(profissional => {
+                    {paginacaoProfissionais.itens.map(profissional => {
                       const aberto =
                         perfilAberto === profissional.id;
 
@@ -2266,6 +2274,16 @@ export default function ClienteHome() {
                   </div>
 
                 )}
+
+                <Paginacao
+                  controle={paginacaoProfissionais}
+                  rotulo="profissionais"
+                  aoMudar={() =>
+                    document
+                      .getElementById("eh-profissionais")
+                      ?.scrollIntoView({ behavior: "smooth", block: "start" })
+                  }
+                />
 
               </>
 

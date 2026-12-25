@@ -8,6 +8,11 @@ import {
 import { auth } from "../firebase";
 
 import {
+  escutarPlantaoLido,
+  plantaoNotificavel,
+} from "../utils/plantaoLido";
+
+import {
   profissionalApi,
 } from "../services/profissionalApi";
 
@@ -70,6 +75,16 @@ export default function usePlantaoPaciente(uid) {
 
   const [revisao, setRevisao] =
     useState(0);
+
+  const [, setVistos] =
+    useState(0);
+
+  useEffect(
+    () => escutarPlantaoLido(
+      () => setVistos(v => v + 1)
+    ),
+    []
+  );
 
   const emCurso =
     useRef(null);
@@ -452,6 +467,13 @@ export default function usePlantaoPaciente(uid) {
 
   return {
     pedido,
+
+    // Só o que ainda merece aviso no sino
+    // (aceito/recusado/expirado somem depois de vistos).
+    notificacao:
+      plantaoNotificavel(uid, pedido)
+        ? pedido
+        : null,
 
     verificado:
       atual?.verificado === true,
