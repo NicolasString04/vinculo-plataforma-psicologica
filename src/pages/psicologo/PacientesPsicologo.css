@@ -1900,50 +1900,38 @@
     transition: none;
   }
 }
-/* Diário evolutivo — atalho no perfil do paciente */
-.pp-pagina .pp-diario-linha {
-  padding: 0 20px 12px;
-}
-
+/* Diário evolutivo — botão no cabeçalho do perfil do paciente */
 .pp-pagina .pp-diario-botao {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 14px;
-  width: 100%;
-  padding: 14px 18px;
-  border: 1px solid #c9a0dd;
-  border-radius: 14px;
-  background: linear-gradient(105deg, #f6e9fc, #ecd7f7);
-  color: #3f1654;
-  text-align: left;
+  gap: 9px;
+  flex: none;
+  margin-left: auto;
+  min-height: 44px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #8a3fc0, #6f2c91);
+  box-shadow: 0 6px 16px rgba(111, 44, 145, 0.28);
+  color: #fff;
   font: inherit;
+  font-size: 0.88rem;
+  font-weight: 800;
   cursor: pointer;
 }
 
 .pp-pagina .pp-diario-botao:hover {
-  border-color: #8a3fc0;
-  background: linear-gradient(105deg, #f2e0fb, #e5cbf4);
+  filter: brightness(1.1);
 }
 
-.pp-pagina .pp-diario-icone {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #8a3fc0, #6f2c91);
-  color: #fff;
-}
+@media (max-width: 600px) {
+  .pp-pagina .pp-perfil-cabecalho {
+    flex-wrap: wrap;
+  }
 
-.pp-pagina .pp-diario-botao strong {
-  display: block;
-  font-size: 0.95rem;
-}
-
-.pp-pagina .pp-diario-botao small {
-  display: block;
-  margin-top: 2px;
-  color: #6d517d;
-  font-size: 0.78rem;
+  .pp-pagina .pp-diario-botao {
+    width: 100%;
+    margin-left: 0;
+    justify-content: center;
+  }
 }
