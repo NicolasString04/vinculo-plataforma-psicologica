@@ -5,6 +5,7 @@ import {
 } from "react";
 
 import PerfilProfissional from "./PerfilProfissional";
+import ConfiguracoesPsicologo from "./ConfiguracoesPsicologo";
 import {
   Link,
   useNavigate,
@@ -3768,42 +3769,22 @@ export default function PsicologoHome() {
 
                   <Icone nome="settings" />
 
-                  Configurações e Disponibilidade
+                  Configurações
 
                 </h2>
 
               </div>
 
-              <p className="ps-nota-interna">
-
-                {podeRegistrar
-
-                  ? "Configure os dias, horários, duração e intervalos na aba Minha Agenda."
-
-                  : "A configuração de disponibilidade exige uma conta de teste ativa com e-mail confirmado."}
-
-              </p>
-
-              {podeRegistrar && (
-
-                <button
-                  type="button"
-                  className="ps-texto-acao"
-                  onClick={() =>
-                    irPara("agenda", "horarios")
-                  }
-                >
-
-                  Gerenciar disponibilidade
-
-                  <Icone
-                    nome="right"
-                    tamanho={17}
-                  />
-
-                </button>
-
-              )}
+              <ConfiguracoesPsicologo
+                email={usuario.email}
+                emailVerificado={
+                  auth.currentUser?.emailVerified === true
+                }
+                podeAgenda={podeRegistrar}
+                onAbrirDisponibilidade={() =>
+                  irPara("agenda", "horarios")
+                }
+              />
 
             </section>
 
