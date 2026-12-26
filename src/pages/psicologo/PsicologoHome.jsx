@@ -4,6 +4,7 @@ import {
   useState,
 } from "react";
 
+import PerfilProfissional from "./PerfilProfissional";
 import {
   Link,
   useNavigate,
@@ -3744,66 +3745,12 @@ export default function PsicologoHome() {
 
               </div>
 
-              <div className="ps-dados-perfil">
-
-                <div>
-                  <span>Nome</span>
-
-                  <strong>
-                    {nomeCompleto}
-                  </strong>
-                </div>
-
-                <div>
-                  <span>E-mail</span>
-
-                  <strong>
-                    {usuario.email}
-                  </strong>
-                </div>
-
-                <div>
-                  <span>CRP</span>
-
-                  <strong>
-                    {crp}
-                  </strong>
-                </div>
-
-                <div>
-                  <span>Verificação</span>
-
-                  <strong>
-                    {verificacao}
-                  </strong>
-                </div>
-
-                <div>
-                  <span>Conta de teste</span>
-
-                  <strong>
-                    {contaTeste
-                      ? "Sim"
-                      : "Não"}
-                  </strong>
-                </div>
-
-                <div>
-                  <span>Perfil preenchido</span>
-
-                  <strong>
-                    {progressoPerfil}%
-                  </strong>
-                </div>
-
-              </div>
-
-              <p className="ps-nota-interna">
-                Os dados são consultados no Firestore.
-                A edição do perfil e a validação
-                administrativa do CRP serão tratadas
-                separadamente.
-              </p>
+              <PerfilProfissional
+                usuario={usuario}
+                profissional={profissional}
+                progresso={progressoPerfil}
+                verificacao={verificacao}
+              />
 
             </section>
 
