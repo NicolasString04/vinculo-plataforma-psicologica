@@ -4,6 +4,31 @@ import { defineConfig } from "vite";
 export default defineConfig({
   plugins: [react()],
 
+  build: {
+    rollupOptions: {
+      output: {
+        // Bibliotecas grandes em arquivos próprios: ficam em
+        // cache do navegador e não são rebaixadas a cada deploy.
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return;
+
+          if (id.includes("firebase") || id.includes("@firebase")) {
+            return "firebase";
+          }
+
+          if (
+            id.includes("react-dom") ||
+            id.includes("react-router") ||
+            id.includes("/react/") ||
+            id.includes("scheduler")
+          ) {
+            return "react";
+          }
+        },
+      },
+    },
+  },
+
   server: {
     proxy: {
       "/api/triagem": {

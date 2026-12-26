@@ -28,6 +28,7 @@ import {
   requisitarTriagem,
 } from "../services/triagemTemporaria";
 
+import "./Triagem.css";
 import "./TriagemConversa.css";
 
 // =====================================================

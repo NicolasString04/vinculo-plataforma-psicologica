@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import {
   BrowserRouter,
   Routes,
@@ -6,31 +7,43 @@ import {
 } from "react-router-dom";
 
 import Home from "./pages/Home";
-import Cadastro from "./pages/Cadastro";
-import CadastroPsicologo from "./pages/CadastroPsicologo";
-import Login from "./pages/Login";
-import LoginPsicologo from "./pages/LoginPsicologo";
-import MinhaConta from "./pages/MinhaConta";
-
-import Triagem from "./pages/Triagem";
-import TriagemPerguntas from "./pages/TriagemPerguntas";
-import TriagemResumo from "./pages/TriagemResumo";
-import { PosTriagem } from "./pages/Portais";
-
-import ClienteHome from "./pages/cliente/ClienteHome";
-import MeusAtendimentos from "./pages/cliente/MeusAtendimentos";
-import PsicologoHome from "./pages/psicologo/PsicologoHome";
-import AdminHome from "./pages/admin/AdminHome";
-import AdminLogin from "./pages/admin/AdminLogin";
-
-import SalaAtendimentoDemo
-  from "./pages/atendimento/SalaAtendimento";
-
-import AtendimentoAgendado
-  from "./pages/atendimento/AtendimentoAgendado";
 
 import ControleSessaoElora
   from "./components/ControleSessaoElora";
+
+// =====================================================
+// CARREGAMENTO SOB DEMANDA
+//
+// Cada página vira um arquivo separado, baixado só
+// quando a rota é aberta. A Home continua no pacote
+// principal para a primeira tela abrir sem espera.
+// =====================================================
+
+const Cadastro = lazy(() => import("./pages/Cadastro"));
+const CadastroPsicologo = lazy(() => import("./pages/CadastroPsicologo"));
+const Login = lazy(() => import("./pages/Login"));
+const LoginPsicologo = lazy(() => import("./pages/LoginPsicologo"));
+const MinhaConta = lazy(() => import("./pages/MinhaConta"));
+
+const Triagem = lazy(() => import("./pages/Triagem"));
+const TriagemPerguntas = lazy(() => import("./pages/TriagemPerguntas"));
+const TriagemResumo = lazy(() => import("./pages/TriagemResumo"));
+const PosTriagem = lazy(() =>
+  import("./pages/Portais").then(m => ({ default: m.PosTriagem }))
+);
+
+const ClienteHome = lazy(() => import("./pages/cliente/ClienteHome"));
+const MeusAtendimentos = lazy(() => import("./pages/cliente/MeusAtendimentos"));
+const PsicologoHome = lazy(() => import("./pages/psicologo/PsicologoHome"));
+const AdminHome = lazy(() => import("./pages/admin/AdminHome"));
+const AdminLogin = lazy(() => import("./pages/admin/AdminLogin"));
+
+const SalaAtendimentoDemo = lazy(() =>
+  import("./pages/atendimento/SalaAtendimento")
+);
+const AtendimentoAgendado = lazy(() =>
+  import("./pages/atendimento/AtendimentoAgendado")
+);
 
 // =====================================================
 // ELORA — BETA 0.4
@@ -45,6 +58,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <ControleSessaoElora>
+        <Suspense fallback={null}>
         <Routes>
 
           <Route
@@ -167,6 +181,7 @@ export default function App() {
           />
 
         </Routes>
+        </Suspense>
       </ControleSessaoElora>
     </BrowserRouter>
   );

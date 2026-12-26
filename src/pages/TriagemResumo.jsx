@@ -27,6 +27,8 @@ import {
   formatarDataTriagem,
 } from "../services/triagemTemporaria";
 
+import "./Triagem.css";
+import "./TriagemConversa.css";
 import "./TriagemFinal.css";
 
 // =====================================================
