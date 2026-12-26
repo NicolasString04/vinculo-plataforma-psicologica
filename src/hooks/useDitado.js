@@ -47,6 +47,17 @@ export function useDitado({ aoTexto, idioma = "pt-BR" }) {
   const recRef = useRef(null);
   const queroRef = useRef(false);
   const aoTextoRef = useRef(aoTexto);
+  const interinoRef = useRef("");
+
+  // Se a escuta terminar antes do navegador "finalizar" a frase,
+  // aproveita o último trecho reconhecido em vez de perdê-lo.
+  const descarregarInterino = useCallback(() => {
+    const texto = interinoRef.current.trim();
+
+    interinoRef.current = "";
+
+    if (texto) aoTextoRef.current?.(aplicarPontuacao(texto));
+  }, []);
 
   useEffect(() => {
     aoTextoRef.current = aoTexto;
@@ -54,6 +65,7 @@ export function useDitado({ aoTexto, idioma = "pt-BR" }) {
 
   const parar = useCallback(() => {
     queroRef.current = false;
+    descarregarInterino();
     setOuvindo(false);
     setParcial("");
 
@@ -62,7 +74,7 @@ export function useDitado({ aoTexto, idioma = "pt-BR" }) {
     } catch {
       /* já parado */
     }
-  }, []);
+  }, [descarregarInterino]);
 
   const iniciar = useCallback(() => {
     if (!Reconhecimento || queroRef.current) return;
@@ -84,6 +96,8 @@ export function useDitado({ aoTexto, idioma = "pt-BR" }) {
         const texto = r[0]?.transcript || "";
 
         if (r.isFinal) {
+          interinoRef.current = "";
+
           const limpo = aplicarPontuacao(texto.trim());
 
           if (limpo) aoTextoRef.current?.(limpo);
@@ -92,11 +106,15 @@ export function useDitado({ aoTexto, idioma = "pt-BR" }) {
         }
       }
 
+      interinoRef.current = interino;
       setParcial(interino);
     };
 
     rec.onerror = evento => {
-      if (evento.error === "no-speech" || evento.error === "aborted") {
+      if (evento.error === "no-speech") return;
+
+      if (evento.error === "aborted") {
+        descarregarInterino();
         return;
       }
 
@@ -113,6 +131,8 @@ export function useDitado({ aoTexto, idioma = "pt-BR" }) {
     // O navegador encerra a escuta sozinho após silêncio/tempo:
     // reinicia enquanto o usuário não parar.
     rec.onend = () => {
+      descarregarInterino();
+
       if (queroRef.current) {
         try {
           rec.start();
@@ -137,7 +157,7 @@ export function useDitado({ aoTexto, idioma = "pt-BR" }) {
       queroRef.current = false;
       setErro("Não foi possível iniciar o microfone.");
     }
-  }, [idioma]);
+  }, [idioma, descarregarInterino]);
 
   useEffect(
     () => () => {
