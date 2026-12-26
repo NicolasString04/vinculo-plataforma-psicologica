@@ -541,3 +541,13 @@
     display: none;
   }
 }
+
+.de-dica {
+  margin: -6px 0 14px;
+  color: #6d517d;
+  font-size: 0.82rem;
+}
+
+.de-form select:disabled {
+  opacity: 0.75;
+}

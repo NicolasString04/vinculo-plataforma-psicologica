@@ -13,6 +13,8 @@ import {
   salvarSessao,
 } from "../services/diarioEvolutivoFirebase";
 
+import { escutarAgendamentosPsicologo } from "../services/agendamentosFirebase";
+
 import "./DiarioEvolutivo.css";
 
 // =====================================================
@@ -29,14 +31,6 @@ const ABAS = [
 
 const nivelPorId = id =>
   NIVEIS_EVOLUCAO.find(n => n.id === id) || NIVEIS_EVOLUCAO[1];
-
-function hojeISO() {
-  const d = new Date();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const dia = String(d.getDate()).padStart(2, "0");
-
-  return `${d.getFullYear()}-${m}-${dia}`;
-}
 
 function dataBR(iso) {
   const [a, m, d] = String(iso || "").split("-");
@@ -56,8 +50,8 @@ function iniciais(nome = "") {
   );
 }
 
-const FORM_VAZIO = () => ({
-  data: hojeISO(),
+const FORM_VAZIO = agendamentoId => ({
+  agendamentoId,
   evolucao: "progresso",
   resumo: "",
   observacoes: [],
@@ -66,7 +60,15 @@ const FORM_VAZIO = () => ({
 
 // ---------- formulário de sessão ----------
 
-function FormSessao({ inicial, salvando, erro, onSalvar, onCancelar }) {
+function FormSessao({
+  inicial,
+  opcoes,
+  travada,
+  salvando,
+  erro,
+  onSalvar,
+  onCancelar,
+}) {
   const [f, setF] = useState(inicial);
   const [nova, setNova] = useState("");
 
@@ -84,19 +86,30 @@ function FormSessao({ inicial, salvando, erro, onSalvar, onCancelar }) {
       className="de-form"
       onSubmit={e => {
         e.preventDefault();
-        onSalvar(f);
+
+        const sessao = opcoes.find(o => o.id === f.agendamentoId);
+
+        if (sessao) onSalvar({ ...f, data: sessao.data });
       }}
     >
       <div className="de-form-linha">
         <label>
-          Data da sessão
-          <input
-            type="date"
+          Sessão realizada
+          <select
             required
-            max={hojeISO()}
-            value={f.data}
-            onChange={e => setF({ ...f, data: e.target.value })}
-          />
+            value={f.agendamentoId}
+            disabled={travada}
+            onChange={e =>
+              setF({ ...f, agendamentoId: e.target.value })
+            }
+          >
+            {opcoes.map(o => (
+              <option key={o.id} value={o.id}>
+                {dataBR(o.data)}
+                {o.hora ? ` · ${o.hora}` : ""}
+              </option>
+            ))}
+          </select>
         </label>
 
         <label>
@@ -228,6 +241,8 @@ export default function DiarioEvolutivo({ paciente, onFechar }) {
   const [salvando, setSalvando] = useState(false);
   const [erroForm, setErroForm] = useState("");
   const [novoObjetivo, setNovoObjetivo] = useState("");
+  const [agendamentos, setAgendamentos] = useState([]);
+  const [agoraMs] = useState(() => Date.now());
 
   const pacienteUid = paciente?.uid;
 
@@ -268,6 +283,16 @@ export default function DiarioEvolutivo({ paciente, onFechar }) {
     };
   }, [pacienteUid]);
 
+  // Sessões já realizadas com este paciente.
+  useEffect(() => {
+    if (!pacienteUid) return undefined;
+
+    return escutarAgendamentosPsicologo(
+      lista => setAgendamentos(lista),
+      () => {}
+    );
+  }, [pacienteUid]);
+
   useEffect(() => {
     function tecla(e) {
       if (e.key === "Escape" && !editando) onFechar();
@@ -277,6 +302,32 @@ export default function DiarioEvolutivo({ paciente, onFechar }) {
 
     return () => window.removeEventListener("keydown", tecla);
   }, [onFechar, editando]);
+
+  // Realizada = concluída, ou confirmada com data/hora já passada.
+  const sessoesRealizadas = useMemo(() => {
+    const agora = new Date(agoraMs);
+
+    return agendamentos.filter(a => {
+      if (a.pacienteUid !== pacienteUid) return false;
+      if (a.status === "concluido") return true;
+
+      return (
+        a.status === "confirmado" &&
+        new Date(`${a.data}T${a.hora || "23:59"}:00`) < agora
+      );
+    });
+  }, [agendamentos, pacienteUid, agoraMs]);
+
+  // Sessões ainda sem registro (as já registradas não aparecem).
+  const opcoesLivres = useMemo(() => {
+    const usadas = new Set(sessoes.map(s => s.agendamentoId || s.id));
+
+    return sessoesRealizadas
+      .filter(a => !usadas.has(a.id))
+      .sort((x, y) =>
+        `${y.data}T${y.hora}`.localeCompare(`${x.data}T${x.hora}`)
+      );
+  }, [sessoesRealizadas, sessoes]);
 
   const ordenadas = useMemo(
     () =>
@@ -339,7 +390,7 @@ export default function DiarioEvolutivo({ paciente, onFechar }) {
     setErroForm("");
 
     try {
-      await salvarSessao(pacienteUid, dados, editando?.id || null);
+      await salvarSessao(pacienteUid, dados, Boolean(editando?.id));
       setEditando(null);
     } catch {
       setErroForm(
@@ -485,6 +536,23 @@ export default function DiarioEvolutivo({ paciente, onFechar }) {
                 {editando ? (
                   <FormSessao
                     inicial={editando.dados}
+                    travada={Boolean(editando.id)}
+                    opcoes={
+                      editando.id
+                        ? sessoesRealizadas.filter(
+                            a => a.id === editando.id
+                          ).length
+                          ? sessoesRealizadas.filter(
+                              a => a.id === editando.id
+                            )
+                          : [
+                              {
+                                id: editando.id,
+                                data: editando.dados.data,
+                              },
+                            ]
+                        : opcoesLivres
+                    }
                     salvando={salvando}
                     erro={erroForm}
                     onSalvar={salvar}
@@ -495,13 +563,25 @@ export default function DiarioEvolutivo({ paciente, onFechar }) {
                     <button
                       type="button"
                       className="de-pri de-nova"
+                      disabled={!opcoesLivres.length}
                       onClick={() => {
                         setErroForm("");
-                        setEditando({ id: null, dados: FORM_VAZIO() });
+                        setEditando({
+                          id: null,
+                          dados: FORM_VAZIO(opcoesLivres[0].id),
+                        });
                       }}
                     >
                       + Registrar sessão
                     </button>
+
+                    {!opcoesLivres.length && (
+                      <p className="de-dica">
+                        {sessoesRealizadas.length
+                          ? "Todas as sessões realizadas com este paciente já têm registro."
+                          : "Ainda não há sessão realizada com este paciente para registrar."}
+                      </p>
+                    )}
 
                     {!ordenadas.length && (
                       <p className="de-vazio">
@@ -555,6 +635,8 @@ export default function DiarioEvolutivo({ paciente, onFechar }) {
                                   setEditando({
                                     id: s.id,
                                     dados: {
+                                      agendamentoId:
+                                        s.agendamentoId || s.id,
                                       data: s.data,
                                       evolucao: s.evolucao,
                                       resumo: s.resumo || "",

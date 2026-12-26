@@ -7,6 +7,7 @@ import {
   onSnapshot,
   query,
   serverTimestamp,
+  setDoc,
   updateDoc,
   where,
 } from "firebase/firestore";
@@ -70,6 +71,7 @@ export const escutarObjetivos = (pacienteUid, aoMudar, aoErro) =>
 
 function limparSessao(d) {
   return {
+    agendamentoId: d.agendamentoId,
     data: d.data,
     evolucao: d.evolucao,
     resumo: String(d.resumo || "").trim().slice(0, LIMITES.resumo),
@@ -83,28 +85,29 @@ function limparSessao(d) {
   };
 }
 
-export async function salvarSessao(pacienteUid, dados, id = null) {
+// O ID do registro é o ID do agendamento: garante um único
+// registro por sessão (e as regras confirmam o vínculo).
+export async function salvarSessao(pacienteUid, dados, edicao = false) {
   const uid = uidAtual();
   const limpo = limparSessao(dados);
+  const ref = doc(db, "diarioEvolutivo", dados.agendamentoId);
 
-  if (id) {
-    await updateDoc(doc(db, "diarioEvolutivo", id), {
+  if (edicao) {
+    await updateDoc(ref, {
       ...limpo,
       atualizadoEm: serverTimestamp(),
     });
 
-    return id;
+    return;
   }
 
-  const ref = await addDoc(collection(db, "diarioEvolutivo"), {
+  await setDoc(ref, {
     psicologoUid: uid,
     pacienteUid,
     ...limpo,
     criadoEm: serverTimestamp(),
     atualizadoEm: serverTimestamp(),
   });
-
-  return ref.id;
 }
 
 export const excluirSessao = id =>

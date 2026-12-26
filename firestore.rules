@@ -1792,6 +1792,7 @@ service cloud.firestore {
     function sessaoDiarioValida(d) {
       return d.psicologoUid == request.auth.uid
         && texto(d.pacienteUid, 10, 128)
+        && texto(d.agendamentoId, 10, 128)
         && d.data is string
         && d.data.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && d.evolucao in [
@@ -1816,23 +1817,36 @@ service cloud.firestore {
 
       allow create: if profissionalTesteAtivo()
         && camposExatos(request.resource.data, [
-          'psicologoUid', 'pacienteUid', 'data',
-          'evolucao', 'resumo', 'proximosPassos',
+          'psicologoUid', 'pacienteUid', 'agendamentoId',
+          'data', 'evolucao', 'resumo', 'proximosPassos',
           'observacoes', 'criadoEm', 'atualizadoEm'
         ])
         && sessaoDiarioValida(request.resource.data)
+        && registroId == request.resource.data.agendamentoId
+        && get(
+          /databases/$(database)/documents/agendamentos/$(request.resource.data.agendamentoId)
+        ).data.psicologoUid == request.auth.uid
+        && get(
+          /databases/$(database)/documents/agendamentos/$(request.resource.data.agendamentoId)
+        ).data.pacienteUid == request.resource.data.pacienteUid
+        && get(
+          /databases/$(database)/documents/agendamentos/$(request.resource.data.agendamentoId)
+        ).data.data == request.resource.data.data
         && request.resource.data.criadoEm == request.time;
 
       allow update: if profissionalTesteAtivo()
         && resource.data.psicologoUid == request.auth.uid
         && camposExatos(request.resource.data, [
-          'psicologoUid', 'pacienteUid', 'data',
-          'evolucao', 'resumo', 'proximosPassos',
+          'psicologoUid', 'pacienteUid', 'agendamentoId',
+          'data', 'evolucao', 'resumo', 'proximosPassos',
           'observacoes', 'criadoEm', 'atualizadoEm'
         ])
         && sessaoDiarioValida(request.resource.data)
         && request.resource.data.pacienteUid ==
           resource.data.pacienteUid
+        && request.resource.data.agendamentoId ==
+          resource.data.agendamentoId
+        && request.resource.data.data == resource.data.data
         && request.resource.data.criadoEm ==
           resource.data.criadoEm;
 
