@@ -24,6 +24,8 @@ import {
   permissoesAcompanhamento,
 } from "../../services/acompanhamentosFirebase";
 
+import DiarioEvolutivo from "../../components/DiarioEvolutivo";
+
 import Paginacao, {
   usePaginacao,
 } from "../../components/Paginacao";
@@ -731,6 +733,8 @@ export default function PacientesPsicologo({
   // ===================================================
   // ESTADOS DAS OPERAÇÕES
   // ===================================================
+
+  const [diarioAberto, setDiarioAberto] = useState(false);
 
   const [confirmacao, setConfirmacao] =
     useState(null);
@@ -2557,6 +2561,28 @@ export default function PacientesPsicologo({
                       FUNCIONALIDADES CLÍNICAS
                       =================================== */}
 
+                  {pacienteAtual.vinculoAtivo === true && (
+                    <div className="pp-diario-linha">
+                      <button
+                        type="button"
+                        className="pp-diario-botao"
+                        onClick={() => setDiarioAberto(true)}
+                      >
+                        <span className="pp-diario-icone">
+                          <IconePP nome="clipboard" tamanho={22} />
+                        </span>
+
+                        <span>
+                          <strong>Diário Evolutivo</strong>
+                          <small>
+                            Registre as sessões e acompanhe a
+                            evolução deste paciente.
+                          </small>
+                        </span>
+                      </button>
+                    </div>
+                  )}
+
                   <div className="pp-recursos">
 
                     <CartaoRecurso
@@ -2732,6 +2758,14 @@ export default function PacientesPsicologo({
       {/* =============================================
           MODAL DE CONFIRMAÇÃO
           ============================================= */}
+
+      {diarioAberto && pacienteAtual && (
+        <DiarioEvolutivo
+          key={pacienteAtual.uid}
+          paciente={pacienteAtual}
+          onFechar={() => setDiarioAberto(false)}
+        />
+      )}
 
       {confirmacao && (
 

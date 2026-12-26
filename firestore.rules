@@ -1783,6 +1783,105 @@ service cloud.firestore {
     }
 
     // =================================================
+    // DIÁRIO EVOLUTIVO (registros clínicos privados)
+    //
+    // Somente o psicólogo autor lê e grava.
+    // O paciente nunca tem acesso.
+    // =================================================
+
+    function sessaoDiarioValida(d) {
+      return d.psicologoUid == request.auth.uid
+        && texto(d.pacienteUid, 10, 128)
+        && d.data is string
+        && d.data.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.evolucao in [
+          'atencao', 'estavel', 'progresso',
+          'moderada', 'positiva'
+        ]
+        && texto(d.resumo, 0, 3000)
+        && texto(d.proximosPassos, 0, 1500)
+        && d.observacoes is list
+        && d.observacoes.size() <= 8
+        && d.atualizadoEm == request.time;
+    }
+
+    match /diarioEvolutivo/{registroId} {
+      allow get: if profissionalTeste()
+        && resource.data.psicologoUid == request.auth.uid;
+
+      allow list: if profissionalTeste()
+        && resource.data.psicologoUid == request.auth.uid
+        && request.query.limit != null
+        && request.query.limit <= 100;
+
+      allow create: if profissionalTesteAtivo()
+        && camposExatos(request.resource.data, [
+          'psicologoUid', 'pacienteUid', 'data',
+          'evolucao', 'resumo', 'proximosPassos',
+          'observacoes', 'criadoEm', 'atualizadoEm'
+        ])
+        && sessaoDiarioValida(request.resource.data)
+        && request.resource.data.criadoEm == request.time;
+
+      allow update: if profissionalTesteAtivo()
+        && resource.data.psicologoUid == request.auth.uid
+        && camposExatos(request.resource.data, [
+          'psicologoUid', 'pacienteUid', 'data',
+          'evolucao', 'resumo', 'proximosPassos',
+          'observacoes', 'criadoEm', 'atualizadoEm'
+        ])
+        && sessaoDiarioValida(request.resource.data)
+        && request.resource.data.pacienteUid ==
+          resource.data.pacienteUid
+        && request.resource.data.criadoEm ==
+          resource.data.criadoEm;
+
+      allow delete: if profissionalTesteAtivo()
+        && resource.data.psicologoUid == request.auth.uid;
+    }
+
+    function objetivoDiarioValido(d) {
+      return d.psicologoUid == request.auth.uid
+        && texto(d.pacienteUid, 10, 128)
+        && texto(d.titulo, 1, 160)
+        && d.status in ['andamento', 'alcancado', 'pausado']
+        && d.atualizadoEm == request.time;
+    }
+
+    match /diarioObjetivos/{objetivoId} {
+      allow get: if profissionalTeste()
+        && resource.data.psicologoUid == request.auth.uid;
+
+      allow list: if profissionalTeste()
+        && resource.data.psicologoUid == request.auth.uid
+        && request.query.limit != null
+        && request.query.limit <= 100;
+
+      allow create: if profissionalTesteAtivo()
+        && camposExatos(request.resource.data, [
+          'psicologoUid', 'pacienteUid', 'titulo',
+          'status', 'criadoEm', 'atualizadoEm'
+        ])
+        && objetivoDiarioValido(request.resource.data)
+        && request.resource.data.criadoEm == request.time;
+
+      allow update: if profissionalTesteAtivo()
+        && resource.data.psicologoUid == request.auth.uid
+        && camposExatos(request.resource.data, [
+          'psicologoUid', 'pacienteUid', 'titulo',
+          'status', 'criadoEm', 'atualizadoEm'
+        ])
+        && objetivoDiarioValido(request.resource.data)
+        && request.resource.data.pacienteUid ==
+          resource.data.pacienteUid
+        && request.resource.data.criadoEm ==
+          resource.data.criadoEm;
+
+      allow delete: if profissionalTesteAtivo()
+        && resource.data.psicologoUid == request.auth.uid;
+    }
+
+    // =================================================
     // DIAS BLOQUEADOS NA AGENDA
     //
     // Somente o próprio profissional lê e grava.
