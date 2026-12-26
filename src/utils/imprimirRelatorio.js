@@ -23,6 +23,7 @@ export function nomeArquivoRelatorio({ pacienteNome, dataAtendimento }) {
 
 export function imprimirRelatorio({
   titulo,
+  tituloArquivo,
   paciente,
   data,
   hora,
@@ -33,13 +34,21 @@ export function imprimirRelatorio({
 }) {
   const quadro = document.createElement("iframe");
 
+  // O navegador usa o título como nome sugerido do arquivo PDF
+  // (no Chrome, o do documento principal ao imprimir um iframe).
+  const nomeArquivo = String(tituloArquivo || titulo)
+    .replace(/[\\/:*?"<>|]+/g, "-");
+  const tituloAnterior = document.title;
+
+  document.title = nomeArquivo;
+
   quadro.setAttribute("aria-hidden", "true");
   quadro.style.cssText =
     "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
 
   const html = `<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
-<title>${esc(titulo)}</title>
+<title>${esc(nomeArquivo)}</title>
 <style>
   @page { size: A4; margin: 18mm; }
   * { box-sizing: border-box; }
@@ -71,20 +80,25 @@ export function imprimirRelatorio({
   )}</div>
 </body></html>`;
 
+  function limpar() {
+    document.title = tituloAnterior;
+    quadro.remove();
+  }
+
   quadro.onload = () => {
     const janela = quadro.contentWindow;
 
     if (!janela) {
-      quadro.remove();
+      limpar();
       return;
     }
 
-    janela.onafterprint = () => quadro.remove();
+    janela.onafterprint = limpar;
     janela.focus();
     janela.print();
 
     // Segurança caso onafterprint não dispare.
-    setTimeout(() => quadro.remove(), 60000);
+    setTimeout(limpar, 60000);
   };
 
   quadro.srcdoc = html;

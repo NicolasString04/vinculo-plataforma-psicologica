@@ -606,6 +606,11 @@ function VisualizarRelatorio({
               onClick={() =>
                 imprimirRelatorio({
                   titulo: "Relatório de atendimento",
+                  tituloArquivo: `Relatório de ${
+                    relatorio.pacienteNome || "paciente"
+                  } - ${exibirData(
+                    relatorio.dataAtendimento
+                  ).replace(/\//g, "-")} - Elora`,
                   paciente:
                     relatorio.pacienteNome ||
                     "Paciente não informado",
