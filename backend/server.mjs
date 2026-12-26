@@ -42,6 +42,10 @@ import {
 } from "./admin.mjs";
 
 import {
+  processarLembretes,
+} from "./lembretes.mjs";
+
+import {
   criarControleRequisicoes,
 } from "./limitesRequisicoes.mjs";
 
@@ -519,6 +523,24 @@ export function criarServidor() {
         }
 
         // =============================================
+        // TAREFA AGENDADA: LEMBRETES DE SESSÃO
+        //
+        // Chamada pelo Cloud Scheduler com segredo
+        // próprio (não usa token de usuário).
+        // =============================================
+
+        if (
+          req.url?.split("?")[0] ===
+          "/api/tarefas/lembretes"
+        ) {
+          return await processarLembretes(
+            req,
+            res,
+            { db: obterFirestore() }
+          );
+        }
+
+        // =============================================
         // CENTRAL DE FEEDBACK
         // =============================================
 
@@ -880,4 +902,4 @@ if (
   servidor.on("close", () => {
     clearInterval(limpeza);
   });
-}
+}
