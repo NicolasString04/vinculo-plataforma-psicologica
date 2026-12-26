@@ -1804,3 +1804,118 @@
   font-size: 0.78rem;
   letter-spacing: 0.04em;
 }
+
+/* Ditado por voz */
+.rp-anotacoes-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.rp-anotacoes-topo h3 {
+  margin: 0 !important;
+}
+
+.rp-ditado-botao {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 15px;
+  border: 1px solid #b377cc;
+  border-radius: 999px;
+  background: #fffaff;
+  color: #5b2377;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.rp-ditado-botao:hover {
+  background: #f2e0f9;
+}
+
+.rp-ditado-botao.ouvindo {
+  border-color: #d0405a;
+  background: #fdecef;
+  color: #a1283d;
+}
+
+.rp-ditado-ponto {
+  display: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #d0405a;
+}
+
+.rp-ditado-botao.ouvindo .rp-ditado-ponto {
+  display: inline-block;
+  animation: rp-ditado-pulso 1.2s ease-in-out infinite;
+}
+
+@keyframes rp-ditado-pulso {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.7); }
+}
+
+.rp-ditado-status {
+  margin: 0 0 8px;
+  color: #6d517d;
+  font-size: 0.82rem;
+  font-style: italic;
+}
+
+.rp-ditado-status.erro {
+  color: #a1283d;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.rp-ditado-aviso {
+  margin: 0 0 10px;
+  padding: 12px 14px;
+  border: 1px solid #d8b8e6;
+  border-radius: 12px;
+  background: #fbf1ff;
+  color: #4a1d60;
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.rp-ditado-aviso p {
+  margin: 0 0 10px;
+}
+
+.rp-ditado-aviso > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.rp-ditado-aviso button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid #b377cc;
+  border-radius: 10px;
+  background: #fff;
+  color: #5b2377;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.rp-ditado-aviso button.principal {
+  border: 0;
+  background: linear-gradient(135deg, #9b3fb8, #6f2c91);
+  color: #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rp-ditado-botao.ouvindo .rp-ditado-ponto {
+    animation: none;
+  }
+}

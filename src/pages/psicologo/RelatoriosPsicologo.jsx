@@ -1,10 +1,12 @@
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
 
+import { useDitado } from "../../hooks/useDitado";
 import { imprimirRelatorio } from "../../utils/imprimirRelatorio";
 import {
   addDoc,
@@ -869,6 +871,96 @@ function RelatoriosConteudo({
   const [termoModal, setTermoModal] = useState("");
   const [pacienteModal, setPacienteModal] = useState(null);
   const [anotacoes, setAnotacoes] = useState("");
+
+  // ---- Ditado por voz ----
+  const anotacoesRef = useRef(null);
+  const [consentimentoVoz, setConsentimentoVoz] = useState(false);
+  const [avisoVozAberto, setAvisoVozAberto] = useState(false);
+
+  const inserirDitado = useCallback(texto => {
+    const campo = anotacoesRef.current;
+
+    setAnotacoes(atual => {
+      const ini = Math.min(
+        campo?.selectionStart ?? atual.length,
+        atual.length
+      );
+      const fim = Math.min(
+        campo?.selectionEnd ?? ini,
+        atual.length
+      );
+
+      const antes = atual.slice(0, ini);
+      const depois = atual.slice(fim);
+
+      const separador =
+        antes && !/\s$/.test(antes) && !/^[.,;:!?]/.test(texto)
+          ? " "
+          : "";
+
+      const novo = `${antes}${separador}${texto}${depois}`;
+
+      if (novo.length > MAX_ANOTACOES) return atual;
+
+      const cursor = (antes + separador + texto).length;
+
+      requestAnimationFrame(() => {
+        const el = anotacoesRef.current;
+
+        if (el) el.setSelectionRange(cursor, cursor);
+      });
+
+      return novo;
+    });
+  }, []);
+
+  const ditado = useDitado({ aoTexto: inserirDitado });
+
+  const { parar: pararDitado } = ditado;
+
+  // Fecha o microfone quando o modal de edição é fechado.
+  useEffect(() => {
+    if (!aberto) pararDitado();
+  }, [aberto, pararDitado]);
+
+  function alternarDitado() {
+    if (ditado.ouvindo) {
+      ditado.parar();
+      return;
+    }
+
+    let aceito = consentimentoVoz;
+
+    try {
+      aceito =
+        aceito ||
+        localStorage.getItem("elora:consentimentoVoz") === "1";
+    } catch {
+      /* armazenamento indisponível */
+    }
+
+    if (!aceito) {
+      setAvisoVozAberto(true);
+      return;
+    }
+
+    anotacoesRef.current?.focus();
+    ditado.iniciar();
+  }
+
+  function aceitarAvisoVoz() {
+    setConsentimentoVoz(true);
+    setAvisoVozAberto(false);
+
+    try {
+      localStorage.setItem("elora:consentimentoVoz", "1");
+    } catch {
+      /* mantém só em memória */
+    }
+
+    anotacoesRef.current?.focus();
+    ditado.iniciar();
+  }
   const [salvando, setSalvando] = useState(false);
 
   const [editando, setEditando] = useState(null);
@@ -1840,9 +1932,80 @@ function RelatoriosConteudo({
 
               <div className="rp-corpo-duas-colunas">
                 <section className="rp-box-anotacoes">
-                  <h3>✎ Anotações do atendimento *</h3>
+                  <div className="rp-anotacoes-topo">
+                    <h3>✎ Anotações do atendimento *</h3>
+
+                    {ditado.suportado && (
+                      <button
+                        type="button"
+                        className={`rp-ditado-botao ${
+                          ditado.ouvindo ? "ouvindo" : ""
+                        }`}
+                        aria-pressed={ditado.ouvindo}
+                        disabled={salvando}
+                        onClick={alternarDitado}
+                      >
+                        <span
+                          className="rp-ditado-ponto"
+                          aria-hidden="true"
+                        />
+
+                        {ditado.ouvindo
+                          ? "Parar transcrição"
+                          : "🎤 Transcrever"}
+                      </button>
+                    )}
+                  </div>
+
+                  {avisoVozAberto && (
+                    <div
+                      className="rp-ditado-aviso"
+                      role="alertdialog"
+                      aria-label="Aviso sobre a transcrição por voz"
+                    >
+                      <p>
+                        A transcrição usa o serviço de voz do seu
+                        navegador (Google no Chrome/Edge, Apple no
+                        Safari): o áudio é enviado para lá para ser
+                        convertido em texto. Evite ditar dados que
+                        identifiquem o paciente além do necessário.
+                      </p>
+
+                      <div>
+                        <button
+                          type="button"
+                          onClick={() => setAvisoVozAberto(false)}
+                        >
+                          Cancelar
+                        </button>
+
+                        <button
+                          type="button"
+                          className="principal"
+                          onClick={aceitarAvisoVoz}
+                        >
+                          Entendi, começar
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {(ditado.ouvindo || ditado.erro) && (
+                    <p
+                      className={`rp-ditado-status ${
+                        ditado.erro ? "erro" : ""
+                      }`}
+                      role="status"
+                    >
+                      {ditado.erro ||
+                        (ditado.parcial
+                          ? `Ouvindo… ${ditado.parcial}`
+                          : "Ouvindo… pode falar.")}
+                    </p>
+                  )}
 
                   <textarea
+                    ref={anotacoesRef}
                     rows={13}
                     maxLength={MAX_ANOTACOES}
                     value={anotacoes}
